@@ -1,0 +1,3 @@
+cd C:\Users\clema\Documents\Cutterlab
+.\venv\Scripts\Activate.ps1
+python generate.py

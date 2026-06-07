@@ -1,0 +1,6 @@
+svgpathtools
+shapely
+trimesh
+numpy
+mapbox-earcut
+manifold3d

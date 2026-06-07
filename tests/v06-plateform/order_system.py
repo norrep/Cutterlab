@@ -1,0 +1,434 @@
+"""
+Système de commandes local Cutterlab.
+Sauvegarde, historique et orchestration de génération (sans base de données).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from config import (
+    BASE_PRICE_CUTTER,
+    BASE_PRICE_STAMP,
+    BASE_PRINT_MIN_CUTTER,
+    BASE_PRINT_MIN_STAMP,
+    FINE_DETAILS_SURCHARGE,
+    ORDERS_DIR,
+    PRICE_PER_MM_WIDTH,
+    TEMP_DIR,
+    ensure_data_dirs,
+)
+from cutter_engine import (
+    generate_cutter,
+    mesh_to_stl_bytes,
+    prepare_mesh_for_preview as prepare_cutter_mesh_for_preview,
+)
+from presets import product_type_label, stamp_mode_label
+from preview_helpers import build_clean_preview_figure
+from svg_utils import count_shapes_in_svg_bytes
+from stamp_engine import (
+    generate_stamp,
+    prepare_mesh_for_preview as prepare_stamp_mesh_for_preview,
+)
+
+# ── Modèles de données ───────────────────────────────────────────────────────
+
+
+@dataclass
+class PriceEstimate:
+    """Estimation prix et temps affichée à l'utilisateur."""
+
+    price_eur: float
+    print_minutes: int
+    width_mm: float
+    height_mm: float
+
+
+@dataclass
+class GenerationSummary:
+    """Carte résumé après génération — prête pour une future galerie."""
+
+    order_id: str
+    order_dir: Path
+    product_type: str
+    width_mm: float
+    height_mm: float
+    print_minutes: int
+    price_eur: float
+    mode_label: str
+    strength_label: str
+    watertight: bool
+    fine_details: bool
+    estimate: PriceEstimate
+    shape_count: int = 0
+    preview_figure: Any = None
+    mesh: Any = None
+    info: Any = None
+    stl_bytes: bytes = field(default=b"", repr=False)
+
+
+@dataclass
+class OrderHistoryItem:
+    """Entrée légère pour l'historique des générations."""
+
+    order_id: str
+    created_at: str
+    product_type: str
+    product_label: str
+    width_mm: float
+    status: str
+    watertight: bool
+    preview_path: Path | None
+    order_dir: Path
+
+
+@dataclass
+class SavedOrder:
+    """Résultat d'une sauvegarde sur disque."""
+
+    order_id: str
+    order_dir: Path
+    estimate: PriceEstimate
+
+
+# ── Identifiants & estimations ─────────────────────────────────────────────────
+
+
+def generate_order_id() -> str:
+    """Identifiant unique : order_AAAAMMJJ_HHMMSS_xxxxxx."""
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    suffix = uuid.uuid4().hex[:6]
+    return f"order_{stamp}_{suffix}"
+
+
+def estimate_price(
+    width_mm: float,
+    product_type: str,
+    fine_details: bool,
+    height_mm: float,
+) -> PriceEstimate:
+    """Estimation simple du prix et du temps d'impression FDM."""
+    base = BASE_PRICE_CUTTER if product_type == "cutter" else BASE_PRICE_STAMP
+    price = base + width_mm * PRICE_PER_MM_WIDTH
+    if fine_details:
+        price += FINE_DETAILS_SURCHARGE
+
+    volume_index = (width_mm * width_mm * max(height_mm, 1.0)) / 8000.0
+    base_min = BASE_PRINT_MIN_CUTTER if product_type == "cutter" else BASE_PRINT_MIN_STAMP
+    minutes = int(round(base_min + volume_index * 12.0))
+    if fine_details:
+        minutes = int(round(minutes * 1.12))
+
+    return PriceEstimate(
+        price_eur=round(price, 2),
+        print_minutes=max(minutes, 30),
+        width_mm=round(width_mm, 1),
+        height_mm=round(height_mm, 1),
+    )
+
+
+def format_print_time(minutes: int) -> str:
+    """Formate une durée en texte lisible (ex. « 1 h 25 min »)."""
+    hours = minutes // 60
+    mins = minutes % 60
+    if hours:
+        return f"{hours} h {mins:02d} min"
+    return f"{mins} min"
+
+
+# ── Sauvegarde sur disque ────────────────────────────────────────────────────
+
+
+def _ensure_orders_root() -> Path:
+    ensure_data_dirs()
+    ORDERS_DIR.mkdir(parents=True, exist_ok=True)
+    return ORDERS_DIR
+
+
+def save_preview_png(fig, path: Path) -> bool:
+    """
+    Exporte l'aperçu 3D Plotly en PNG.
+    Retourne False si kaleido n'est pas disponible.
+    """
+    try:
+        fig.write_image(str(path), width=900, height=700, scale=2)
+        return True
+    except Exception:
+        return False
+
+
+def build_order_config(
+    *,
+    order_id: str,
+    product_type: str,
+    source_type: str,
+    file_name: str,
+    height_mm: float,
+    fine_details: bool,
+    estimate: PriceEstimate,
+    tool_settings: dict,
+    watertight: bool,
+    mode_label: str,
+    strength_label: str,
+    shape_count: int = 0,
+) -> dict:
+    """Construit le contenu de config.json pour une nouvelle commande."""
+    return {
+        "order_id": order_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "status": "draft",
+        "product_type": product_type,
+        "source_type": source_type,
+        "file_name": file_name,
+        "width_mm": estimate.width_mm,
+        "height_mm": estimate.height_mm,
+        "fine_details": fine_details,
+        "mode_label": mode_label,
+        "strength_label": strength_label,
+        "estimated_price_eur": estimate.price_eur,
+        "estimated_print_minutes": estimate.print_minutes,
+        "watertight": watertight,
+        "shape_count": shape_count,
+        "tool_settings": tool_settings,
+        "customer": {"prenom": "", "email": ""},
+    }
+
+
+def save_order_bundle(
+    *,
+    order_id: str,
+    stl_bytes: bytes,
+    svg_bytes: bytes,
+    preview_figure,
+    config: dict,
+) -> SavedOrder:
+    """
+    Crée data/orders/order_xxxx/ avec :
+    - model.stl
+    - preview.png
+    - config.json
+    - source.svg
+    """
+    _ensure_orders_root()
+    order_dir = ORDERS_DIR / order_id
+    order_dir.mkdir(parents=True, exist_ok=False)
+
+    (order_dir / "model.stl").write_bytes(stl_bytes)
+    (order_dir / "source.svg").write_bytes(svg_bytes)
+
+    preview_ok = save_preview_png(preview_figure, order_dir / "preview.png")
+    config["preview_png_saved"] = preview_ok
+
+    with open(order_dir / "config.json", "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+
+    estimate = PriceEstimate(
+        price_eur=config["estimated_price_eur"],
+        print_minutes=config["estimated_print_minutes"],
+        width_mm=config["width_mm"],
+        height_mm=config["height_mm"],
+    )
+    return SavedOrder(order_id=order_id, order_dir=order_dir, estimate=estimate)
+
+
+def update_order_customer(order_dir: Path, prenom: str, email: str) -> dict:
+    """Met à jour config.json avec les coordonnées client."""
+    config_path = order_dir / "config.json"
+    with open(config_path, encoding="utf-8") as f:
+        config = json.load(f)
+
+    config["status"] = "ordered"
+    config["ordered_at"] = datetime.now(timezone.utc).isoformat()
+    config["customer"] = {"prenom": prenom.strip(), "email": email.strip()}
+
+    with open(config_path, "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+
+    return config
+
+
+# ── Historique ───────────────────────────────────────────────────────────────
+
+
+def load_order_config(order_dir: Path) -> dict | None:
+    """Charge config.json d'un dossier commande. Retourne None si absent."""
+    config_path = order_dir / "config.json"
+    if not config_path.is_file():
+        return None
+    with open(config_path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def list_orders(limit: int = 20) -> list[OrderHistoryItem]:
+    """
+    Liste les générations précédentes, du plus récent au plus ancien.
+    Prépare une future page galerie / historique.
+    """
+    _ensure_orders_root()
+    items: list[OrderHistoryItem] = []
+
+    for order_dir in sorted(ORDERS_DIR.iterdir(), reverse=True):
+        if not order_dir.is_dir() or not order_dir.name.startswith("order_"):
+            continue
+        config = load_order_config(order_dir)
+        if config is None:
+            continue
+
+        preview = order_dir / "preview.png"
+        items.append(
+            OrderHistoryItem(
+                order_id=config.get("order_id", order_dir.name),
+                created_at=config.get("created_at", ""),
+                product_type=config.get("product_type", ""),
+                product_label=product_type_label(config.get("product_type", "")),
+                width_mm=float(config.get("width_mm", 0)),
+                status=config.get("status", "draft"),
+                watertight=bool(config.get("watertight", False)),
+                preview_path=preview if preview.is_file() else None,
+                order_dir=order_dir,
+            )
+        )
+        if len(items) >= limit:
+            break
+
+    return items
+
+
+def get_order(order_id: str) -> dict | None:
+    """Retourne la config complète d'une commande par son identifiant."""
+    order_dir = ORDERS_DIR / order_id
+    return load_order_config(order_dir)
+
+
+# ── Orchestration de génération ──────────────────────────────────────────────
+
+
+def create_tool_order(
+    *,
+    product_type: str,
+    svg_bytes: bytes,
+    params,
+    width_mm: float,
+    fine_details: bool,
+    source_type: str,
+    file_name: str,
+    # Réglages cutter
+    depth: str | None = None,
+    solidity: str | None = None,
+    # Réglages tampon
+    stamp_mode: str | None = None,
+    relief: str | None = None,
+    handle_size: str | None = None,
+) -> GenerationSummary:
+    """
+    Génère le STL localement et sauvegarde une commande complète.
+    Point d'entrée unique appelé depuis app.py (sans logique géométrique dans l'UI).
+    """
+    ensure_data_dirs()
+    TEMP_DIR.mkdir(parents=True, exist_ok=True)
+
+    shape_count = count_shapes_in_svg_bytes(svg_bytes)
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".svg", dir=TEMP_DIR) as tmp:
+        tmp.write(svg_bytes)
+        svg_path = tmp.name
+
+    try:
+        if product_type == "cutter":
+            mesh, info = generate_cutter(
+                svg_path,
+                params,
+                target_cutting_width_mm=width_mm,
+                depth_label=depth or "Standard",
+                solidity_label=solidity or "Standard",
+            )
+            height_mm = float(info.total_height)
+            mode_label = product_type_label("cutter")
+            strength_label = solidity or "Standard"
+            tool_settings = {
+                "depth": depth,
+                "solidity": solidity,
+                "width_mm": width_mm,
+            }
+            preview_fig = build_clean_preview_figure(
+                mesh,
+                info.cutting_frame_origin,
+                prepare_cutter_mesh_for_preview,
+            )
+        else:
+            mesh, info = generate_stamp(
+                svg_path,
+                params,
+                target_imprint_width_mm=width_mm,
+                relief_label=relief or "Standard",
+                handle_label=handle_size or "Standard",
+            )
+            height_mm = float(info.total_height)
+            mode_label = stamp_mode_label(stamp_mode or "")
+            strength_label = relief or "Standard"
+            tool_settings = {
+                "stamp_mode": stamp_mode,
+                "relief": relief,
+                "handle_size": handle_size,
+                "width_mm": width_mm,
+            }
+            preview_fig = build_clean_preview_figure(
+                mesh,
+                info.imprint_frame_origin,
+                prepare_stamp_mesh_for_preview,
+            )
+
+        stl_bytes = mesh_to_stl_bytes(mesh)
+        estimate = estimate_price(width_mm, product_type, fine_details, height_mm)
+        order_id = generate_order_id()
+        config = build_order_config(
+            order_id=order_id,
+            product_type=product_type,
+            source_type=source_type,
+            file_name=file_name,
+            height_mm=height_mm,
+            fine_details=fine_details,
+            estimate=estimate,
+            tool_settings=tool_settings,
+            watertight=info.watertight,
+            mode_label=mode_label,
+            strength_label=strength_label,
+            shape_count=shape_count,
+        )
+        saved = save_order_bundle(
+            order_id=order_id,
+            stl_bytes=stl_bytes,
+            svg_bytes=svg_bytes,
+            preview_figure=preview_fig,
+            config=config,
+        )
+
+        return GenerationSummary(
+            order_id=saved.order_id,
+            order_dir=saved.order_dir,
+            product_type=product_type,
+            width_mm=estimate.width_mm,
+            height_mm=estimate.height_mm,
+            print_minutes=estimate.print_minutes,
+            price_eur=estimate.price_eur,
+            mode_label=mode_label,
+            strength_label=strength_label,
+            watertight=info.watertight,
+            fine_details=fine_details,
+            estimate=estimate,
+            shape_count=shape_count,
+            preview_figure=preview_fig,
+            mesh=mesh,
+            info=info,
+            stl_bytes=stl_bytes,
+        )
+    finally:
+        if os.path.exists(svg_path):
+            os.remove(svg_path)

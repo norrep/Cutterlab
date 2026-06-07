@@ -1,0 +1,28 @@
+{
+  "order_id": "order_20260607_130801_14ef63",
+  "created_at": "2026-06-07T11:08:01.080732+00:00",
+  "status": "draft",
+  "product_type": "stamp",
+  "source_type": "camera",
+  "file_name": "photo_camera.jpg",
+  "width_mm": 45.0,
+  "height_mm": 44.2,
+  "fine_details": false,
+  "mode_label": "Motif plein",
+  "strength_label": "Profond",
+  "estimated_price_eur": 19.05,
+  "estimated_print_minutes": 194,
+  "watertight": true,
+  "shape_count": 1,
+  "tool_settings": {
+    "stamp_mode": "full_relief",
+    "relief": "Profond",
+    "handle_size": "Standard",
+    "width_mm": 45.0
+  },
+  "customer": {
+    "prenom": "",
+    "email": ""
+  },
+  "preview_png_saved": true
+}

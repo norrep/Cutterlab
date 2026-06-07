@@ -1,0 +1,28 @@
+{
+  "order_id": "order_20260607_130720_c3f572",
+  "created_at": "2026-06-07T11:07:20.884947+00:00",
+  "status": "draft",
+  "product_type": "stamp",
+  "source_type": "camera",
+  "file_name": "photo_camera.jpg",
+  "width_mm": 45.0,
+  "height_mm": 44.7,
+  "fine_details": false,
+  "mode_label": "Contour",
+  "strength_label": "Standard",
+  "estimated_price_eur": 19.05,
+  "estimated_print_minutes": 196,
+  "watertight": true,
+  "shape_count": 1,
+  "tool_settings": {
+    "stamp_mode": "outline",
+    "relief": "Standard",
+    "handle_size": "Standard",
+    "width_mm": 45.0
+  },
+  "customer": {
+    "prenom": "",
+    "email": ""
+  },
+  "preview_png_saved": true
+}

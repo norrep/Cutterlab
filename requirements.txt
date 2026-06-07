@@ -1,0 +1,22 @@
+# Cutterlab — dépendances directes
+# Python 3.10+ recommandé
+# Installation : pip install -r requirements.txt
+
+# Géométrie & mesh 3D
+numpy==2.2.6
+shapely==2.1.2
+trimesh==4.12.2
+networkx==3.4.2
+mapbox-earcut==2.0.0
+manifold3d==3.5.1
+svgpathtools==1.7.2
+
+# Interface web
+streamlit==1.58.0
+streamlit-cropper==0.3.1
+plotly==6.8.0
+kaleido==1.3.0
+
+# Traitement d'image (vectorisation PNG/JPG)
+opencv-python==4.13.0.92
+pillow==12.2.0

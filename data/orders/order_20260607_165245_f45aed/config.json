@@ -1,0 +1,27 @@
+{
+  "order_id": "order_20260607_165245_f45aed",
+  "created_at": "2026-06-07T14:52:45.116976+00:00",
+  "status": "draft",
+  "product_type": "cutter",
+  "source_type": "svg",
+  "file_name": "input.svg",
+  "width_mm": 80.0,
+  "height_mm": 19.0,
+  "fine_details": false,
+  "mode_label": "Emporte-pièce",
+  "strength_label": "Standard",
+  "estimated_price_eur": 19.2,
+  "estimated_print_minutes": 232,
+  "watertight": true,
+  "shape_count": 6,
+  "tool_settings": {
+    "depth": "Standard",
+    "solidity": "Standard",
+    "width_mm": 80.0
+  },
+  "customer": {
+    "prenom": "",
+    "email": ""
+  },
+  "preview_png_saved": true
+}

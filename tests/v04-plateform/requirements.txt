@@ -1,0 +1,11 @@
+svgpathtools
+shapely
+trimesh
+numpy
+mapbox-earcut
+manifold3d
+streamlit
+plotly
+opencv-python
+pillow
+streamlit-cropper

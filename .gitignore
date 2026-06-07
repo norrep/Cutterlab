@@ -1,0 +1,12 @@
+data/orders/**/model.stl
+data/orders/**/preview.png
+data/previews/*
+!data/previews/.gitkeep
+data/generated_stl/*
+!data/generated_stl/.gitkeep
+data/temp/*
+!data/temp/.gitkeep
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
+venv/
