@@ -1,9 +1,17 @@
-[client]
-showSidebarNavigation = false
-
-[server]
-address = "0.0.0.0"
-headless = true
-
-[browser]
-gatherUsageStats = false
+[client]
+showSidebarNavigation = false
+
+[server]
+address = "0.0.0.0"
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#B85A3E"
+backgroundColor = "#F7F3EE"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1F1B18"
+font = "sans serif"

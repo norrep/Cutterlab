@@ -263,18 +263,11 @@ def handle_profile(
     blade_thickness: float | None = None,
 ):
     """
-    Profil 2D de la poignée en un seul bloc.
-    Relie le bourrelet externe, la paroi de lame et le bourrelet interne.
+    Profil 2D du bourrelet externe (poignée) — uniquement à l'extérieur de la lame.
     """
-    blade = blade_thickness if blade_thickness is not None else params.blade_thickness
+    del blade_thickness  # compatibilité appelants (îlots à lame adaptative)
     outer_limit = outer.buffer(params.rim_thickness)
-    inner_hole = outer.buffer(-(blade + params.rim_thickness))
-
-    if inner_hole.is_empty:
-        profile = outer_limit.difference(outer)
-    else:
-        profile = outer_limit.difference(inner_hole)
-
+    profile = outer_limit.difference(outer)
     if profile.is_empty:
         raise ValueError("Impossible de creer le profil de poignee.")
     return profile

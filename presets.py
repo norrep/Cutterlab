@@ -27,6 +27,7 @@ class ToolOption:
     short_description: str
     why: str
     available: bool
+    icon: str = "✨"
     product_type: str | None = None
 
 
@@ -34,39 +35,44 @@ TOOL_OPTIONS: tuple[ToolOption, ...] = (
     ToolOption(
         id="cutter",
         label="Emporte-pièce",
-        short_description="Découper une forme dans une plaque de terre.",
+        short_description="Découper une forme dans la terre.",
         why="Pour découper rapidement une forme dans une plaque de terre.",
         available=True,
+        icon="✂️",
         product_type="cutter",
     ),
     ToolOption(
         id="stamp",
         label="Tampon",
-        short_description="Marquer un motif en relief dans la terre.",
+        short_description="Créer une empreinte dans la terre.",
         why="Pour imprimer un motif en relief dans la terre.",
         available=True,
+        icon="🪵",
         product_type="stamp",
     ),
     ToolOption(
         id="cup_cutter",
-        label="Cutter pour tasse",
-        short_description="Forme adaptée aux tasses et anses.",
+        label="Cutter tasse",
+        short_description="Forme adaptée aux tasses.",
         why="Pour créer une forme adaptée aux tasses et anses.",
         available=False,
+        icon="☕",
     ),
     ToolOption(
         id="texture_roller",
         label="Rouleau à empreinte",
-        short_description="Répéter un motif sur une grande surface.",
+        short_description="Répéter un motif sur une surface.",
         why="Pour répéter un motif sur une grande surface.",
         available=False,
+        icon="🌀",
     ),
     ToolOption(
         id="footring",
-        label="Footring",
+        label="Pied de coupe",
         short_description="Pied régulier sous une pièce.",
         why="Pour créer un pied régulier sous une pièce.",
         available=False,
+        icon="⭕",
     ),
 )
 

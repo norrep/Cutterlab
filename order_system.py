@@ -53,10 +53,9 @@ class PriceEstimate:
 
 @dataclass
 class GenerationSummary:
-    """Carte résumé après génération — prête pour une future galerie."""
+    """Résumé après génération — preview en mémoire ou commande sauvegardée."""
 
     order_id: str
-    order_dir: Path
     product_type: str
     width_mm: float
     height_mm: float
@@ -68,6 +67,7 @@ class GenerationSummary:
     fine_details: bool
     estimate: PriceEstimate
     shape_count: int = 0
+    order_dir: Path | None = None
     preview_figure: Any = None
     mesh: Any = None
     info: Any = None
@@ -310,7 +310,7 @@ def get_order(order_id: str) -> dict | None:
 # ── Orchestration de génération ──────────────────────────────────────────────
 
 
-def create_tool_order(
+def generate_preview_tool(
     *,
     product_type: str,
     svg_bytes: bytes,
@@ -319,21 +319,18 @@ def create_tool_order(
     fine_details: bool,
     source_type: str,
     file_name: str,
-    # Réglages cutter
     depth: str | None = None,
     solidity: str | None = None,
-    # Réglages tampon
     stamp_mode: str | None = None,
     relief: str | None = None,
     handle_size: str | None = None,
 ) -> GenerationSummary:
     """
-    Génère le STL localement et sauvegarde une commande complète.
-    Point d'entrée unique appelé depuis app.py (sans logique géométrique dans l'UI).
+    Génère mesh, STL en mémoire et prix estimé — sans dossier data/orders.
+    Utilisé pour la preview automatique dans l'interface.
     """
     ensure_data_dirs()
     TEMP_DIR.mkdir(parents=True, exist_ok=True)
-
     shape_count = count_shapes_in_svg_bytes(svg_bytes)
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".svg", dir=TEMP_DIR) as tmp:
@@ -352,11 +349,6 @@ def create_tool_order(
             height_mm = float(info.total_height)
             mode_label = product_type_label("cutter")
             strength_label = solidity or "Standard"
-            tool_settings = {
-                "depth": depth,
-                "solidity": solidity,
-                "width_mm": width_mm,
-            }
             preview_fig = build_clean_preview_figure(
                 mesh,
                 info.cutting_frame_origin,
@@ -373,12 +365,6 @@ def create_tool_order(
             height_mm = float(info.total_height)
             mode_label = stamp_mode_label(stamp_mode or "")
             strength_label = relief or "Standard"
-            tool_settings = {
-                "stamp_mode": stamp_mode,
-                "relief": relief,
-                "handle_size": handle_size,
-                "width_mm": width_mm,
-            }
             preview_fig = build_clean_preview_figure(
                 mesh,
                 info.imprint_frame_origin,
@@ -387,32 +373,10 @@ def create_tool_order(
 
         stl_bytes = mesh_to_stl_bytes(mesh)
         estimate = estimate_price(width_mm, product_type, fine_details, height_mm)
-        order_id = generate_order_id()
-        config = build_order_config(
-            order_id=order_id,
-            product_type=product_type,
-            source_type=source_type,
-            file_name=file_name,
-            height_mm=height_mm,
-            fine_details=fine_details,
-            estimate=estimate,
-            tool_settings=tool_settings,
-            watertight=info.watertight,
-            mode_label=mode_label,
-            strength_label=strength_label,
-            shape_count=shape_count,
-        )
-        saved = save_order_bundle(
-            order_id=order_id,
-            stl_bytes=stl_bytes,
-            svg_bytes=svg_bytes,
-            preview_figure=preview_fig,
-            config=config,
-        )
 
         return GenerationSummary(
-            order_id=saved.order_id,
-            order_dir=saved.order_dir,
+            order_id="preview",
+            order_dir=None,
             product_type=product_type,
             width_mm=estimate.width_mm,
             height_mm=estimate.height_mm,
@@ -432,3 +396,98 @@ def create_tool_order(
     finally:
         if os.path.exists(svg_path):
             os.remove(svg_path)
+
+
+def create_tool_order(
+    *,
+    product_type: str,
+    svg_bytes: bytes,
+    params,
+    width_mm: float,
+    fine_details: bool,
+    source_type: str,
+    file_name: str,
+    # Réglages cutter
+    depth: str | None = None,
+    solidity: str | None = None,
+    # Réglages tampon
+    stamp_mode: str | None = None,
+    relief: str | None = None,
+    handle_size: str | None = None,
+) -> GenerationSummary:
+    """
+    Sauvegarde une commande sur disque — uniquement à la demande utilisateur.
+    """
+    preview = generate_preview_tool(
+        product_type=product_type,
+        svg_bytes=svg_bytes,
+        params=params,
+        width_mm=width_mm,
+        fine_details=fine_details,
+        source_type=source_type,
+        file_name=file_name,
+        depth=depth,
+        solidity=solidity,
+        stamp_mode=stamp_mode,
+        relief=relief,
+        handle_size=handle_size,
+    )
+    if preview.mesh is None or preview.info is None:
+        raise RuntimeError("Génération impossible.")
+
+    if product_type == "cutter":
+        tool_settings = {
+            "depth": depth,
+            "solidity": solidity,
+            "width_mm": width_mm,
+        }
+    else:
+        tool_settings = {
+            "stamp_mode": stamp_mode,
+            "relief": relief,
+            "handle_size": handle_size,
+            "width_mm": width_mm,
+        }
+
+    order_id = generate_order_id()
+    config = build_order_config(
+        order_id=order_id,
+        product_type=product_type,
+        source_type=source_type,
+        file_name=file_name,
+        height_mm=preview.height_mm,
+        fine_details=fine_details,
+        estimate=preview.estimate,
+        tool_settings=tool_settings,
+        watertight=preview.watertight,
+        mode_label=preview.mode_label,
+        strength_label=preview.strength_label,
+        shape_count=preview.shape_count,
+    )
+    saved = save_order_bundle(
+        order_id=order_id,
+        stl_bytes=preview.stl_bytes,
+        svg_bytes=svg_bytes,
+        preview_figure=preview.preview_figure,
+        config=config,
+    )
+
+    return GenerationSummary(
+        order_id=saved.order_id,
+        order_dir=saved.order_dir,
+        product_type=preview.product_type,
+        width_mm=preview.width_mm,
+        height_mm=preview.height_mm,
+        print_minutes=preview.print_minutes,
+        price_eur=preview.price_eur,
+        mode_label=preview.mode_label,
+        strength_label=preview.strength_label,
+        watertight=preview.watertight,
+        fine_details=preview.fine_details,
+        estimate=preview.estimate,
+        shape_count=preview.shape_count,
+        preview_figure=preview.preview_figure,
+        mesh=preview.mesh,
+        info=preview.info,
+        stl_bytes=preview.stl_bytes,
+    )

@@ -9,7 +9,10 @@ from pathlib import Path
 
 APP_TITLE = "Cutterlab"
 APP_ICON = "✂️"
-APP_CAPTION = "Créez votre emporte-pièce ou tampon sur mesure, à partir de votre dessin."
+APP_CAPTION = (
+    "Transformez votre dessin en un vrai outil pour l'atelier — "
+    "simple, sur mesure, prêt à modeler la terre."
+)
 
 # Type d'outil par défaut (moteur cutter / stamp)
 DEFAULT_PRODUCT_TYPE = "cutter"
