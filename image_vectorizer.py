@@ -152,6 +152,14 @@ def preprocess_image(
     return binary
 
 
+def _effective_border_margin(width: int, height: int, margin: int) -> int:
+    """Limite la marge pour ne pas grignoter un motif déjà recadré serré."""
+    if margin <= 0:
+        return 0
+    short_side = min(width, height)
+    return min(margin, max(2, short_side // 40))
+
+
 def _mask_image_border(binary: np.ndarray, margin: int) -> np.ndarray:
     """Ignore les pixels collés au bord (souvent le cadre de la photo)."""
     if margin <= 0:
@@ -165,19 +173,9 @@ def _mask_image_border(binary: np.ndarray, margin: int) -> np.ndarray:
 
 
 def _smooth_binary_for_vectorization(binary: np.ndarray, cleanup: int) -> np.ndarray:
-    """Adoucit l'encre au niveau pixel (rapide, effet visible dès le niveau 1)."""
-    cleanup = _clamp_cleanup(cleanup)
-    if cleanup == 0:
-        return binary
-
-    ink = cv2.bitwise_not(binary)
-    k = int(min(11, 2 * cleanup + 1))
-    if k % 2 == 0:
-        k += 1
-    sigma = 0.4 * cleanup + 0.6
-    blurred = cv2.GaussianBlur(ink, (k, k), sigmaX=sigma)
-    _, ink = cv2.threshold(blurred, 127, 255, cv2.THRESH_BINARY)
-    return cv2.bitwise_not(ink)
+    """Ne modifie plus la topologie du masque (lissage sur le polygone final)."""
+    del cleanup
+    return binary
 
 
 def extract_contours(binary: np.ndarray) -> list[np.ndarray]:
@@ -439,33 +437,103 @@ def _contour_chaikin_iterations(cleanup: int) -> int:
     return min(3, max(1, cleanup // 2))
 
 
-def _smooth_polygon_exterior(polygon: Polygon, cleanup: int) -> Polygon:
-    """Adoucit l'extérieur (et les trous éventuels) d'un polygone."""
+def _exterior_only(polygon: Polygon) -> Polygon:
+    """Contour sans trou — pour l'emporte-pièce après lissage."""
+    if polygon.is_empty:
+        return polygon
+    return Polygon(polygon.exterior.coords)
+
+
+def _filter_tiny_holes(
+    polygon: Polygon,
+    min_outer_ratio: float = 0.10,
+) -> Polygon:
+    """Retire les micro-trous créés par le lissage binaire (pas les vrais trous du dessin)."""
+    if not polygon.interiors or polygon.is_empty:
+        return polygon
+
+    outer = Polygon(polygon.exterior.coords)
+    outer_area = max(float(outer.area), 1.0)
+    kept: list[list[tuple[float, float]]] = []
+    for ring in polygon.interiors:
+        if Polygon(ring).area / outer_area >= min_outer_ratio:
+            kept.append(list(ring.coords))
+
+    if not kept:
+        return Polygon(polygon.exterior.coords)
+    return Polygon(polygon.exterior.coords, kept)
+
+
+def _is_stroke_annulus(polygon: Polygon) -> bool:
+    """Vrai anneau (trait épais), pas une forme pleine avec un point parasite."""
+    if not polygon.interiors:
+        return False
+
+    outer = Polygon(polygon.exterior.coords)
+    hole = Polygon(
+        max(polygon.interiors, key=lambda ring: Polygon(ring).area)
+    )
+    outer_area = max(float(outer.area), 1.0)
+    hole_area = float(hole.area)
+    if hole_area < outer_area * 0.08:
+        return False
+
+    ring_area = float(polygon.area)
+    if ring_area <= 0:
+        return False
+    return hole_area >= ring_area * 0.2
+
+
+def _simplify_ring(ring: Polygon, tolerance: float) -> Polygon | None:
+    """Douglas-Peucker topologique sur un anneau fermé."""
+    if ring.is_empty:
+        return None
+    simplified = ring.simplify(tolerance, preserve_topology=True)
+    if isinstance(simplified, Polygon) and not simplified.is_empty:
+        return simplified
+    return None
+
+
+def _smooth_polygon_exterior(
+    polygon: Polygon,
+    cleanup: int,
+    *,
+    preserve_holes: bool = False,
+) -> Polygon:
+    """Adoucit un polygone sans recréer de trous parasites."""
     cleanup = _clamp_cleanup(cleanup)
     if cleanup == 0 or polygon.is_empty:
         return polygon
 
-    shell = _contour_points(
-        _smooth_closed_contour(_coords_to_contour(polygon.exterior.coords), cleanup)
-    )
-    if len(shell) < 3:
+    tolerance = min(3.0, 0.2 + cleanup * 0.38)
+    shell = _simplify_ring(Polygon(polygon.exterior.coords), tolerance)
+    if shell is None:
         return polygon
 
+    if cleanup >= 7:
+        shell = _simplify_ring(shell, tolerance * 0.35) or shell
+
+    if not preserve_holes or not polygon.interiors:
+        return _exterior_only(shell)
+
+    outer_area = max(float(Polygon(polygon.exterior.coords).area), 1.0)
+    hole_tol = max(0.35, tolerance * 0.65)
     hole_rings: list[list[tuple[float, float]]] = []
-    hole_cleanup = max(1, cleanup - 1)
     for ring in polygon.interiors:
-        ring_pts = _contour_points(
-            _smooth_closed_contour(_coords_to_contour(ring.coords), hole_cleanup)
-        )
-        if len(ring_pts) >= 3:
-            hole_rings.append(ring_pts)
+        hole_poly = Polygon(ring)
+        if hole_poly.area / outer_area < 0.10:
+            continue
+        smoothed_hole = _simplify_ring(hole_poly, hole_tol)
+        if smoothed_hole is not None and len(smoothed_hole.exterior.coords) >= 4:
+            hole_rings.append(list(smoothed_hole.exterior.coords))
 
-    rebuilt = Polygon(shell, hole_rings)
-    if not rebuilt.is_valid:
-        rebuilt = _normalize_polygon(rebuilt.buffer(0))
-    if rebuilt.is_empty:
-        return polygon
-    return _normalize_polygon(rebuilt)
+    if not hole_rings:
+        return _exterior_only(shell)
+
+    rebuilt = Polygon(shell.exterior.coords, hole_rings)
+    if rebuilt.is_valid and not rebuilt.is_empty:
+        return _filter_tiny_holes(rebuilt)
+    return _exterior_only(shell)
 
 
 def _merge_nested_polygons(polygons: list[Polygon]) -> list[Polygon]:
@@ -491,10 +559,18 @@ def _merge_nested_polygons(polygons: list[Polygon]) -> list[Polygon]:
             try:
                 if not outer.contains(inner.representative_point()):
                     continue
+                outer_shell = Polygon(outer.exterior.coords)
+                inner_area = float(inner.area)
+                outer_area = max(float(outer_shell.area), 1.0)
+                if inner_area < outer_area * 0.08 or inner_area > outer_area * 0.97:
+                    continue
                 rebuilt = Polygon(
                     list(outer.exterior.coords),
                     [list(inner.exterior.coords)],
                 )
+                band_ratio = float(rebuilt.area) / outer_area
+                if band_ratio > 0.55:
+                    continue
                 if rebuilt.is_valid and not rebuilt.is_empty:
                     merged.append(_normalize_polygon(rebuilt))
                     used[index] = True
@@ -518,12 +594,16 @@ def _smooth_closed_contour(contour: np.ndarray, cleanup: int) -> np.ndarray:
     if cleanup == 0:
         return _resample_closed_contour(contour, max(2.0, arc / 160))
 
-    working = _resample_closed_contour(contour, max(1.5, arc / 140))
+    max_points = min(600, 120 + cleanup * 80)
+    target_spacing = max(1.5, arc / max_points)
+    working = _resample_closed_contour(contour, target_spacing)
     for iteration in range(_contour_chaikin_iterations(cleanup)):
         working = _chaikin_step(working)
-        if len(working) > 480 and iteration % 2 == 1:
+        if len(working) > max_points:
             arc = cv2.arcLength(working, True)
-            working = _resample_closed_contour(working, max(1.2, arc / 480))
+            working = _resample_closed_contour(
+                working, max(1.2, arc / max_points)
+            )
 
     return _resample_closed_contour(working, max(1.0, 3.5 - cleanup * 0.3))
 
@@ -615,7 +695,7 @@ def extract_all_drawing_polygons_from_binary(
         ink_mask, connectivity=8
     )
 
-    component_outers: list[tuple[int, np.ndarray]] = []
+    polygons: list[Polygon] = []
     for label in range(1, num_labels):
         x, y, bw, bh, area = stats[label]
         if area < min_area_px:
@@ -630,29 +710,34 @@ def extract_all_drawing_polygons_from_binary(
 
         mask = np.zeros_like(binary)
         mask[labels == label] = 255
-        comp_contours, _ = cv2.findContours(
-            mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE
-        )
-        if comp_contours:
-            component_outers.append(
-                (label, max(comp_contours, key=cv2.contourArea))
+        for polygon in _polygons_from_component_mask(
+            mask,
+            cleanup=0,
+            min_area_px=min_area_px,
+            min_hole_area_px=min_hole_area_px,
+        ):
+            poly_area = float(polygon.area)
+            if poly_area < min_area_px:
+                continue
+            minx, miny, maxx, maxy = polygon.bounds
+            bbox_cover = ((maxx - minx) * (maxy - miny)) / img_area
+            touches_border = (
+                minx <= margin
+                or miny <= margin
+                or maxx >= width - margin
+                or maxy >= height - margin
             )
-
-    all_outers = [outer for _, outer in component_outers]
-    polygons: list[Polygon] = []
-    for label, outer in component_outers:
-        if _is_spurious_ring_contour(outer, width, height, all_outers):
-            continue
-        mask = np.zeros_like(binary)
-        mask[labels == label] = 255
-        polygons.extend(
-            _polygons_from_component_mask(
-                mask,
-                cleanup=0,
-                min_area_px=min_area_px,
-                min_hole_area_px=min_hole_area_px,
-            )
-        )
+            if touches_border and not polygon.interiors and poly_area > img_area * 0.3:
+                continue
+            if touches_border and polygon.interiors and bbox_cover > 0.90:
+                continue
+            if (
+                touches_border
+                and polygon.interiors
+                and poly_area < img_area * 0.05
+            ):
+                continue
+            polygons.append(_filter_tiny_holes(polygon))
 
     if not polygons:
         fallback = extract_drawing_contour_from_binary(
@@ -661,7 +746,7 @@ def extract_all_drawing_polygons_from_binary(
         if fallback is not None:
             polygons = [contour_to_polygon(fallback, 0)]
 
-    polygons = _merge_nested_polygons(polygons)
+    polygons = [_filter_tiny_holes(poly) for poly in _merge_nested_polygons(polygons)]
     polygons.sort(key=lambda shape: shape.area, reverse=True)
     return polygons
 
@@ -968,22 +1053,27 @@ def prepare_polygons_for_product(
     - emporte-pièce : contour médian unique (trait épais → une seule ligne)
     """
     cleanup = _clamp_cleanup(cleanup)
-    merged = _merge_nested_polygons(polygons)
+    merged = [_filter_tiny_holes(poly) for poly in _merge_nested_polygons(polygons)]
 
     if product_type == "stamp":
         if cleanup == 0:
             return merged
-        return [_smooth_polygon_exterior(poly, cleanup) for poly in merged]
+        return [
+            _smooth_polygon_exterior(poly, cleanup, preserve_holes=True)
+            for poly in merged
+        ]
 
     simplified: list[Polygon] = []
     for polygon in merged:
         if polygon.is_empty:
             continue
-        centerline = _polygon_to_centerline(polygon)
+        centerline = _exterior_only(_polygon_to_centerline(polygon))
         if cleanup > 0 and not centerline.is_empty:
-            centerline = _smooth_polygon_exterior(centerline, cleanup)
+            centerline = _smooth_polygon_exterior(
+                centerline, cleanup, preserve_holes=False
+            )
         if not centerline.is_empty:
-            simplified.append(centerline)
+            simplified.append(_exterior_only(centerline))
     return simplified
 
 
@@ -1001,14 +1091,16 @@ def _polygon_to_centerline(polygon: Polygon) -> Polygon:
     """Réduit un anneau (trait épais) à son contour médian pour l'emporte-pièce."""
     if isinstance(polygon, MultiPolygon):
         polygon = _rebuild_annulus_or_largest(list(polygon.geoms))
-    if not polygon.interiors:
+    polygon = _filter_tiny_holes(polygon)
+    if not polygon.interiors or not _is_stroke_annulus(polygon):
         return polygon
 
     outer = Polygon(polygon.exterior.coords)
     if not outer.is_valid:
         outer = outer.buffer(0)
 
-    hole = Polygon(polygon.interiors[0].coords)
+    main_hole_ring = max(polygon.interiors, key=lambda ring: Polygon(ring).area)
+    hole = Polygon(main_hole_ring.coords)
     half_width = _annulus_half_width(outer, hole)
     if half_width <= 0.5:
         return outer
@@ -1107,6 +1199,9 @@ def vectorize_cropped_image(
 
     height, width = working.shape[:2]
     contour_cleanup = _clamp_cleanup(settings.contour_cleanup)
+    border_margin = _effective_border_margin(
+        width, height, settings.ignore_border_px
+    )
     binary = preprocess_image(
         working,
         settings.threshold,
@@ -1115,13 +1210,12 @@ def vectorize_cropped_image(
         0,
         settings.use_otsu,
     )
-    binary = _mask_image_border(binary, settings.ignore_border_px)
-    binary = _smooth_binary_for_vectorization(binary, contour_cleanup)
+    binary = _mask_image_border(binary, border_margin)
 
     polygons = extract_all_drawing_polygons_from_binary(
         binary,
         settings.min_area_px,
-        settings.ignore_border_px,
+        border_margin,
         contour_cleanup,
     )
     if not polygons:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import urllib.parse
 from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
@@ -36,7 +37,6 @@ from image_vectorizer import (
 from order_system import (
     GenerationSummary,
     create_tool_order,
-    list_orders,
     update_order_customer,
 )
 from preview_helpers import (
@@ -57,11 +57,11 @@ from presets import (
     SOLIDITY_OPTIONS,
     STAMP_TYPE_OPTIONS,
     TOOL_OPTIONS,
+    ToolOption,
     build_cutter_preset,
     build_stamp_preset,
     get_tool_by_id,
     product_type_label,
-    tool_radio_label,
 )
 from stamp_engine import StampParams
 
@@ -711,6 +711,26 @@ def _bgr_for_display(bgr, max_side: int = PHOTO_PREVIEW_MAX_SIDE):
     return _pil_for_display(pil, max_side)
 
 
+def _raster_contour_preview_size(
+    pil_full: Image.Image,
+    preview_w: int,
+    preview_h: int,
+    *,
+    is_mobile: bool,
+) -> tuple[int, int]:
+    """Même largeur d'affichage que la photo du cropper."""
+    max_side = (
+        CROP_DISPLAY_MAX_SIDE_MOBILE if is_mobile else CROP_DISPLAY_MAX_SIDE_DESKTOP
+    )
+    pil_display, _, _ = _display_crop_image(pil_full, max_side)
+    display_w = pil_display.width
+    display_h = max(
+        1,
+        int(round(preview_h * (display_w / max(preview_w, 1)))),
+    )
+    return display_w, display_h
+
+
 def detect_uploaded_file_type(uploaded_file) -> str:
     """
     Détecte le type de fichier uploadé.
@@ -825,9 +845,8 @@ def _inject_mobile_styles() -> None:
     flex: 1 1 100% !important;
     min-width: 0 !important;
   }
-  [data-testid="stRadio"] [role="radiogroup"] {
-    flex-direction: column !important;
-    gap: 0.35rem !important;
+  .cutterlab-tool-selector [data-testid="column"] button {
+    min-height: 48px !important;
   }
   [data-testid="stFileUploader"] {
     border: 2px dashed rgba(49, 51, 63, 0.25);
@@ -863,7 +882,6 @@ def _inject_mobile_styles() -> None:
   [data-testid="stPlotlyChart"] .js-plotly-plot {
     max-height: 280px !important;
   }
-  .cutterlab-history { display: none !important; }
   .cutterlab-summary-mobile { display: block !important; }
   .cutterlab-summary-desktop [data-testid="stMetric"] {
     display: none !important;
@@ -901,6 +919,27 @@ def _inject_mobile_styles() -> None:
   }
 }
 .cutterlab-step-desktop h3 { margin: 0; padding: 0; }
+.cutterlab-tool-selector [data-testid="stHorizontalBlock"] {
+  width: 100%;
+  gap: 0.45rem !important;
+}
+.cutterlab-tool-selector [data-testid="column"] {
+  min-width: 0 !important;
+}
+.cutterlab-tool-selector [data-testid="stButton"] {
+  width: 100%;
+}
+.cutterlab-tool-selector [data-testid="stButton"] button {
+  width: 100% !important;
+  min-height: 2.75rem !important;
+  padding: 0.4rem 0.45rem !important;
+  border-radius: 10px !important;
+  font-weight: 500 !important;
+  white-space: normal !important;
+  text-align: center !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+}
 .cutterlab-summary-mobile {
   display: none;
   border: 1px solid rgba(49, 51, 63, 0.12);
@@ -936,30 +975,154 @@ def _inject_mobile_styles() -> None:
     margin-top: 1.55rem;
   }
 }
+[data-testid="stSidebar"],
+[data-testid="stSidebarCollapsedControl"] {
+  display: none !important;
+}
+.cutterlab-feedback-fab {
+  position: fixed;
+  bottom: 1.15rem;
+  right: 1.15rem;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.cutterlab-feedback-text {
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.3;
+  color: rgba(49, 51, 63, 0.78);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(49, 51, 63, 0.1);
+  border-radius: 999px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+.cutterlab-feedback-fab a.cutterlab-feedback-link,
+.cutterlab-feedback-fab summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: rgba(255, 75, 75, 0.92);
+  color: #fff !important;
+  text-decoration: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  border: none;
+  list-style: none;
+}
+.cutterlab-feedback-fab summary::-webkit-details-marker { display: none; }
+.cutterlab-feedback-fab details { position: relative; }
+.cutterlab-feedback-fab details[open] summary {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+}
+.cutterlab-feedback-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.55rem);
+  min-width: 11rem;
+  padding: 0.35rem;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(49, 51, 63, 0.12);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+}
+.cutterlab-feedback-menu a {
+  display: block;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  color: rgba(49, 51, 63, 0.92) !important;
+  text-decoration: none;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.cutterlab-feedback-menu a:hover {
+  background: rgba(151, 166, 195, 0.18);
+}
+@media (max-width: 768px) {
+  .cutterlab-feedback-fab {
+    bottom: 0.85rem;
+    right: 0.85rem;
+    gap: 0.45rem;
+  }
+  .cutterlab-feedback-text {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.6rem;
+    max-width: 9.5rem;
+    white-space: normal;
+    text-align: right;
+  }
+  .cutterlab-feedback-fab a.cutterlab-feedback-link,
+  .cutterlab-feedback-fab summary {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.15rem;
+  }
+}
 </style>
         """,
         unsafe_allow_html=True,
     )
 
 
-def _render_feedback_section() -> None:
-    """Contact / avis — sidebar et bas de page."""
-    st.markdown("#### Donner mon avis")
-    st.caption(
-        "Vous avez trouvé un bug, une idée, ou vous voulez tester "
-        "un outil bientôt disponible ?"
-    )
-    st.link_button(
-        "Écrire par e-mail",
-        f"mailto:{config.FEEDBACK_EMAIL}",
-        use_container_width=True,
-    )
-    if config.FEEDBACK_FORM_URL:
-        st.link_button(
-            "Formulaire",
-            config.FEEDBACK_FORM_URL,
-            use_container_width=True,
+def _inject_feedback_bubble() -> None:
+    """Bulle flottante « Donner mon avis » en bas à droite."""
+    subject = urllib.parse.quote("Avis Cutterlab")
+    mailto = f"mailto:{config.FEEDBACK_EMAIL}?subject={subject}"
+    form_url = (config.FEEDBACK_FORM_URL or "").strip()
+
+    if form_url:
+        bubble_html = (
+            '<details class="cutterlab-feedback-details">'
+            '<summary title="Donner mon avis" aria-label="Donner mon avis">💬</summary>'
+            '<div class="cutterlab-feedback-menu">'
+            f'<a href="{mailto}">Écrire par e-mail</a>'
+            f'<a href="{form_url}" target="_blank" rel="noopener">Formulaire</a>'
+            "</div></details>"
         )
+    else:
+        bubble_html = (
+            f'<a class="cutterlab-feedback-link" href="{mailto}" '
+            'title="Donner mon avis" aria-label="Donner mon avis">💬</a>'
+        )
+
+    st.markdown(
+        '<div class="cutterlab-feedback-fab">'
+        '<p class="cutterlab-feedback-text">'
+        "Un bug, une idée&nbsp;?"
+        "</p>"
+        f"{bubble_html}</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _apply_tool_selection(selected_id: str) -> None:
+    """Met à jour l'outil choisi et invalide la génération si besoin."""
+    previous = get_tool_by_id(st.session_state.selected_tool_id)
+    st.session_state.selected_tool_id = selected_id
+    tool = get_tool_by_id(selected_id)
+    if tool and tool.product_type:
+        st.session_state.product_type = tool.product_type
+    if (
+        previous
+        and tool
+        and previous.product_type != tool.product_type
+        and st.session_state.get("vector_polygons_wkt")
+    ):
+        _sync_motif_svg_from_polygons()
+    _clear_generation()
+
+
+def _tool_button_label(tool: ToolOption) -> str:
+    suffix = "" if tool.available else " — bientôt"
+    return f"{tool.label}{suffix}"
 
 
 def _render_tool_selector() -> bool:
@@ -975,38 +1138,26 @@ def _render_tool_selector() -> bool:
     if current_id not in tool_ids:
         current_id = config.DEFAULT_TOOL_ID
 
-    selected_id = st.radio(
-        "Que voulez-vous créer ?",
-        tool_ids,
-        index=tool_ids.index(current_id),
-        format_func=tool_radio_label,
-        label_visibility="collapsed",
-        key="tool_selector_radio",
-    )
+    st.markdown('<div class="cutterlab-tool-selector">', unsafe_allow_html=True)
+    cols = st.columns(len(TOOL_OPTIONS), gap="small")
+    for column, tool in zip(cols, TOOL_OPTIONS):
+        with column:
+            if st.button(
+                _tool_button_label(tool),
+                key=f"tool_selector_{tool.id}",
+                use_container_width=True,
+                type="primary" if tool.id == current_id else "secondary",
+            ):
+                if tool.id != current_id:
+                    _apply_tool_selection(tool.id)
+    st.markdown("</div>", unsafe_allow_html=True)
 
-    if selected_id != st.session_state.selected_tool_id:
-        previous = get_tool_by_id(st.session_state.selected_tool_id)
-        st.session_state.selected_tool_id = selected_id
-        tool = get_tool_by_id(selected_id)
-        if tool and tool.product_type:
-            st.session_state.product_type = tool.product_type
-        if (
-            previous
-            and tool
-            and previous.product_type != tool.product_type
-            and st.session_state.get("vector_polygons_wkt")
-        ):
-            _sync_motif_svg_from_polygons()
-        _clear_generation()
-
-    tool = get_tool_by_id(selected_id)
+    tool = get_tool_by_id(st.session_state.selected_tool_id)
     if tool is None:
         st.error("Outil inconnu.")
         return False
 
     st.caption(tool.short_description)
-    st.markdown("##### Pourquoi cet outil ?")
-    st.caption(tool.why)
 
     if not tool.available:
         st.info(config.COMING_SOON_MESSAGE)
@@ -1328,26 +1479,6 @@ def render_generation_summary(summary: GenerationSummary) -> None:
             st.plotly_chart(preview_fig, use_container_width=True)
 
 
-def render_order_history(limit: int = 5) -> None:
-    """Affiche les dernières générations — base pour une future galerie."""
-    orders = list_orders(limit=limit)
-    if not orders:
-        return
-
-    st.markdown('<div class="cutterlab-history">', unsafe_allow_html=True)
-    with st.expander("Mes derniers essais", expanded=False):
-        for item in orders:
-            st.markdown(
-                f"**{item.product_label}** · {item.width_mm:.0f} mm  \n"
-                f"{'Commandé' if item.status == 'ordered' else 'Brouillon'}"
-                f" · {'Prêt' if item.watertight else 'À vérifier'}"
-            )
-            if item.preview_path:
-                st.image(str(item.preview_path), use_container_width=True)
-            st.divider()
-    st.markdown("</div>", unsafe_allow_html=True)
-
-
 def render_order_form(order_dir: Path) -> None:
     """Formulaire de commande (email + prénom)."""
     if st.session_state.get("order_confirmed"):
@@ -1389,15 +1520,13 @@ st.set_page_config(
     page_title=config.APP_TITLE,
     page_icon=config.APP_ICON,
     layout="centered",
-    initial_sidebar_state="auto",
+    initial_sidebar_state="collapsed",
 )
 _init_session()
 _flush_param_resets()
 _inject_mobile_styles()
+_inject_feedback_bubble()
 is_mobile = _is_mobile_client()
-
-with st.sidebar:
-    _render_feedback_section()
 
 if not is_mobile:
     st.session_state.import_method = "upload"
@@ -1405,11 +1534,7 @@ if not is_mobile:
 st.title(config.APP_TITLE)
 st.caption(config.APP_CAPTION)
 
-render_order_history()
-
 if not _render_tool_selector():
-    st.divider()
-    _render_feedback_section()
     st.stop()
 
 st.divider()
@@ -1679,6 +1804,15 @@ else:
     preview_contour = render_polygons_on_white(
         preview_h, preview_w, preview_polys
     )
+    display_w, display_h = _raster_contour_preview_size(
+        pil_full, preview_w, preview_h, is_mobile=is_mobile
+    )
+    if (display_w, display_h) != (preview_w, preview_h):
+        preview_contour = cv2.resize(
+            preview_contour,
+            (display_w, display_h),
+            interpolation=cv2.INTER_AREA,
+        )
 
     preview_label = (
         "Aperçu du contour (emporte-pièce)"
@@ -1686,7 +1820,7 @@ else:
         else "Aperçu du contour (tampon)"
     )
     st.caption(preview_label)
-    st.image(_bgr_for_display(preview_contour), use_container_width=True)
+    st.image(preview_contour, use_container_width=False)
     if st.session_state.product_type == "cutter":
         st.caption(
             "Un seul contour par forme pour l'emporte-pièce. "
@@ -1729,6 +1863,3 @@ _render_personalize_and_build()
 
 if "generation" not in st.session_state:
     st.stop()
-
-st.divider()
-_render_feedback_section()
