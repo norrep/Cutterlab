@@ -1,8 +1,10 @@
 """
-Aperçus Plotly 3D : vue produit (blanc céramique) et vue technique (debug).
+Aperçus Plotly 3D : vue produit (mesh fusionné propre) et vue technique (debug).
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import plotly.graph_objects as go
 import trimesh
@@ -31,12 +33,126 @@ _DEBUG_COLORS = (
 
 _DEFAULT_CAMERA = dict(eye=dict(x=1.35, y=1.35, z=0.82))
 _CERAMIC_LIGHTING = dict(
-    ambient=0.62,
-    diffuse=0.85,
-    specular=0.28,
-    roughness=0.82,
-    fresnel=0.08,
+    ambient=0.8,
+    diffuse=0.55,
+    specular=0.0,
+    roughness=1.0,
+    fresnel=0.0,
 )
+
+_PREVIEW_RIB_MAX_FACES = 64
+
+
+@dataclass
+class PreviewMeshStats:
+    """Statistiques mesh — affichées uniquement en vue structure."""
+
+    faces_before: int = 0
+    faces_after: int = 0
+    components_before: int = 0
+    components_after: int = 0
+    watertight: bool = False
+    merged: bool = False
+    ribs_excluded: int = 0
+    method: str = "raw"
+
+
+def _is_preview_rib(part: trimesh.Trimesh) -> bool:
+    """Nervures / ponts fins — exclus de la vue produit, visibles en vue structure."""
+    if part.is_empty or len(part.faces) == 0:
+        return True
+    return len(part.faces) <= _PREVIEW_RIB_MAX_FACES
+
+
+def build_cutter_visual_preview_mesh(polygons: list, params) -> trimesh.Trimesh:
+    """
+    Maillage visuel propre pour la preview emporte-pièce :
+    coques fusionnées (lame + poignée), sans nervures.
+    N'affecte pas le STL exporté.
+    """
+    from cutter_engine import (
+        build_cutter_parts,
+        build_island_parts,
+        concatenate_meshes,
+        flip_for_printing,
+        is_solid_island,
+        is_viable_cutter_shape,
+    )
+
+    if not polygons:
+        raise ValueError("Aucun contour pour la preview visuelle.")
+
+    main = polygons[0]
+    islands = polygons[1:]
+    parts: list[trimesh.Trimesh] = []
+    parts.extend(build_cutter_parts(main, params))
+
+    for island in islands:
+        if not (
+            is_viable_cutter_shape(island, params)
+            or is_solid_island(island, params)
+        ):
+            continue
+        parts.extend(build_island_parts(island, params))
+
+    mesh = concatenate_meshes(parts)
+    return flip_for_printing(mesh, params)
+
+
+def prepare_user_preview_mesh(
+    mesh: trimesh.Trimesh,
+) -> tuple[trimesh.Trimesh, PreviewMeshStats]:
+    """
+    Fallback preview : retire les nervures et concatène les coques.
+    Pas d'union booléenne globale (évite les artefacts d'affichage).
+    """
+    stats = PreviewMeshStats(faces_before=len(mesh.faces))
+    parts = mesh.split(only_watertight=False)
+    if not parts:
+        parts = [mesh]
+    stats.components_before = len(parts)
+
+    shell_parts = [part for part in parts if not _is_preview_rib(part)]
+    stats.ribs_excluded = len(parts) - len(shell_parts)
+    if not shell_parts:
+        shell_parts = [max(parts, key=lambda part: len(part.faces))]
+
+    if len(shell_parts) == 1:
+        preview = shell_parts[0].copy()
+    else:
+        preview = trimesh.util.concatenate(shell_parts)
+
+    try:
+        preview.fix_normals()
+    except Exception:
+        pass
+
+    stats.method = "concat_coques"
+    stats.merged = False
+    split_after = preview.split(only_watertight=False)
+    stats.components_after = len(split_after) if split_after else 1
+    stats.faces_after = len(preview.faces)
+    stats.watertight = bool(preview.is_watertight)
+    return preview, stats
+
+
+def collect_preview_mesh_debug(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+) -> PreviewMeshStats:
+    """Infos debug mesh — pour la vue « Voir la structure » uniquement."""
+    positioned = prepare_fn(mesh.copy(), frame_origin)
+    raw_parts = positioned.split(only_watertight=False)
+    raw_stats = PreviewMeshStats(
+        faces_before=len(positioned.faces),
+        components_before=len(raw_parts) if raw_parts else 1,
+        watertight=bool(positioned.is_watertight),
+    )
+    _, user_stats = prepare_user_preview_mesh(positioned)
+    user_stats.faces_before = raw_stats.faces_before
+    user_stats.components_before = raw_stats.components_before
+    return user_stats
 
 
 def _bounds_and_pad(preview: trimesh.Trimesh) -> tuple:
@@ -103,6 +219,52 @@ def _apply_preview_layout(fig: go.Figure, scene: dict, height: int) -> go.Figure
     return fig
 
 
+def _prepare_positioned_mesh(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+) -> trimesh.Trimesh:
+    """Repositionnement par le moteur (simplification + origine cadre)."""
+    return prepare_fn(mesh.copy(), frame_origin)
+
+
+def _clean_mesh3d_trace(preview: trimesh.Trimesh) -> go.Mesh3d:
+    """Un seul Mesh3d mat — vue produit."""
+    return go.Mesh3d(
+        x=preview.vertices[:, 0],
+        y=preview.vertices[:, 1],
+        z=preview.vertices[:, 2],
+        i=preview.faces[:, 0],
+        j=preview.faces[:, 1],
+        k=preview.faces[:, 2],
+        color=_CLEAN_CERAMIC,
+        opacity=1.0,
+        flatshading=True,
+        showscale=False,
+        hoverinfo="skip",
+        lighting=_CERAMIC_LIGHTING,
+        showlegend=False,
+    )
+
+
+def _debug_mesh3d_trace(part: trimesh.Trimesh, color: str) -> go.Mesh3d:
+    """Trace technique — volumes séparés, semi-transparents."""
+    return go.Mesh3d(
+        x=part.vertices[:, 0],
+        y=part.vertices[:, 1],
+        z=part.vertices[:, 2],
+        i=part.faces[:, 0],
+        j=part.faces[:, 1],
+        k=part.faces[:, 2],
+        color=color,
+        opacity=0.55,
+        flatshading=True,
+        showscale=False,
+        hoverinfo="skip",
+        showlegend=False,
+    )
+
+
 def _add_footprint_overlays(
     fig: go.Figure,
     overlay_polygons: list,
@@ -110,7 +272,7 @@ def _add_footprint_overlays(
     z_level: float,
     flip_y: bool = True,
 ) -> None:
-    """Contours SVG superposés (vue technique)."""
+    """Contours SVG superposés (vue technique uniquement)."""
     for i, poly in enumerate(overlay_polygons):
         px, py = polygons_to_preview_coords(poly, frame_origin, flip_y=flip_y)
         if len(px) < 2:
@@ -124,6 +286,7 @@ def _add_footprint_overlays(
                 mode="lines",
                 line=dict(color=color, width=6),
                 showlegend=False,
+                hoverinfo="skip",
             )
         )
 
@@ -133,29 +296,23 @@ def build_clean_preview_figure(
     frame_origin: tuple[float, float, float],
     prepare_fn,
     height: int = PREVIEW_FIGURE_HEIGHT,
+    *,
+    visual_mesh: trimesh.Trimesh | None = None,
 ) -> go.Figure:
     """
-    Aperçu produit : outil entier en une seule matière blanc cassé.
+    Vue produit interactive : un seul Mesh3d blanc cassé, sans nervures.
     """
-    preview = prepare_fn(mesh.copy(), frame_origin)
+    if visual_mesh is not None:
+        preview = visual_mesh.copy()
+        preview.apply_translation(
+            [-frame_origin[0], -frame_origin[1], -frame_origin[2]]
+        )
+    else:
+        positioned = _prepare_positioned_mesh(mesh, frame_origin, prepare_fn)
+        preview, _ = prepare_user_preview_mesh(positioned)
+
     vmin, vmax, pad = _bounds_and_pad(preview)
-
-    trace = go.Mesh3d(
-        x=preview.vertices[:, 0],
-        y=preview.vertices[:, 1],
-        z=preview.vertices[:, 2],
-        i=preview.faces[:, 0],
-        j=preview.faces[:, 1],
-        k=preview.faces[:, 2],
-        color=_CLEAN_CERAMIC,
-        opacity=1.0,
-        flatshading=True,
-        showscale=False,
-        lighting=_CERAMIC_LIGHTING,
-        showlegend=False,
-    )
-
-    fig = go.Figure(data=[trace])
+    fig = go.Figure(data=[_clean_mesh3d_trace(preview)])
     return _apply_preview_layout(fig, _hidden_scene(vmin, vmax, pad), height)
 
 
@@ -169,9 +326,9 @@ def build_debug_preview_figure(
     height: int = PREVIEW_FIGURE_HEIGHT,
 ) -> go.Figure:
     """
-    Aperçu technique : volumes séparés par couleur + contours SVG.
+    Aperçu technique (« Voir la structure ») : composants bruts + contours SVG.
     """
-    preview = prepare_fn(mesh.copy(), frame_origin)
+    preview = _prepare_positioned_mesh(mesh, frame_origin, prepare_fn)
     parts = preview.split(only_watertight=False)
     if not parts:
         parts = [preview]
@@ -181,35 +338,11 @@ def build_debug_preview_figure(
         if part.is_empty or len(part.faces) == 0:
             continue
         traces.append(
-            go.Mesh3d(
-                x=part.vertices[:, 0],
-                y=part.vertices[:, 1],
-                z=part.vertices[:, 2],
-                i=part.faces[:, 0],
-                j=part.faces[:, 1],
-                k=part.faces[:, 2],
-                color=_DEBUG_COLORS[i % len(_DEBUG_COLORS)],
-                opacity=0.55,
-                flatshading=True,
-                showlegend=False,
-            )
+            _debug_mesh3d_trace(part, _DEBUG_COLORS[i % len(_DEBUG_COLORS)])
         )
 
     if not traces:
-        traces = [
-            go.Mesh3d(
-                x=preview.vertices[:, 0],
-                y=preview.vertices[:, 1],
-                z=preview.vertices[:, 2],
-                i=preview.faces[:, 0],
-                j=preview.faces[:, 1],
-                k=preview.faces[:, 2],
-                color="#4FC3F7",
-                opacity=0.55,
-                flatshading=True,
-                showlegend=False,
-            )
-        ]
+        traces = [_debug_mesh3d_trace(preview, "#4FC3F7")]
 
     vmin, vmax, pad = _bounds_and_pad(preview)
     z_cut = float(vmax[2]) * 0.92

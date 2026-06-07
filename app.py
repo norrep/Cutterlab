@@ -47,7 +47,9 @@ from order_system import (
 from preview_helpers import (
     PREVIEW_FIGURE_HEIGHT,
     build_clean_preview_figure,
+    build_cutter_visual_preview_mesh,
     build_debug_preview_figure,
+    collect_preview_mesh_debug,
 )
 from svg_utils import load_scaled_polygons_from_bytes
 from presets import (
@@ -1892,6 +1894,25 @@ def _build_tool_preview(
             height=height,
         )
 
+    if summary.product_type == "cutter":
+        svg_bytes = st.session_state.get("motif_svg_bytes")
+        if svg_bytes:
+            try:
+                params, *_ = _build_params_from_session()
+                polygons = load_scaled_polygons_from_bytes(
+                    svg_bytes, summary.width_mm, summary.product_type
+                )
+                visual = build_cutter_visual_preview_mesh(polygons, params)
+                return build_clean_preview_figure(
+                    mesh,
+                    frame_origin,
+                    prepare_mesh_for_preview,
+                    height=height,
+                    visual_mesh=visual,
+                )
+            except Exception:
+                pass
+
     return build_clean_preview_figure(
         mesh,
         frame_origin,
@@ -1904,7 +1925,7 @@ def _build_tool_preview(
 def _render_product_preview(
     summary: GenerationSummary, *, height: int = PREVIEW_FIGURE_HEIGHT
 ) -> None:
-    """Preview 3D — toggle structure isolé du reste du panneau."""
+    """Preview 3D interactive — produit propre ou structure technique."""
     if summary.mesh is None and summary.preview_figure is None:
         return
 
@@ -1919,6 +1940,29 @@ def _render_product_preview(
         use_container_width=True,
         key=f"preview_{preview_key}_{'debug' if show_internal else 'clean'}",
     )
+
+    if show_internal:
+        mesh, info = _preview_mesh_and_info(summary)
+        if mesh is not None and info is not None:
+            if summary.product_type == "cutter":
+                from cutter_engine import prepare_mesh_for_preview
+
+                frame_origin = info.cutting_frame_origin
+            else:
+                from stamp_engine import prepare_mesh_for_preview
+
+                frame_origin = info.imprint_frame_origin
+            dbg = collect_preview_mesh_debug(
+                mesh, frame_origin, prepare_mesh_for_preview
+            )
+            st.caption(
+                f"Mesh debug — composants : {dbg.components_before} → "
+                f"{dbg.components_after} · faces : {dbg.faces_before} → "
+                f"{dbg.faces_after} · étanche : "
+                f"{'oui' if dbg.watertight else 'non'} · "
+                f"nervures exclues : {dbg.ribs_excluded} · "
+                f"méthode : {dbg.method}"
+            )
 
 
 def _render_stl_download() -> None:

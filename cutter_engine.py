@@ -47,6 +47,9 @@ SOLIDITY_PRESETS = {
 SAMPLES_FINE = 500
 SAMPLES_DEFAULT = 150
 
+# Poignée : chevauche la paroi en Z pour une jonction solide
+HANDLE_Z_OVERLAP_MM = 0.3
+
 
 @dataclass
 class CutterParams:
@@ -263,11 +266,16 @@ def handle_profile(
     blade_thickness: float | None = None,
 ):
     """
-    Profil 2D du bourrelet externe (poignée) — uniquement à l'extérieur de la lame.
+    Coque extérieure : recouvre toute la paroi (lame) + bourrelet extérieur.
+    La cavité intérieure de coupe reste libre.
     """
-    del blade_thickness  # compatibilité appelants (îlots à lame adaptative)
+    blade = blade_thickness if blade_thickness is not None else params.blade_thickness
     outer_limit = outer.buffer(params.rim_thickness)
-    profile = outer_limit.difference(outer)
+    inner_wall = outer.buffer(-blade)
+    if inner_wall.is_empty:
+        profile = outer_limit.difference(outer)
+    else:
+        profile = outer_limit.difference(inner_wall)
     if profile.is_empty:
         raise ValueError("Impossible de creer le profil de poignee.")
     return profile
@@ -324,8 +332,9 @@ def chord_through_center(polygon, angle_deg):
 # ---------------------------------------------------------------------------
 
 def build_wall(outer, params: CutterParams, blade_thickness: float | None = None):
-    """Paroi fine creuse : pied + zone de coupe."""
-    total_h = rim_z_start(params)
+    """Paroi fine creuse : pied + zone de coupe (s'arrête sous la poignée)."""
+    overlap_z = HANDLE_Z_OVERLAP_MM
+    total_h = max(rim_z_start(params) - overlap_z, params.base_height)
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
     ring = make_ring(outer, blade)
     return extrude_shape(ring, total_h, z_offset=0.0)
@@ -337,15 +346,22 @@ def build_handle(
     blade_thickness: float | None = None,
 ):
     profile = handle_profile(outer, params, blade_thickness)
-    return extrude_shape(profile, params.rim_height, z_offset=rim_z_start(params))
+    overlap_z = HANDLE_Z_OVERLAP_MM
+    return extrude_shape(
+        profile,
+        params.rim_height + overlap_z,
+        z_offset=rim_z_start(params) - overlap_z,
+    )
 
 
 def build_cutter_parts(outer, params: CutterParams, blade_thickness: float | None = None):
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
-    return [
-        build_wall(outer, params, blade),
-        build_handle(outer, params, blade),
-    ]
+    wall = build_wall(outer, params, blade)
+    handle = build_handle(outer, params, blade)
+    try:
+        return [union_meshes([wall, handle])]
+    except Exception:
+        return [wall, handle]
 
 
 def build_solid_island_cutter(outer, params: CutterParams):
