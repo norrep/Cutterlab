@@ -39,6 +39,7 @@ from image_vectorizer import (
     render_polygons_on_white,
     vectorize_cropped_image,
 )
+from email_notify import send_order_email
 from order_system import (
     GenerationSummary,
     create_tool_order,
@@ -1847,10 +1848,13 @@ def _submit_order(prenom: str, email: str) -> None:
         relief=relief,
         handle_size=handle_size,
     )
-    update_order_customer(order.order_dir, prenom, email)
+    updated_config = update_order_customer(order.order_dir, prenom, email)
+    email_ok, email_msg = send_order_email(order.order_dir, updated_config)
     st.session_state.saved_order_dir = order.order_dir
     st.session_state.order_confirmed = True
     st.session_state.customer_prenom = prenom.strip()
+    st.session_state.order_email_sent = email_ok
+    st.session_state.order_email_msg = email_msg
 
 
 @st.dialog("Commander cet outil")
@@ -1893,6 +1897,11 @@ def _render_order_block() -> None:
             f"Merci {st.session_state.get('customer_prenom', '')} ! "
             "Nous vous recontactons très bientôt."
         )
+        if st.session_state.get("order_email_sent") is False:
+            st.caption(
+                "⚠️ Notification interne non envoyée — "
+                "vérifiez la configuration e-mail (secrets SMTP)."
+            )
         return
 
     st.markdown('<div class="cutterlab-btn-primary">', unsafe_allow_html=True)
