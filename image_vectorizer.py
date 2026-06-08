@@ -1646,7 +1646,7 @@ def _is_stroke_annulus(polygon: Polygon) -> bool:
 
 
 def _simplify_ring(ring: Polygon, tolerance: float) -> Polygon | None:
-    """Douglas-Peucker topologique sur un anneau fermé."""
+    """Douglas-Peucker léger : uniquement pour retirer le bruit pixel (tolerance faible)."""
     if ring.is_empty:
         return None
     simplified = ring.simplify(tolerance, preserve_topology=True)
@@ -1655,46 +1655,106 @@ def _simplify_ring(ring: Polygon, tolerance: float) -> Polygon | None:
     return None
 
 
+def _chaikin_polygon_ring(
+    coords: list[tuple[float, float]],
+    iterations: int,
+) -> list[tuple[float, float]]:
+    """Lissage Chaikin sur un anneau fermé (coordonnées Shapely)."""
+    pts = list(coords)
+    # Retirer le doublon final si l'anneau est fermé
+    if len(pts) >= 2 and pts[0] == pts[-1]:
+        pts = pts[:-1]
+    if len(pts) < 3:
+        return coords
+
+    for _ in range(iterations):
+        new_pts: list[tuple[float, float]] = []
+        n = len(pts)
+        for i in range(n):
+            p0 = pts[i]
+            p1 = pts[(i + 1) % n]
+            q = (0.75 * p0[0] + 0.25 * p1[0], 0.75 * p0[1] + 0.25 * p1[1])
+            r = (0.25 * p0[0] + 0.75 * p1[0], 0.25 * p0[1] + 0.75 * p1[1])
+            new_pts.extend([q, r])
+        pts = new_pts
+
+    return pts
+
+
+def _smooth_ring_chaikin(
+    ring_coords: list[tuple[float, float]],
+    cleanup: int,
+) -> list[tuple[float, float]] | None:
+    """Simplifie progressivement (D-P) puis arrondit les coins (Chaikin).
+
+    Le paramètre `cleanup` contrôle les deux étapes :
+    - faible (1-2) : légère réduction du bruit, coins légèrement arrondis
+    - élevé (7-8) : forme générale préservée, contours très lissés
+    """
+    if len(ring_coords) < 4:
+        return None
+
+    raw_poly = Polygon(ring_coords)
+    if raw_poly.is_empty:
+        return None
+
+    # 1. Douglas-Peucker dont la tolérance croît avec le niveau de lissage.
+    #    cleanup=1 → tol≈1.5 px  |  cleanup=4 → tol≈5 px  |  cleanup=8 → tol≈10 px
+    dp_tolerance = 0.5 + cleanup * 1.2
+    simplified = raw_poly.simplify(dp_tolerance, preserve_topology=True)
+    if not isinstance(simplified, Polygon) or simplified.is_empty:
+        simplified = raw_poly
+    coords = list(simplified.exterior.coords)
+
+    # 2. Chaikin : arrondir les coins des segments simplifiés.
+    #    cleanup=1 → 1 iter  |  cleanup=4 → 3 iter  |  cleanup=8 → 5 iter
+    iterations = min(5, max(1, (cleanup + 1) // 2))
+    smoothed = _chaikin_polygon_ring(coords, iterations)
+    if len(smoothed) < 3:
+        return None
+    return smoothed
+
+
 def _smooth_polygon_exterior(
     polygon: Polygon,
     cleanup: int,
     *,
     preserve_holes: bool = False,
 ) -> Polygon:
-    """Adoucit un polygone sans recréer de trous parasites."""
+    """Lisse un polygone par Chaikin (courbes douces) sans distordre la forme."""
     cleanup = _clamp_cleanup(cleanup)
     if cleanup == 0 or polygon.is_empty:
         return polygon
 
-    tolerance = min(3.0, 0.2 + cleanup * 0.38)
-    shell = _simplify_ring(Polygon(polygon.exterior.coords), tolerance)
-    if shell is None:
+    smoothed_shell = _smooth_ring_chaikin(list(polygon.exterior.coords), cleanup)
+    if smoothed_shell is None:
         return polygon
 
-    if cleanup >= 7:
-        shell = _simplify_ring(shell, tolerance * 0.35) or shell
+    shell_poly = Polygon(smoothed_shell)
+    if shell_poly.is_empty or not shell_poly.is_valid:
+        shell_poly = Polygon(smoothed_shell).buffer(0)
+    if shell_poly.is_empty:
+        return polygon
 
     if not preserve_holes or not polygon.interiors:
-        return _exterior_only(shell)
+        return _exterior_only(shell_poly)
 
     outer_area = max(float(Polygon(polygon.exterior.coords).area), 1.0)
-    hole_tol = max(0.35, tolerance * 0.65)
     hole_rings: list[list[tuple[float, float]]] = []
     for ring in polygon.interiors:
-        hole_poly = Polygon(ring)
-        if hole_poly.area / outer_area < 0.10:
+        if Polygon(ring).area / outer_area < 0.10:
             continue
-        smoothed_hole = _simplify_ring(hole_poly, hole_tol)
-        if smoothed_hole is not None and len(smoothed_hole.exterior.coords) >= 4:
-            hole_rings.append(list(smoothed_hole.exterior.coords))
+        smoothed_hole = _smooth_ring_chaikin(list(ring.coords), cleanup)
+        if smoothed_hole is not None and len(smoothed_hole) >= 3:
+            hole_rings.append(smoothed_hole)
 
     if not hole_rings:
-        return _exterior_only(shell)
+        return _exterior_only(shell_poly)
 
-    rebuilt = Polygon(shell.exterior.coords, hole_rings)
+    rebuilt = Polygon(shell_poly.exterior.coords, hole_rings)
     if rebuilt.is_valid and not rebuilt.is_empty:
         return _filter_tiny_holes(rebuilt)
-    return _exterior_only(shell)
+    return _exterior_only(shell_poly)
 
 
 def _merge_nested_polygons(polygons: list[Polygon]) -> list[Polygon]:

@@ -44,7 +44,7 @@ SOLIDITY_PRESETS = {
     },
 }
 
-SAMPLES_FINE = 500
+SAMPLES_FINE = 1200
 SAMPLES_DEFAULT = 150
 
 # Poignée : chevauche la paroi en Z pour une jonction solide

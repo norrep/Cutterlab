@@ -21,7 +21,7 @@ from shapely import wkt as shapely_wkt
 from shapely.geometry import Polygon
 
 import config
-from cutter_engine import CutterParams
+from cutter_engine import CutterParams, SAMPLES_DEFAULT, SAMPLES_FINE
 from cutterlab_cropper import st_cropper
 from image_vectorizer import (
     VectorizeSettings,
@@ -548,12 +548,14 @@ def _default_denoise(source_type: str | None, is_mobile: bool) -> int:
 def _vector_settings_fingerprint(
     file_key: str,
     settings: VectorizeSettings,
+    fine_details: bool = False,
 ) -> str:
     """Empreinte des réglages de détection (hors recadrage et surface calculée)."""
     return (
         f"{file_key}:"
         f"{settings.threshold}:{settings.use_otsu}:{settings.invert}:"
-        f"{settings.denoise}:{settings.contour_cleanup}:{settings.auto_trim}"
+        f"{settings.denoise}:{settings.contour_cleanup}:{settings.auto_trim}:"
+        f"fd={int(fine_details)}:minpx={settings.min_area_px}"
     )
 
 
@@ -927,6 +929,9 @@ def _process_motif_automatic(is_mobile: bool) -> None:
 
     settings = _vectorize_settings_from_session(file_key)
     crop_w, crop_h = cropped_pil.size
+    fine_details = bool(st.session_state.get("fine_details", FINE_DETAILS_DEFAULT))
+    base_min_area = max(80, int(crop_w * crop_h * 0.001))
+    min_area = max(20, base_min_area // 4) if fine_details else base_min_area
     settings = VectorizeSettings(
         threshold=settings.threshold,
         use_otsu=settings.use_otsu,
@@ -934,10 +939,10 @@ def _process_motif_automatic(is_mobile: bool) -> None:
         denoise=settings.denoise,
         contour_cleanup=settings.contour_cleanup,
         auto_trim=False,
-        min_area_px=max(80, int(crop_w * crop_h * 0.001)),
+        min_area_px=min_area,
     )
     st.session_state.vector_contour_cleanup = settings.contour_cleanup
-    settings_fp = _vector_settings_fingerprint(file_key, settings)
+    settings_fp = _vector_settings_fingerprint(file_key, settings, fine_details)
 
     try:
         result = vectorize_cropped_image(pil_to_bgr(cropped_pil), settings)
@@ -1061,6 +1066,19 @@ def _preview_polygons_for_session(
     return prepare_polygons_for_product(polygons, product, cleanup)
 
 
+def _render_svg_shape_preview(svg_bytes: bytes) -> None:
+    """Affiche le SVG importé directement dans la section Ajuster le dessin."""
+    import base64
+
+    b64 = base64.b64encode(svg_bytes).decode()
+    st.markdown(
+        f'<div class="cutterlab-svg-preview">'
+        f'<img src="data:image/svg+xml;base64,{b64}" />'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
 def _render_detected_shape_preview(
     cropped_bgr: np.ndarray,
     polygons: list[Polygon],
@@ -1173,7 +1191,6 @@ def _inject_mobile_styles() -> None:
 .cutterlab-param-reset--compact [data-testid="stButton"] { margin-top: 0.15rem; }
 @media (max-width: 768px) {
   .block-container {
-    padding-top: 0.85rem;
     padding-left: 1rem;
     padding-right: 1rem;
     max-width: 100% !important;
@@ -1186,6 +1203,14 @@ def _inject_mobile_styles() -> None:
   .cutterlab-preview-frame [data-testid="stPlotlyChart"] .js-plotly-plot {
     min-height: 300px !important;
   }
+  :root { --cl-header-height: 4.35rem; }
+  .block-container {
+    padding-top: var(--cl-header-height) !important;
+  }
+  .cutterlab-header-bar .cutterlab-header {
+    padding: 0.85rem 1rem 0.75rem 1rem;
+  }
+  .cutterlab-header-logo { font-size: 1.45rem; }
   .cutterlab-header h1 { font-size: 1.35rem !important; }
   .cutterlab-header-tagline { font-size: 0.88rem !important; }
   .cutterlab-tool-grid [data-testid="stHorizontalBlock"],
@@ -1260,22 +1285,6 @@ def _apply_tool_selection(selected_id: str) -> None:
     _clear_generation()
 
 
-def _tool_chip_html(tool: ToolOption, *, selected: bool, soon: bool) -> str:
-    classes = ["cutterlab-tool-chip"]
-    if selected:
-        classes.append("is-selected")
-    if soon:
-        classes.append("is-soon")
-    badge = (
-        '<span class="cutterlab-tool-chip-badge">Bientôt</span>' if soon else ""
-    )
-    return (
-        f'<div class="{" ".join(classes)}" role="{"status" if selected else "group"}">'
-        f'<span class="cutterlab-tool-chip-icon">{tool.icon}</span>'
-        f'<strong class="cutterlab-tool-chip-label">{tool.label}</strong>'
-        f"{badge}</div>"
-    )
-
 
 def _tool_card_html(tool_option: ToolOption, *, selected: bool, soon: bool) -> str:
     classes = ["cutterlab-tool-card"]
@@ -1331,28 +1340,15 @@ def _render_tool_chips() -> None:
         with column:
             is_selected = tool.id == current_id
             soon = not tool.available
-            if soon:
-                st.markdown(
-                    _tool_chip_html(tool, selected=False, soon=True),
-                    unsafe_allow_html=True,
-                )
-                continue
-            slot_class = (
-                "cutterlab-tool-chip-slot is-active"
-                if is_selected
-                else "cutterlab-tool-chip-slot"
-            )
-            st.markdown(
-                f'<span class="{slot_class}" aria-hidden="true"></span>',
-                unsafe_allow_html=True,
-            )
+            btn_type = "primary" if is_selected else "secondary"
             st.button(
                 f"{tool.icon}\n{tool.label}",
                 key=f"tool_chip_{tool.id}",
                 use_container_width=True,
-                disabled=is_selected,
-                on_click=_apply_tool_selection,
-                args=(tool.id,),
+                type=btn_type,
+                disabled=soon,
+                on_click=_apply_tool_selection if not soon else None,
+                args=(tool.id,) if not soon else None,
             )
     st.markdown("</div>", unsafe_allow_html=True)
     selected_tool = get_tool_by_id(current_id)
@@ -1530,6 +1526,12 @@ def _render_adjust_drawing_section(
 def _render_advanced_settings(is_mobile: bool) -> None:
     """Recadrage et réglages de détection — panneau gauche."""
     if st.session_state.get("source_type") == "svg":
+        svg_bytes = st.session_state.get("motif_svg_bytes") or st.session_state.get(
+            "file_bytes"
+        )
+        if svg_bytes:
+            st.caption("Forme détectée")
+            _render_svg_shape_preview(svg_bytes)
         _param_toggle(
             LABEL_FINE_DETAILS,
             FINE_DETAILS_DEFAULT,
@@ -1574,6 +1576,8 @@ def _render_correction_controls(is_mobile: bool) -> None:
                     max_side=max_side,
                 )
 
+            _fine = bool(st.session_state.get("fine_details", FINE_DETAILS_DEFAULT))
+            _base_area = max(80, int(cropped_pil.size[0] * cropped_pil.size[1] * 0.001))
             settings = VectorizeSettings(
                 threshold=config.VECTORIZE_THRESHOLD_DEFAULT,
                 use_otsu=True,
@@ -1581,11 +1585,9 @@ def _render_correction_controls(is_mobile: bool) -> None:
                 denoise=style_params.denoise,
                 contour_cleanup=contour_cleanup,
                 auto_trim=False,
-                min_area_px=max(
-                    80, int(cropped_pil.size[0] * cropped_pil.size[1] * 0.001)
-                ),
+                min_area_px=max(20, _base_area // 4) if _fine else _base_area,
             )
-            settings_fp = _vector_settings_fingerprint(vector_key, settings)
+            settings_fp = _vector_settings_fingerprint(vector_key, settings, _fine)
             with col_shape:
                 st.caption("Forme détectée")
                 try:
@@ -2002,8 +2004,12 @@ def _build_tool_preview(
         if svg_bytes:
             try:
                 params, *_ = _build_params_from_session()
+                _fd = bool(st.session_state.get("fine_details", FINE_DETAILS_DEFAULT))
                 polygons = load_scaled_polygons_from_bytes(
-                    svg_bytes, summary.width_mm, summary.product_type
+                    svg_bytes,
+                    summary.width_mm,
+                    summary.product_type,
+                    samples=SAMPLES_FINE if _fd else SAMPLES_DEFAULT,
                 )
                 visual = build_cutter_visual_preview_mesh(polygons, params)
                 return build_clean_preview_figure(
@@ -2080,12 +2086,21 @@ _inject_mobile_styles()
 _inject_feedback_bubble()
 is_mobile = _is_mobile_client()
 
-st.markdown(
-    f'<div class="cutterlab-header">'
-    f"<h1>{config.APP_TITLE}</h1>"
-    f'<p class="cutterlab-header-tagline">{config.APP_TAGLINE}</p>'
-    f"</div>",
-    unsafe_allow_html=True,
-)
+def _render_app_header() -> None:
+    st.markdown(
+        f'<div class="cutterlab-header-bar">'
+        f'<div class="cutterlab-header">'
+        f'<div class="cutterlab-header-brand">'
+        f'<span class="cutterlab-header-logo" aria-hidden="true">'
+        f"{config.APP_ICON}</span>"
+        f'<div class="cutterlab-header-copy">'
+        f"<h1>{config.APP_TITLE}</h1>"
+        f'<p class="cutterlab-header-tagline">{config.APP_TAGLINE}</p>'
+        f"</div></div></div></div>",
+        unsafe_allow_html=True,
+    )
+
+
+_render_app_header()
 
 _run_instant_configurator(is_mobile)
