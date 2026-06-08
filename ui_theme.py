@@ -58,7 +58,18 @@ HELP_CONTOUR_SMOOTH = (
     "Une fois le contour détecté : adoucit le tracé et enlève "
     "les petites irrégularités."
 )
-HELP_IMPORT_FILE = "Formats acceptés : SVG, PNG ou JPG."
+HELP_IMPORT_FILE = (
+    "Formats acceptés : SVG, PNG ou JPG. "
+    "Pour une photo : feuille blanche, dessin centré, trait foncé, lumière uniforme."
+)
+IMPORT_PHOTO_HINT_TITLE = "Pour une photo de dessin :"
+IMPORT_PHOTO_HINT_ITEMS = (
+    "Feuille blanche, posée bien à plat",
+    "Dessin centré, avec de la marge blanche autour",
+    "Trait foncé et net (crayon, feutre ou encre)",
+    "Photo de face, lumière uniforme, sans ombre sur le dessin",
+)
+IMPORT_FILE_FORMATS = "Formats acceptés : SVG, PNG ou JPG."
 
 RESISTANCE_OPTIONS = ("Légère", "Standard", "Renforcée")
 CUT_DEPTH_OPTIONS = ("Faible", "Standard", "Profonde")
@@ -165,8 +176,15 @@ h1 {
 }
 .cutterlab-header h1 {
   font-size: 1.5rem !important;
-  margin: 0 0 1.25rem 0 !important;
+  margin: 0 0 0.35rem 0 !important;
   letter-spacing: -0.02em !important;
+}
+.cutterlab-header-tagline {
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: var(--cl-muted);
+  margin: 0 0 1.25rem 0;
+  line-height: 1.4;
 }
 .cutterlab-panel-title {
   font-size: 0.72rem;
@@ -617,6 +635,34 @@ h1 {
   background: var(--cl-surface) !important;
   color: var(--cl-text) !important;
   border: 1.5px solid var(--cl-border-strong) !important;
+}
+.cutterlab-import-hint {
+  margin: 0 0 0.65rem 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius);
+  background: var(--cl-surface-alt);
+}
+.cutterlab-import-hint-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--cl-text);
+  margin: 0 0 0.4rem 0;
+}
+.cutterlab-import-hint-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  color: var(--cl-muted);
+  line-height: 1.45;
+}
+.cutterlab-import-hint-list li + li {
+  margin-top: 0.2rem;
+}
+.cutterlab-import-formats {
+  font-size: 0.78rem;
+  color: var(--cl-muted);
+  margin: 0.55rem 0 0 0;
 }
 
 /* ── Produit & preview ──────────────────────────────────────────────────── */

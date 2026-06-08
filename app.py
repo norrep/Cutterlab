@@ -81,6 +81,9 @@ from ui_theme import (
     HELP_CUT_DEPTH,
     HELP_FINE_DETAILS,
     HELP_IMPORT_FILE,
+    IMPORT_FILE_FORMATS,
+    IMPORT_PHOTO_HINT_ITEMS,
+    IMPORT_PHOTO_HINT_TITLE,
     HELP_RESISTANCE,
     HELP_SIZE,
     HELP_STAMP_HANDLE,
@@ -1184,6 +1187,7 @@ def _inject_mobile_styles() -> None:
     min-height: 300px !important;
   }
   .cutterlab-header h1 { font-size: 1.35rem !important; }
+  .cutterlab-header-tagline { font-size: 0.88rem !important; }
   .cutterlab-tool-grid [data-testid="stHorizontalBlock"],
   .cutterlab-import-choice [data-testid="stHorizontalBlock"] {
     flex-direction: column !important;
@@ -1359,7 +1363,20 @@ def _render_tool_chips() -> None:
         )
 
 
+def _import_photo_hint_html() -> str:
+    items = "".join(f"<li>{item}</li>" for item in IMPORT_PHOTO_HINT_ITEMS)
+    return (
+        '<div class="cutterlab-import-hint">'
+        f'<p class="cutterlab-import-hint-title">{IMPORT_PHOTO_HINT_TITLE}</p>'
+        f"<ul class=\"cutterlab-import-hint-list\">{items}</ul>"
+        f'<p class="cutterlab-import-formats">{IMPORT_FILE_FORMATS}</p>'
+        "</div>"
+    )
+
+
 def _render_import_bar() -> None:
+    st.markdown('<div class="cutterlab-import-zone">', unsafe_allow_html=True)
+    st.markdown(_import_photo_hint_html(), unsafe_allow_html=True)
     uploaded = st.file_uploader(
         "Importer un dessin",
         type=["svg", "png", "jpg", "jpeg"],
@@ -1367,6 +1384,7 @@ def _render_import_bar() -> None:
         help=HELP_IMPORT_FILE,
         key="main_file_uploader",
     )
+    st.markdown("</div>", unsafe_allow_html=True)
     _handle_file_upload(uploaded)
 
 
@@ -2065,6 +2083,7 @@ is_mobile = _is_mobile_client()
 st.markdown(
     f'<div class="cutterlab-header">'
     f"<h1>{config.APP_TITLE}</h1>"
+    f'<p class="cutterlab-header-tagline">{config.APP_TAGLINE}</p>'
     f"</div>",
     unsafe_allow_html=True,
 )

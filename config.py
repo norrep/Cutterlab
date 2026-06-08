@@ -8,6 +8,7 @@ from pathlib import Path
 # ── Application ────────────────────────────────────────────────────────────
 
 APP_TITLE = "Cutterlab"
+APP_TAGLINE = "Create tools for clay"
 APP_ICON = "✂️"
 APP_CAPTION = (
     "Transformez votre dessin en un vrai outil pour l'atelier — "
