@@ -1458,6 +1458,14 @@ def _render_quick_settings() -> None:
                 show_reset=False,
             )
 
+    _param_toggle(
+        LABEL_FINE_DETAILS,
+        FINE_DETAILS_DEFAULT,
+        key="fine_details",
+        help=HELP_FINE_DETAILS,
+        show_reset=False,
+    )
+
 
 def _open_adjust_drawing() -> None:
     st.session_state.adjust_drawing_open = True
@@ -1497,10 +1505,20 @@ def _render_adjust_drawing_prompt() -> None:
     st.markdown("</div>", unsafe_allow_html=True)
 
 
+def _render_panel_divider() -> None:
+    st.markdown(
+        '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
+    )
+
+
 def _render_adjust_drawing_section(
     is_mobile: bool, *, before_pipeline: bool = False
 ) -> None:
-    """Réglages de dessin — secours, fermé par défaut."""
+    """Réglages de dessin — secours, fermé par défaut.
+
+    Le séparateur est émis ici, uniquement lorsqu'un contenu suit réellement,
+    afin d'éviter les séparateurs orphelins (cas SVG / sections vides).
+    """
     if not _configurator_ready():
         return
 
@@ -1510,15 +1528,18 @@ def _render_adjust_drawing_section(
     if before_pipeline:
         if not is_open or is_svg:
             return
+        _render_panel_divider()
         _render_adjust_drawing_header(show_close=True)
         _render_advanced_settings(is_mobile)
         return
 
     if not is_open:
+        _render_panel_divider()
         _render_adjust_drawing_prompt()
         return
 
     if is_svg:
+        _render_panel_divider()
         _render_adjust_drawing_header(show_close=True)
         _render_advanced_settings(is_mobile)
 
@@ -1532,13 +1553,6 @@ def _render_advanced_settings(is_mobile: bool) -> None:
         if svg_bytes:
             st.caption("Forme détectée")
             _render_svg_shape_preview(svg_bytes)
-        _param_toggle(
-            LABEL_FINE_DETAILS,
-            FINE_DETAILS_DEFAULT,
-            key="fine_details",
-            help=HELP_FINE_DETAILS,
-            show_reset=False,
-        )
         return
 
     st.markdown(
@@ -1619,14 +1633,6 @@ def _render_correction_controls(is_mobile: bool) -> None:
                 step=1,
                 help=HELP_CONTOUR_SMOOTH,
             )
-
-    _param_toggle(
-        LABEL_FINE_DETAILS,
-        FINE_DETAILS_DEFAULT,
-        key="fine_details",
-        help=HELP_FINE_DETAILS,
-        show_reset=False,
-    )
 
 
 def _build_params_from_session() -> tuple[Any, float, str | None, str | None, str | None, str | None, str | None, bool, str]:
@@ -1792,17 +1798,11 @@ def _render_config_panel(
             )
             _render_quick_settings()
         if _configurator_ready():
-            st.markdown(
-                '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
-            )
             _render_adjust_drawing_section(is_mobile, before_pipeline=True)
         return
 
     if after_pipeline:
         if _configurator_ready():
-            st.markdown(
-                '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
-            )
             _render_adjust_drawing_section(is_mobile, before_pipeline=False)
 
 

@@ -18,5 +18,6 @@ plotly==6.8.0
 kaleido==1.3.0
 
 # Traitement d'image (vectorisation PNG/JPG)
-opencv-python==4.13.0.92
+# Build "headless" : indispensable sur Streamlit Cloud (pas de libGL.so.1 système).
+opencv-python-headless==4.13.0.92
 pillow==12.2.0

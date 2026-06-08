@@ -210,16 +210,17 @@ h1 {
 }
 .cutterlab-header h1 {
   font-size: 1.5rem !important;
-  margin: 0 0 0.15rem 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
   letter-spacing: -0.02em !important;
-  line-height: 1.15 !important;
+  line-height: 1.1 !important;
 }
 .cutterlab-header-tagline {
   font-size: 0.95rem;
   font-weight: 400;
   color: var(--cl-muted);
   margin: 0;
-  line-height: 1.35;
+  line-height: 1.2;
 }
 .cutterlab-panel-title {
   font-size: 0.72rem;
@@ -361,6 +362,12 @@ h1 {
   background: var(--cl-surface) !important;
   border: 1.5px solid var(--cl-border-strong) !important;
   color: var(--cl-text) !important;
+}
+/* Resserre l'écart entre « Commander cet outil » et « Télécharger le fichier 3D ».
+   On remonte directement le conteneur d'élément du bouton de téléchargement
+   pour absorber les blocs markdown vides (wrappers) intercalés. */
+[data-testid="stElementContainer"]:has([data-testid="stDownloadButton"]) {
+  margin-top: -1.75rem !important;
 }
 [data-testid="stFileUploader"] {
   border: 1.5px dashed var(--cl-border-strong) !important;
