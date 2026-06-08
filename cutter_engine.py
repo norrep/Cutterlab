@@ -381,9 +381,13 @@ def build_island_parts(island, params: CutterParams):
 
 
 def rib_arm_allowed_zone(outer, params: CutterParams):
-    return handle_profile(outer, params).union(
-        make_ring(outer, params.blade_thickness)
-    )
+    """Zone autorisée pour les bras de nervure — tolère les petits îlots."""
+    handle = handle_profile(outer, params)
+    try:
+        ring = make_ring(outer, params.blade_thickness)
+    except ValueError:
+        return handle
+    return handle.union(ring)
 
 
 def rib_outer_limit(outer, params: CutterParams):

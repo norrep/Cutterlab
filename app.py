@@ -34,6 +34,7 @@ from image_vectorizer import (
     pil_to_bgr,
     polygons_to_svg,
     prepare_polygons_for_product,
+    prepare_stamp_polygons,
     preprocess_image_auto,
     render_polygons_on_white,
     vectorize_cropped_image,
@@ -49,7 +50,6 @@ from preview_helpers import (
     build_clean_preview_figure,
     build_cutter_visual_preview_mesh,
     build_debug_preview_figure,
-    collect_preview_mesh_debug,
 )
 from svg_utils import load_scaled_polygons_from_bytes
 from presets import (
@@ -75,12 +75,22 @@ from ui_theme import (
     CUT_DEPTH_OPTIONS,
     CUT_DEPTH_TO_DEPTH,
     LABEL_ADJUST_DRAWING,
+    LABEL_ADJUST_DRAWING_PROMPT,
     LABEL_CUT_DEPTH,
+    HELP_CONTOUR_SMOOTH,
+    HELP_CUT_DEPTH,
+    HELP_FINE_DETAILS,
+    HELP_IMPORT_FILE,
+    HELP_RESISTANCE,
+    HELP_SIZE,
+    HELP_STAMP_HANDLE,
+    HELP_STAMP_RELIEF,
+    HELP_STAMP_TYPE,
     LABEL_FINE_DETAILS,
-    LABEL_HIDE_STRUCTURE,
     LABEL_RESISTANCE,
     LABEL_SIZE,
     LABEL_STAMP_RELIEF,
+    LABEL_STAMP_TYPE,
     LABEL_VIEW_STRUCTURE,
     RESISTANCE_OPTIONS,
     RESISTANCE_TO_SOLIDITY,
@@ -107,7 +117,6 @@ def _init_session() -> None:
     """Initialise les clés de session au premier chargement."""
     defaults = {
         "source_type": None,
-        "import_method": "upload",
         "file_key": None,
         "file_name": None,
         "file_bytes": None,
@@ -126,6 +135,7 @@ def _init_session() -> None:
         "show_structure": False,
         "use_manual_crop": False,
         "correction_mode": False,
+        "adjust_drawing_open": False,
         "preview": None,
         "saved_order_dir": None,
         "last_gen_error": None,
@@ -171,13 +181,6 @@ def _has_uploaded_motif() -> bool:
     return bool(st.session_state.get("file_bytes"))
 
 
-def _toggle_show_structure() -> None:
-    """Inverse la vue produit / vue technique de la preview 3D."""
-    st.session_state.show_structure = not bool(
-        st.session_state.get("show_structure", False)
-    )
-
-
 def _preview_mesh_and_info(summary: GenerationSummary) -> tuple[Any, Any]:
     """Mesh et métadonnées pour la preview — cache session si le résumé les perd."""
     mesh = summary.mesh or st.session_state.get("preview_mesh")
@@ -213,13 +216,8 @@ def _reset_motif() -> None:
     st.session_state.pop("motif_preview_png", None)
     st.session_state.use_manual_crop = False
     st.session_state.correction_mode = False
+    st.session_state.adjust_drawing_open = False
     st.session_state.pop("advanced_settings_toggle", None)
-    for key in (
-        "crop_detection_method",
-        "crop_detection_box",
-        "crop_detection_mask_bgr",
-    ):
-        st.session_state.pop(key, None)
     _clear_preview()
 
 
@@ -254,17 +252,48 @@ def _ensure_svg_motif(file_bytes: bytes) -> None:
     st.session_state.motif_unlocked = True
 
 
+def _stamp_mode_from_session() -> str:
+    """Mode d'empreinte tampon lu depuis la session (défaut : motif plein)."""
+    if st.session_state.product_type != "stamp":
+        return STAMP_MODE_FULL
+    stamp_type_keys = list(STAMP_TYPE_OPTIONS.keys())
+    stamp_type_label = st.session_state.get("stamp_type", stamp_type_keys[0])
+    return STAMP_TYPE_OPTIONS.get(stamp_type_label, STAMP_MODE_FULL)
+
+
+def _ensure_motif_svg_matches_product() -> None:
+    """Resynchronise le SVG si l'outil ou l'empreinte tampon ne correspond plus."""
+    if not st.session_state.get("vector_polygons_wkt"):
+        return
+    product = st.session_state.product_type
+    motif_product = st.session_state.get("motif_product_type")
+    stamp_mode = _stamp_mode_from_session()
+    prev_stamp_mode = st.session_state.get("motif_stamp_mode")
+    needs_sync = motif_product != product or (
+        product == "stamp" and prev_stamp_mode != stamp_mode
+    )
+    if needs_sync:
+        _sync_motif_svg_from_polygons()
+        st.session_state.motif_stamp_mode = stamp_mode
+
+
 def _sync_motif_svg_from_polygons() -> None:
     """Regénère le SVG motif selon l'outil (cutter simple / tampon fidèle)."""
     polygons = _get_stored_polygons()
     if not polygons:
         return
     cleanup = int(st.session_state.get("vector_contour_cleanup", 0))
-    prepared = prepare_polygons_for_product(
-        polygons, st.session_state.product_type, cleanup
-    )
+    product = st.session_state.product_type
+    if product == "stamp":
+        prepared = prepare_stamp_polygons(
+            polygons, _stamp_mode_from_session(), cleanup
+        )
+    else:
+        prepared = prepare_polygons_for_product(polygons, product, cleanup)
     st.session_state.motif_svg_bytes = polygons_to_svg(prepared).encode("utf-8")
-    st.session_state.motif_product_type = st.session_state.product_type
+    st.session_state.motif_product_type = product
+    if product == "stamp":
+        st.session_state.motif_stamp_mode = _stamp_mode_from_session()
 
 
 def _reset_all() -> None:
@@ -452,17 +481,6 @@ def _contour_bounding_box(
     return None
 
 
-def _store_crop_detection_debug(
-    *,
-    method: str,
-    box: dict | None,
-    mask_bgr: np.ndarray | None,
-) -> None:
-    st.session_state.crop_detection_method = method
-    st.session_state.crop_detection_box = box
-    st.session_state.crop_detection_mask_bgr = mask_bgr
-
-
 def _detect_drawing_box(img: Image.Image, aspect_ratio=None) -> dict:
     """
     Pré-positionne le cadre sur le dessin (analyse en pleine résolution).
@@ -476,11 +494,6 @@ def _detect_drawing_box(img: Image.Image, aspect_ratio=None) -> dict:
     if detection.box is not None and is_plausible_crop_box(
         detection.box, width, height
     ):
-        _store_crop_detection_debug(
-            method=detection.method,
-            box=detection.box,
-            mask_bgr=detection.mask,
-        )
         return detection.box
 
     candidates = [
@@ -491,20 +504,9 @@ def _detect_drawing_box(img: Image.Image, aspect_ratio=None) -> dict:
     ]
     best = _pick_best_box(candidates, img_area)
     if best is not None and is_plausible_crop_box(best, width, height):
-        _store_crop_detection_debug(
-            method="fallback",
-            box=best,
-            mask_bgr=None,
-        )
         return best
 
-    centered = _default_centered_box(img, coverage=0.72)
-    _store_crop_detection_debug(
-        method="centré",
-        box=centered,
-        mask_bgr=None,
-    )
-    return centered
+    return _default_centered_box(img, coverage=0.72)
 
 
 def _scale_box_to_display(
@@ -641,9 +643,23 @@ def _param_number_input(
     *,
     key: str,
     help: str | None = None,
+    show_reset: bool = True,
 ) -> float:
-    col_widget, col_reset = st.columns(_PARAM_WIDGET_COLS)
-    with col_widget:
+    if show_reset:
+        col_widget, col_reset = st.columns(_PARAM_WIDGET_COLS)
+        with col_widget:
+            st.number_input(
+                label,
+                min_value,
+                max_value,
+                default,
+                step,
+                help=help,
+                key=key,
+            )
+        with col_reset:
+            _param_reset_button(key, default, reset_key=f"reset_{key}")
+    else:
         st.number_input(
             label,
             min_value,
@@ -653,8 +669,6 @@ def _param_number_input(
             help=help,
             key=key,
         )
-    with col_reset:
-        _param_reset_button(key, default, reset_key=f"reset_{key}")
     return float(st.session_state[key])
 
 
@@ -665,10 +679,22 @@ def _param_selectbox(
     *,
     key: str,
     help: str | None = None,  # noqa: A002
+    show_reset: bool = True,
 ) -> str:
     default = options[default_index]
-    col_widget, col_reset = st.columns(_PARAM_WIDGET_COLS)
-    with col_widget:
+    if show_reset:
+        col_widget, col_reset = st.columns(_PARAM_WIDGET_COLS)
+        with col_widget:
+            st.selectbox(
+                label,
+                options,
+                index=default_index,
+                help=help,
+                key=key,
+            )
+        with col_reset:
+            _param_reset_button(key, default, reset_key=f"reset_{key}")
+    else:
         st.selectbox(
             label,
             options,
@@ -676,8 +702,6 @@ def _param_selectbox(
             help=help,
             key=key,
         )
-    with col_reset:
-        _param_reset_button(key, default, reset_key=f"reset_{key}")
     return str(st.session_state[key])
 
 
@@ -708,17 +732,21 @@ def _param_toggle(
     *,
     key: str,
     help: str | None = None,
+    show_reset: bool = True,
 ) -> bool:
-    col_widget, col_reset = st.columns(_PARAM_WIDGET_COLS)
-    with col_widget:
+    if show_reset:
+        col_widget, col_reset = st.columns(_PARAM_WIDGET_COLS)
+        with col_widget:
+            st.toggle(label, value=default, help=help, key=key)
+        with col_reset:
+            _param_reset_button(
+                key,
+                default,
+                reset_key=f"reset_{key}",
+                compact=True,
+            )
+    else:
         st.toggle(label, value=default, help=help, key=key)
-    with col_reset:
-        _param_reset_button(
-            key,
-            default,
-            reset_key=f"reset_{key}",
-            compact=True,
-        )
     return bool(st.session_state[key])
 
 
@@ -847,23 +875,11 @@ def _vectorize_settings_from_session(file_key: str) -> VectorizeSettings:
             style_params.contour_cleanup,
         )
     )
-    denoise = int(
-        st.session_state.get(f"denoise_{file_key}", style_params.denoise)
-    )
-    use_otsu = bool(
-        st.session_state.get(f"vector_use_otsu_{file_key}", True)
-    )
-    threshold = int(
-        st.session_state.get(
-            f"vector_threshold_{file_key}",
-            config.VECTORIZE_THRESHOLD_DEFAULT,
-        )
-    )
     return VectorizeSettings(
-        threshold=threshold,
-        use_otsu=use_otsu,
+        threshold=config.VECTORIZE_THRESHOLD_DEFAULT,
+        use_otsu=True,
         invert=False,
-        denoise=denoise,
+        denoise=style_params.denoise,
         contour_cleanup=contour_cleanup,
         auto_trim=True,
         min_area_px=80,
@@ -995,15 +1011,6 @@ def _is_mobile_client() -> bool:
     )
 
 
-def _clear_camera_photo() -> None:
-    st.session_state.file_key = None
-    st.session_state.file_name = None
-    st.session_state.file_bytes = None
-    st.session_state.source_type = None
-    st.session_state.pop("camera_mobile_photo", None)
-    _reset_all()
-
-
 def _pil_for_display(pil: Image.Image, max_side: int = PHOTO_PREVIEW_MAX_SIDE) -> Image.Image:
     """Miniature pour l'aperçu Streamlit sans déborder de l'écran."""
     if max(pil.size) <= max_side:
@@ -1039,6 +1046,39 @@ def _raster_contour_preview_size(
     return display_w, display_h
 
 
+def _preview_polygons_for_session(
+    polygons: list[Polygon], cleanup: int
+) -> list[Polygon]:
+    """Polygones préparés pour l'aperçu (même logique que la génération STL)."""
+    product = st.session_state.product_type
+    if product == "stamp":
+        return prepare_stamp_polygons(
+            polygons, _stamp_mode_from_session(), cleanup
+        )
+    return prepare_polygons_for_product(polygons, product, cleanup)
+
+
+def _render_detected_shape_preview(
+    cropped_bgr: np.ndarray,
+    polygons: list[Polygon],
+    pil_full: Image.Image,
+    *,
+    is_mobile: bool,
+) -> None:
+    """Aperçu 2D de la forme détectée (lissage + outil courant)."""
+    preview_h, preview_w = cropped_bgr.shape[:2]
+    preview_bgr = render_polygons_on_white(preview_h, preview_w, polygons)
+    display_w, display_h = _raster_contour_preview_size(
+        pil_full, preview_w, preview_h, is_mobile=is_mobile
+    )
+    pil = Image.fromarray(bgr_to_rgb(preview_bgr))
+    if pil.width != display_w or pil.height != display_h:
+        pil = pil.resize((display_w, display_h), Image.Resampling.LANCZOS)
+    st.markdown('<div class="cutterlab-shape-preview">', unsafe_allow_html=True)
+    st.image(pil, use_container_width=True)
+    st.markdown("</div>", unsafe_allow_html=True)
+
+
 def detect_uploaded_file_type(uploaded_file) -> str:
     """
     Détecte le type de fichier uploadé.
@@ -1063,24 +1103,6 @@ def detect_uploaded_file_type(uploaded_file) -> str:
 def _is_raster_source(source_type: str | None) -> bool:
     """Image fichier ou photo caméra — même pipeline raster."""
     return source_type in ("image", "camera")
-
-
-def _apply_camera_photo(data: bytes) -> bool:
-    """Enregistre une photo (caméra directe ou sélecteur mobile)."""
-    try:
-        normalized = _normalize_photo_bytes(data)
-    except ValueError as err:
-        st.error(str(err))
-        return False
-
-    key = f"camera_{hashlib.md5(normalized).hexdigest()}"
-    if key != st.session_state.file_key:
-        st.session_state.file_key = key
-        st.session_state.file_name = "photo_camera.jpg"
-        st.session_state.file_bytes = normalized
-        st.session_state.source_type = "camera"
-        _reset_all()
-    return True
 
 
 def _infer_source_type_from_name(file_name: str | None) -> str | None:
@@ -1171,10 +1193,6 @@ def _inject_mobile_styles() -> None:
     height: auto !important;
     object-fit: contain !important;
   }
-  [data-testid="stCameraInput"] video {
-    max-height: 320px;
-    border-radius: var(--cl-radius);
-  }
   .stButton > button,
   .stDownloadButton > button,
   [data-testid="stFormSubmitButton"] button {
@@ -1221,6 +1239,8 @@ def _inject_feedback_bubble() -> None:
 
 def _apply_tool_selection(selected_id: str) -> None:
     """Met à jour l'outil choisi et invalide la génération si besoin."""
+    if st.session_state.get("selected_tool_id") == selected_id:
+        return
     previous = get_tool_by_id(st.session_state.selected_tool_id)
     st.session_state.selected_tool_id = selected_id
     tool = get_tool_by_id(selected_id)
@@ -1234,6 +1254,23 @@ def _apply_tool_selection(selected_id: str) -> None:
     ):
         _sync_motif_svg_from_polygons()
     _clear_generation()
+
+
+def _tool_chip_html(tool: ToolOption, *, selected: bool, soon: bool) -> str:
+    classes = ["cutterlab-tool-chip"]
+    if selected:
+        classes.append("is-selected")
+    if soon:
+        classes.append("is-soon")
+    badge = (
+        '<span class="cutterlab-tool-chip-badge">Bientôt</span>' if soon else ""
+    )
+    return (
+        f'<div class="{" ".join(classes)}" role="{"status" if selected else "group"}">'
+        f'<span class="cutterlab-tool-chip-icon">{tool.icon}</span>'
+        f'<strong class="cutterlab-tool-chip-label">{tool.label}</strong>'
+        f"{badge}</div>"
+    )
 
 
 def _tool_card_html(tool_option: ToolOption, *, selected: bool, soon: bool) -> str:
@@ -1289,29 +1326,30 @@ def _render_tool_chips() -> None:
     for column, tool in zip(cols, TOOL_OPTIONS):
         with column:
             is_selected = tool.id == current_id
-            label = f"{tool.icon}\n{tool.label}"
-            if not tool.available:
-                st.button(
-                    f"{label}\nBientôt",
-                    key=f"tool_soon_{tool.id}",
-                    use_container_width=True,
-                    disabled=True,
+            soon = not tool.available
+            if soon:
+                st.markdown(
+                    _tool_chip_html(tool, selected=False, soon=True),
+                    unsafe_allow_html=True,
                 )
-            elif is_selected:
-                st.button(
-                    label,
-                    key=f"tool_active_{tool.id}",
-                    use_container_width=True,
-                    type="primary",
-                    disabled=True,
-                )
-            elif st.button(
-                label,
-                key=f"tool_pick_{tool.id}",
+                continue
+            slot_class = (
+                "cutterlab-tool-chip-slot is-active"
+                if is_selected
+                else "cutterlab-tool-chip-slot"
+            )
+            st.markdown(
+                f'<span class="{slot_class}" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            st.button(
+                f"{tool.icon}\n{tool.label}",
+                key=f"tool_chip_{tool.id}",
                 use_container_width=True,
-            ):
-                _apply_tool_selection(tool.id)
-                st.rerun()
+                disabled=is_selected,
+                on_click=_apply_tool_selection,
+                args=(tool.id,),
+            )
     st.markdown("</div>", unsafe_allow_html=True)
     selected_tool = get_tool_by_id(current_id)
     if selected_tool:
@@ -1322,27 +1360,14 @@ def _render_tool_chips() -> None:
 
 
 def _render_import_bar() -> None:
-    import_method = st.session_state.get("import_method", "upload")
-    if import_method == "upload":
-        uploaded = st.file_uploader(
-            "Importer un dessin",
-            type=["svg", "png", "jpg", "jpeg"],
-            label_visibility="collapsed",
-            key="main_file_uploader",
-        )
-        _handle_file_upload(uploaded)
-        if st.button("Prendre une photo", use_container_width=True, key="switch_camera"):
-            st.session_state.import_method = "camera"
-            st.rerun()
-    else:
-        if st.button("Choisir un fichier", use_container_width=True, key="switch_upload"):
-            st.session_state.import_method = "upload"
-            st.rerun()
-        camera_photo = st.camera_input(
-            "Appareil photo", label_visibility="collapsed", key="main_camera"
-        )
-        if camera_photo is not None and _apply_camera_photo(camera_photo.getvalue()):
-            st.rerun()
+    uploaded = st.file_uploader(
+        "Importer un dessin",
+        type=["svg", "png", "jpg", "jpeg"],
+        label_visibility="collapsed",
+        help=HELP_IMPORT_FILE,
+        key="main_file_uploader",
+    )
+    _handle_file_upload(uploaded)
 
 
 def _render_quick_settings() -> None:
@@ -1356,6 +1381,8 @@ def _render_quick_settings() -> None:
                 config.CUTTER_WIDTH_DEFAULT,
                 1.0,
                 key="cutter_width_mm",
+                help=HELP_SIZE,
+                show_reset=False,
             )
         with c2:
             _param_selectbox(
@@ -1363,6 +1390,8 @@ def _render_quick_settings() -> None:
                 CUT_DEPTH_OPTIONS,
                 DEFAULT_DEPTH_INDEX,
                 key="cutter_depth_ui",
+                help=HELP_CUT_DEPTH,
+                show_reset=False,
             )
         with c3:
             _param_selectbox(
@@ -1370,9 +1399,12 @@ def _render_quick_settings() -> None:
                 RESISTANCE_OPTIONS,
                 DEFAULT_SOLIDITY_INDEX,
                 key="cutter_resistance_ui",
+                help=HELP_RESISTANCE,
+                show_reset=False,
             )
     else:
-        c1, c2, c3 = st.columns(3)
+        stamp_type_options = list(STAMP_TYPE_OPTIONS.keys())
+        c1, c2, c3, c4 = st.columns(4)
         with c1:
             _param_number_input(
                 LABEL_SIZE,
@@ -1381,44 +1413,100 @@ def _render_quick_settings() -> None:
                 config.STAMP_WIDTH_DEFAULT,
                 1.0,
                 key="stamp_width_mm",
+                help=HELP_SIZE,
+                show_reset=False,
             )
         with c2:
+            _param_selectbox(
+                LABEL_STAMP_TYPE,
+                stamp_type_options,
+                0,
+                key="stamp_type",
+                help=HELP_STAMP_TYPE,
+                show_reset=False,
+            )
+        with c3:
             _param_selectbox(
                 LABEL_STAMP_RELIEF,
                 RELIEF_OPTIONS,
                 DEFAULT_RELIEF_INDEX,
                 key="stamp_relief",
+                help=HELP_STAMP_RELIEF,
+                show_reset=False,
             )
-        with c3:
+        with c4:
             _param_selectbox(
                 "Poignée",
                 HANDLE_SIZE_OPTIONS,
                 DEFAULT_HANDLE_INDEX,
                 key="stamp_handle_size",
+                help=HELP_STAMP_HANDLE,
+                show_reset=False,
             )
 
 
-def _on_advanced_settings_toggle() -> None:
-    enabled = bool(st.session_state.get("advanced_settings_toggle", False))
-    st.session_state.correction_mode = enabled
-    st.session_state.use_manual_crop = enabled
-    if not enabled:
-        st.session_state.pop("vector_crop_box", None)
+def _open_adjust_drawing() -> None:
+    st.session_state.adjust_drawing_open = True
+    st.session_state.correction_mode = True
+    st.session_state.use_manual_crop = True
 
 
-def _render_advanced_settings_toggle() -> None:
-    if "advanced_settings_toggle" not in st.session_state:
-        st.session_state.advanced_settings_toggle = bool(
-            st.session_state.get("correction_mode")
-        )
-    st.toggle(
-        LABEL_ADJUST_DRAWING,
-        key="advanced_settings_toggle",
-        on_change=_on_advanced_settings_toggle,
-        help="Recadrer la photo, ajuster la détection du trait, le lissage…",
+def _close_adjust_drawing() -> None:
+    st.session_state.adjust_drawing_open = False
+    st.session_state.correction_mode = False
+    st.session_state.use_manual_crop = False
+    st.session_state.pop("vector_crop_box", None)
+
+
+def _render_adjust_drawing_header(*, show_close: bool) -> None:
+    header_col, close_col = st.columns([5, 1])
+    with header_col:
+        st.markdown(f"**{LABEL_ADJUST_DRAWING}**")
+    if show_close:
+        with close_col:
+            st.button(
+                "Fermer",
+                key="close_adjust_drawing",
+                use_container_width=True,
+                on_click=_close_adjust_drawing,
+            )
+
+
+def _render_adjust_drawing_prompt() -> None:
+    st.markdown('<div class="cutterlab-adjust-prompt">', unsafe_allow_html=True)
+    st.button(
+        LABEL_ADJUST_DRAWING_PROMPT,
+        key="open_adjust_drawing",
+        use_container_width=True,
+        on_click=_open_adjust_drawing,
     )
-    if not st.session_state.get("advanced_settings_toggle"):
-        st.caption("Affinez le cadrage si la forme détectée n'est pas la bonne.")
+    st.markdown("</div>", unsafe_allow_html=True)
+
+
+def _render_adjust_drawing_section(
+    is_mobile: bool, *, before_pipeline: bool = False
+) -> None:
+    """Réglages de dessin — secours, fermé par défaut."""
+    if not _configurator_ready():
+        return
+
+    is_open = bool(st.session_state.get("adjust_drawing_open"))
+    is_svg = st.session_state.get("source_type") == "svg"
+
+    if before_pipeline:
+        if not is_open or is_svg:
+            return
+        _render_adjust_drawing_header(show_close=True)
+        _render_advanced_settings(is_mobile)
+        return
+
+    if not is_open:
+        _render_adjust_drawing_prompt()
+        return
+
+    if is_svg:
+        _render_adjust_drawing_header(show_close=True)
+        _render_advanced_settings(is_mobile)
 
 
 def _render_advanced_settings(is_mobile: bool) -> None:
@@ -1428,16 +1516,9 @@ def _render_advanced_settings(is_mobile: bool) -> None:
             LABEL_FINE_DETAILS,
             FINE_DETAILS_DEFAULT,
             key="fine_details",
+            help=HELP_FINE_DETAILS,
+            show_reset=False,
         )
-        if st.session_state.product_type == "stamp":
-            stamp_type_options = list(STAMP_TYPE_OPTIONS.keys())
-            _param_radio(
-                "Style d'empreinte",
-                stamp_type_options,
-                0,
-                key="stamp_type",
-                horizontal=True,
-            )
         return
 
     st.markdown(
@@ -1447,31 +1528,7 @@ def _render_advanced_settings(is_mobile: bool) -> None:
     _render_correction_controls(is_mobile)
 
 
-def _render_crop_detection_debug() -> None:
-    """Debug cadrage — visible uniquement dans les réglages avancés."""
-    method = st.session_state.get("crop_detection_method")
-    if not method:
-        return
-    with st.expander("Debug cadrage automatique", expanded=False):
-        st.markdown(f"**Méthode :** {method}")
-        box = st.session_state.get("crop_detection_box")
-        if box:
-            st.markdown(
-                f"**Box :** left={box['left']}, top={box['top']}, "
-                f"width={box['width']}, height={box['height']}"
-            )
-        mask_bgr = st.session_state.get("crop_detection_mask_bgr")
-        if mask_bgr is not None:
-            st.image(
-                mask_bgr,
-                caption="Masque de détection (blanc = encre)",
-                use_container_width=True,
-                clamp=True,
-            )
-
-
 def _render_correction_controls(is_mobile: bool) -> None:
-    _render_crop_detection_debug()
     if st.session_state.source_type != "svg":
         try:
             pil_full = _load_pil_raster(
@@ -1481,78 +1538,29 @@ def _render_correction_controls(is_mobile: bool) -> None:
             pil_full = None
         if pil_full is not None:
             crop_key = st.session_state.file_key or "motif"
-            cropped_pil, crop_box = _visual_crop(
-                pil_full,
-                crop_key,
-                max_side=_crop_display_max_side(is_mobile),
-            )
             vector_key = crop_key
             style_params = _contour_style_params()
-            s1, s2 = st.columns(2)
-            current_style = st.session_state.get("contour_style", "detailed")
-            with s1:
-                if st.button(
-                    "Contours simples",
-                    use_container_width=True,
-                    type="primary"
-                    if current_style == "simple"
-                    else "secondary",
-                    key=f"style_simple_{vector_key}",
-                ):
-                    st.session_state.contour_style = "simple"
-                    st.rerun()
-            with s2:
-                if st.button(
-                    "Plus de détails",
-                    use_container_width=True,
-                    type="primary"
-                    if current_style in ("detailed", "default")
-                    else "secondary",
-                    key=f"style_detailed_{vector_key}",
-                ):
-                    st.session_state.contour_style = "detailed"
-                    st.rerun()
+            max_side = _crop_display_max_side(is_mobile)
 
-            use_otsu = _param_checkbox(
-                "Détection automatique",
-                True,
-                key=f"vector_use_otsu_{vector_key}",
+            cleanup_key = f"vector_cleanup_{vector_key}"
+            contour_cleanup = int(
+                st.session_state.get(cleanup_key, style_params.contour_cleanup)
             )
-            _param_slider(
-                "Sensibilité",
-                0,
-                255,
-                config.VECTORIZE_THRESHOLD_DEFAULT,
-                key=f"vector_threshold_{vector_key}",
-                step=1,
-                disabled=use_otsu,
-            )
-            denoise = _param_slider(
-                "Nettoyage",
-                0,
-                8,
-                style_params.denoise,
-                key=f"denoise_{vector_key}",
-                step=1,
-            )
-            contour_cleanup = _param_slider(
-                "Lissage",
-                0,
-                8,
-                style_params.contour_cleanup,
-                key=f"vector_cleanup_{vector_key}",
-                step=1,
-            )
+
+            col_photo, col_shape = st.columns(2, gap="small")
+            with col_photo:
+                st.caption("Recadrage")
+                cropped_pil, crop_box = _visual_crop(
+                    pil_full,
+                    crop_key,
+                    max_side=max_side,
+                )
+
             settings = VectorizeSettings(
-                threshold=int(
-                    st.session_state.get(
-                        f"vector_threshold_{vector_key}",
-                        config.VECTORIZE_THRESHOLD_DEFAULT,
-                    )
-                ),
-                use_otsu=use_otsu,
+                threshold=config.VECTORIZE_THRESHOLD_DEFAULT,
+                use_otsu=True,
                 invert=False,
-                denoise=denoise,
+                denoise=style_params.denoise,
                 contour_cleanup=contour_cleanup,
                 auto_trim=False,
                 min_area_px=max(
@@ -1560,26 +1568,45 @@ def _render_correction_controls(is_mobile: bool) -> None:
                 ),
             )
             settings_fp = _vector_settings_fingerprint(vector_key, settings)
-            try:
-                result = vectorize_cropped_image(pil_to_bgr(cropped_pil), settings)
-                _sync_raster_motif(result.polygons, crop_box, settings_fp)
-            except Exception:
-                pass
+            with col_shape:
+                st.caption("Forme détectée")
+                try:
+                    result = vectorize_cropped_image(
+                        pil_to_bgr(cropped_pil), settings
+                    )
+                    preview_polys = _preview_polygons_for_session(
+                        result.polygons, contour_cleanup
+                    )
+                    _render_detected_shape_preview(
+                        result.cropped_bgr,
+                        preview_polys,
+                        pil_full,
+                        is_mobile=is_mobile,
+                    )
+                    st.session_state.vector_contour_cleanup = contour_cleanup
+                    _sync_raster_motif(result.polygons, crop_box, settings_fp)
+                except Exception:
+                    st.caption(
+                        "Serrez le cadre vert autour du dessin pour détecter la forme."
+                    )
+
+            _param_slider(
+                "Lissage",
+                0,
+                8,
+                style_params.contour_cleanup,
+                key=cleanup_key,
+                step=1,
+                help=HELP_CONTOUR_SMOOTH,
+            )
 
     _param_toggle(
         LABEL_FINE_DETAILS,
         FINE_DETAILS_DEFAULT,
         key="fine_details",
+        help=HELP_FINE_DETAILS,
+        show_reset=False,
     )
-    if st.session_state.product_type == "stamp":
-        stamp_type_options = list(STAMP_TYPE_OPTIONS.keys())
-        _param_radio(
-            "Style d'empreinte",
-            stamp_type_options,
-            0,
-            key="stamp_type",
-            horizontal=True,
-        )
 
 
 def _build_params_from_session() -> tuple[Any, float, str | None, str | None, str | None, str | None, str | None, bool, str]:
@@ -1679,21 +1706,27 @@ def _build_params_from_session() -> tuple[Any, float, str | None, str | None, st
     )
 
 
+@st.fragment
 def _render_hero_preview(is_mobile: bool) -> None:
     summary = _get_preview()
     preview_height = (
         PREVIEW_STAGE_HEIGHT_MOBILE if is_mobile else PREVIEW_STAGE_HEIGHT_DESKTOP
     )
     hero_classes = "cutterlab-hero-slot"
-    if not is_mobile:
-        hero_classes += " cutterlab-preview-sticky-marker"
     with st.container(border=True):
         st.markdown(
             f'<span class="{hero_classes}" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
         if summary and (summary.mesh is not None or summary.preview_figure):
-            _render_product_preview(summary, height=preview_height)
+            st.markdown(
+                '<div class="cutterlab-hero-preview-stack">', unsafe_allow_html=True
+            )
+            show_internal = _render_structure_toggle()
+            _render_product_preview(
+                summary, show_internal=show_internal, height=preview_height
+            )
+            st.markdown("</div>", unsafe_allow_html=True)
         elif st.session_state.get("last_gen_error"):
             st.error(st.session_state.last_gen_error)
         elif st.session_state.get("motif_unlocked"):
@@ -1723,86 +1756,150 @@ def _render_price_strip() -> None:
     )
 
 
-def _render_left_panel_header() -> None:
-    _render_tool_chips()
-    st.markdown('<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True)
-    _render_import_bar()
-    if _has_uploaded_motif():
-        st.markdown(
-            '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
-        )
-        _render_quick_settings()
-
-
-def _render_left_panel_pre_pipeline(is_mobile: bool) -> None:
-    """Réglages manuels (crop, sliders) avant regénération du motif."""
-    if (
-        _configurator_ready()
-        and st.session_state.get("advanced_settings_toggle")
-        and st.session_state.get("source_type") != "svg"
-    ):
-        st.markdown(
-            '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
-        )
-        _render_advanced_settings(is_mobile)
-
-
-def _render_left_panel_post_pipeline(
-    is_mobile: bool, *, advanced_controls_shown: bool
+def _render_config_panel(
+    is_mobile: bool, *, before_pipeline: bool = False, after_pipeline: bool = False
 ) -> None:
-    """Réglages avancés — une fois le motif / la preview prêt."""
-    if not _configurator_ready():
+    """Colonne configuration : outil, import, réglages, ajustement."""
+    if before_pipeline:
+        _render_tool_chips()
+        st.markdown(
+            '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
+        )
+        _render_import_bar()
+        if _has_uploaded_motif():
+            st.markdown(
+                '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
+            )
+            _render_quick_settings()
+        if _configurator_ready():
+            st.markdown(
+                '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
+            )
+            _render_adjust_drawing_section(is_mobile, before_pipeline=True)
         return
-    st.markdown(
-        '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
-    )
-    if st.session_state.get("source_type") == "svg":
-        _render_advanced_settings(is_mobile)
-    else:
-        _render_advanced_settings_toggle()
-        if (
-            st.session_state.get("advanced_settings_toggle")
-            and not advanced_controls_shown
-        ):
-            _render_advanced_settings(is_mobile)
+
+    if after_pipeline:
+        if _configurator_ready():
+            st.markdown(
+                '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
+            )
+            _render_adjust_drawing_section(is_mobile, before_pipeline=False)
 
 
-def _render_right_panel(is_mobile: bool) -> None:
+def _render_sticky_preview_column(is_mobile: bool) -> None:
+    """Colonne gauche desktop : preview + prix + commande."""
+    if not is_mobile:
+        st.markdown(
+            '<div class="cutterlab-preview-sticky-marker" aria-hidden="true"></div>',
+            unsafe_allow_html=True,
+        )
+    _render_hero_preview(is_mobile)
     if _get_preview():
         _render_price_strip()
-        render_order_form()
+        _render_order_block()
         _render_stl_download()
-        _render_structure_toggle()
 
 
-def _render_right_column(is_mobile: bool) -> None:
-    """Colonne droite : preview 3D puis commande."""
-    _run_pipeline(is_mobile)
-    _render_hero_preview(is_mobile)
-    _render_right_panel(is_mobile)
-
-
-def _render_structure_toggle() -> None:
-    tertiary_class = "cutterlab-btn-tertiary"
-    if st.session_state.get("show_structure"):
-        tertiary_class += " is-active"
-    st.markdown(f'<div class="{tertiary_class}">', unsafe_allow_html=True)
-    structure_label = (
-        LABEL_HIDE_STRUCTURE
-        if st.session_state.get("show_structure")
-        else LABEL_VIEW_STRUCTURE
+def _submit_order(prenom: str, email: str) -> None:
+    """Enregistre la commande sur disque — uniquement après coordonnées client."""
+    (
+        params,
+        width_mm,
+        depth,
+        solidity,
+        stamp_mode,
+        relief,
+        handle_size,
+        fine_details,
+        _config_fp,
+    ) = _build_params_from_session()
+    order = create_tool_order(
+        product_type=st.session_state.product_type,
+        svg_bytes=st.session_state.motif_svg_bytes,
+        params=params,
+        width_mm=width_mm,
+        fine_details=fine_details,
+        source_type=st.session_state.source_type or "upload",
+        file_name=st.session_state.file_name or "motif",
+        depth=depth,
+        solidity=solidity,
+        stamp_mode=stamp_mode,
+        relief=relief,
+        handle_size=handle_size,
     )
-    st.button(
-        structure_label,
-        key="toggle_structure_view",
+    update_order_customer(order.order_dir, prenom, email)
+    st.session_state.saved_order_dir = order.order_dir
+    st.session_state.order_confirmed = True
+    st.session_state.customer_prenom = prenom.strip()
+
+
+@st.dialog("Commander cet outil")
+def _order_dialog() -> None:
+    """Pop-up prénom + e-mail avant enregistrement dans data/orders."""
+    st.markdown(
+        "Indiquez vos coordonnées pour finaliser la commande. "
+        "Nous vous recontacterons très bientôt."
+    )
+    with st.form("order_dialog_form"):
+        prenom = st.text_input("Prénom")
+        email = st.text_input("E-mail")
+        submitted = st.form_submit_button(
+            "Confirmer la commande",
+            type="primary",
+            use_container_width=True,
+        )
+
+    if st.button("Annuler", use_container_width=True, key="cancel_order_dialog"):
+        st.rerun()
+
+    if submitted:
+        prenom_clean = prenom.strip()
+        email_clean = email.strip()
+        if not prenom_clean or not email_clean or "@" not in email_clean:
+            st.error("Indiquez votre prénom et une adresse e-mail valide.")
+            return
+        try:
+            _submit_order(prenom_clean, email_clean)
+            st.rerun()
+        except Exception as err:
+            st.error(f"Impossible d'enregistrer la commande : {err}")
+
+
+def _render_order_block() -> None:
+    if not _get_preview():
+        return
+    if st.session_state.get("order_confirmed"):
+        st.success(
+            f"Merci {st.session_state.get('customer_prenom', '')} ! "
+            "Nous vous recontactons très bientôt."
+        )
+        return
+
+    st.markdown('<div class="cutterlab-btn-primary">', unsafe_allow_html=True)
+    if st.button(
+        "Commander cet outil",
+        type="primary",
         use_container_width=True,
-        on_click=_toggle_show_structure,
+        key="open_order_dialog",
+    ):
+        _order_dialog()
+    st.markdown("</div>", unsafe_allow_html=True)
+
+
+def _render_structure_toggle() -> bool:
+    """Interrupteur vue produit / vue technique — au-dessus de la preview 3D."""
+    st.markdown('<div class="cutterlab-structure-toggle">', unsafe_allow_html=True)
+    show_internal = st.toggle(
+        LABEL_VIEW_STRUCTURE,
+        key="show_structure",
     )
     st.markdown("</div>", unsafe_allow_html=True)
+    return bool(show_internal)
 
 
 def _run_pipeline(is_mobile: bool) -> None:
     _process_motif_automatic(is_mobile)
+    _ensure_motif_svg_matches_product()
     (
         _params,
         _w,
@@ -1828,32 +1925,20 @@ def _run_pipeline(is_mobile: bool) -> None:
 
 
 def _run_instant_configurator(is_mobile: bool) -> None:
-    advanced_controls_shown = (
-        _configurator_ready()
-        and bool(st.session_state.get("advanced_settings_toggle"))
-        and st.session_state.get("source_type") != "svg"
-    )
-
     if is_mobile:
-        _render_left_panel_header()
-        _render_left_panel_pre_pipeline(is_mobile)
+        _render_config_panel(is_mobile, before_pipeline=True)
         _run_pipeline(is_mobile)
-        _render_left_panel_post_pipeline(
-            is_mobile, advanced_controls_shown=advanced_controls_shown
-        )
-        _render_right_column(is_mobile)
+        _render_config_panel(is_mobile, after_pipeline=True)
+        _render_sticky_preview_column(is_mobile)
     else:
-        left_col, right_col = st.columns([2, 1], gap="medium")
-        with left_col:
-            _render_left_panel_header()
-            _render_left_panel_pre_pipeline(is_mobile)
+        left_col, right_col = st.columns([5, 7], gap="medium")
+        with right_col:
+            _render_config_panel(is_mobile, before_pipeline=True)
         _run_pipeline(is_mobile)
         with left_col:
-            _render_left_panel_post_pipeline(
-                is_mobile, advanced_controls_shown=advanced_controls_shown
-            )
+            _render_sticky_preview_column(is_mobile)
         with right_col:
-            _render_right_column(is_mobile)
+            _render_config_panel(is_mobile, after_pipeline=True)
 
 
 def _build_tool_preview(
@@ -1921,15 +2006,16 @@ def _build_tool_preview(
     )
 
 
-@st.fragment
 def _render_product_preview(
-    summary: GenerationSummary, *, height: int = PREVIEW_FIGURE_HEIGHT
+    summary: GenerationSummary,
+    *,
+    show_internal: bool = False,
+    height: int = PREVIEW_FIGURE_HEIGHT,
 ) -> None:
     """Preview 3D interactive — produit propre ou structure technique."""
     if summary.mesh is None and summary.preview_figure is None:
         return
 
-    show_internal = bool(st.session_state.get("show_structure", False))
     preview_fig = _build_tool_preview(summary, show_internal, height=height)
     if not preview_fig:
         return
@@ -1940,29 +2026,6 @@ def _render_product_preview(
         use_container_width=True,
         key=f"preview_{preview_key}_{'debug' if show_internal else 'clean'}",
     )
-
-    if show_internal:
-        mesh, info = _preview_mesh_and_info(summary)
-        if mesh is not None and info is not None:
-            if summary.product_type == "cutter":
-                from cutter_engine import prepare_mesh_for_preview
-
-                frame_origin = info.cutting_frame_origin
-            else:
-                from stamp_engine import prepare_mesh_for_preview
-
-                frame_origin = info.imprint_frame_origin
-            dbg = collect_preview_mesh_debug(
-                mesh, frame_origin, prepare_mesh_for_preview
-            )
-            st.caption(
-                f"Mesh debug — composants : {dbg.components_before} → "
-                f"{dbg.components_after} · faces : {dbg.faces_before} → "
-                f"{dbg.faces_after} · étanche : "
-                f"{'oui' if dbg.watertight else 'non'} · "
-                f"nervures exclues : {dbg.ribs_excluded} · "
-                f"méthode : {dbg.method}"
-            )
 
 
 def _render_stl_download() -> None:
@@ -1979,65 +2042,6 @@ def _render_stl_download() -> None:
         use_container_width=True,
     )
     st.markdown("</div>", unsafe_allow_html=True)
-
-
-def render_order_form() -> None:
-    """Commande — crée le dossier order_xxxx uniquement à la validation."""
-    if not _get_preview():
-        return
-    if st.session_state.get("order_confirmed"):
-        st.success(
-            f"Merci {st.session_state.get('customer_prenom', '')} ! "
-            "Nous vous recontactons très bientôt."
-        )
-        return
-
-    with st.form("order_form"):
-        prenom = st.text_input("Prénom")
-        email = st.text_input("E-mail")
-        submitted = st.form_submit_button(
-            "Commander cet outil",
-            type="primary",
-            use_container_width=True,
-        )
-
-    if submitted:
-        if not prenom.strip() or not email.strip() or "@" not in email:
-            st.error("Indiquez votre prénom et une adresse e-mail valide.")
-        else:
-            try:
-                (
-                    params,
-                    width_mm,
-                    depth,
-                    solidity,
-                    stamp_mode,
-                    relief,
-                    handle_size,
-                    fine_details,
-                    _config_fp,
-                ) = _build_params_from_session()
-                order = create_tool_order(
-                    product_type=st.session_state.product_type,
-                    svg_bytes=st.session_state.motif_svg_bytes,
-                    params=params,
-                    width_mm=width_mm,
-                    fine_details=fine_details,
-                    source_type=st.session_state.source_type or "upload",
-                    file_name=st.session_state.file_name or "motif",
-                    depth=depth,
-                    solidity=solidity,
-                    stamp_mode=stamp_mode,
-                    relief=relief,
-                    handle_size=handle_size,
-                )
-                update_order_customer(order.order_dir, prenom, email)
-                st.session_state.saved_order_dir = order.order_dir
-                st.session_state.order_confirmed = True
-                st.session_state.customer_prenom = prenom.strip()
-                st.rerun()
-            except Exception as err:
-                st.error(f"Impossible d'enregistrer la commande : {err}")
 
 
 # ---------------------------------------------------------------------------

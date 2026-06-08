@@ -23,11 +23,42 @@ LABEL_SIZE = "Taille"
 LABEL_CUT_DEPTH = "Hauteur de découpe"
 LABEL_RESISTANCE = "Résistance"
 LABEL_STAMP_RELIEF = "Relief"
+LABEL_STAMP_TYPE = "Empreinte"
 LABEL_FINE_DETAILS = "Petits détails"
 LABEL_ADJUST_DRAWING = "Ajuster le dessin"
+LABEL_ADJUST_DRAWING_PROMPT = (
+    "Le résultat n'est pas parfait ? Ajuster le dessin"
+)
 LABEL_ADVANCED = "Détails techniques"
 LABEL_VIEW_STRUCTURE = "Voir la structure"
 LABEL_HIDE_STRUCTURE = "Masquer la structure"
+
+# ── Infobulles (paramètres visibles) ─────────────────────────────────────────
+
+HELP_SIZE = (
+    "Largeur utile de l'outil en millimètres "
+    "(zone de découpe ou d'empreinte, hors poignée)."
+)
+HELP_CUT_DEPTH = "Profondeur de la partie qui s'enfonce dans la pâte."
+HELP_RESISTANCE = (
+    "Légère : paroi fine et souple. Standard : usage courant. "
+    "Renforcée : paroi plus épaisse et renforts internes plus marqués."
+)
+HELP_STAMP_RELIEF = "Hauteur du motif en relief imprimé dans la terre."
+HELP_STAMP_HANDLE = "Largeur de la poignée que vous tenez pour presser le tampon."
+HELP_FINE_DETAILS = (
+    "Active une meilleure fidélité pour les petits éléments et les courbes serrées. "
+    "Laissez désactivé pour un résultat plus simple et plus rapide."
+)
+HELP_STAMP_TYPE = (
+    "Motif plein : tout le dessin en relief. "
+    "Contour seul : uniquement le tracé extérieur."
+)
+HELP_CONTOUR_SMOOTH = (
+    "Une fois le contour détecté : adoucit le tracé et enlève "
+    "les petites irrégularités."
+)
+HELP_IMPORT_FILE = "Formats acceptés : SVG, PNG ou JPG."
 
 RESISTANCE_OPTIONS = ("Légère", "Standard", "Renforcée")
 CUT_DEPTH_OPTIONS = ("Faible", "Standard", "Profonde")
@@ -185,11 +216,134 @@ h1 {
   font-size: 0.9rem;
   color: var(--cl-muted);
 }
-.cutterlab-tool-chips [data-testid="stButton"] button {
-  min-height: 4.5rem !important;
+.cutterlab-tool-chips [data-testid="stHorizontalBlock"] {
+  align-items: stretch !important;
+}
+.cutterlab-tool-chip-slot {
+  display: none !important;
+}
+.cutterlab-tool-chips [data-testid="column"] {
+  min-width: 0 !important;
+}
+.cutterlab-tool-chips [data-testid="column"]:has(.cutterlab-tool-chip-slot) [data-testid="stButton"] {
+  width: 100% !important;
+}
+.cutterlab-tool-chips [data-testid="column"]:has(.cutterlab-tool-chip-slot) [data-testid="stButton"] button {
+  width: 100% !important;
+  min-height: 5.75rem !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.3rem !important;
+  padding: 0.7rem 0.4rem 0.65rem 0.4rem !important;
   white-space: pre-line !important;
-  line-height: 1.3 !important;
+  line-height: 1.2 !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: var(--cl-text) !important;
+  background: var(--cl-surface) !important;
+  border: 1.5px solid var(--cl-border) !important;
+  border-radius: var(--cl-radius) !important;
+  box-shadow: var(--cl-shadow) !important;
+  opacity: 1 !important;
+}
+.cutterlab-tool-chips [data-testid="column"]:has(.cutterlab-tool-chip-slot:not(.is-active)) [data-testid="stButton"] button:hover:not(:disabled) {
+  border-color: var(--cl-accent) !important;
+  color: var(--cl-text) !important;
+  background: var(--cl-surface) !important;
+  box-shadow: 0 0 0 1px var(--cl-accent) !important;
+}
+.cutterlab-tool-chips [data-testid="column"]:has(.cutterlab-tool-chip-slot.is-active) [data-testid="stButton"] button,
+.cutterlab-tool-chips [data-testid="column"]:has(.cutterlab-tool-chip-slot.is-active) [data-testid="stButton"] button:disabled {
+  border-color: var(--cl-accent) !important;
+  background: rgba(184, 90, 62, 0.08) !important;
+  box-shadow: 0 0 0 1px var(--cl-accent) !important;
+  color: var(--cl-text) !important;
+  cursor: default !important;
+  opacity: 1 !important;
+}
+.cutterlab-tool-chips [data-testid="column"]:has(.cutterlab-tool-chip-slot) [data-testid="stButton"] button p {
+  margin: 0 !important;
+  line-height: 1.2 !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  color: inherit !important;
+}
+.cutterlab-tool-chips [data-testid="column"]:has(.cutterlab-tool-chip-slot) [data-testid="stButton"] button p:first-of-type {
+  font-size: 1.4rem !important;
+  line-height: 1 !important;
+}
+.cutterlab-tool-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  width: 100%;
+  min-height: 5.75rem;
+  padding: 0.7rem 0.4rem 0.65rem 0.4rem;
+  text-align: center;
+  border: 1.5px solid var(--cl-border);
+  border-radius: var(--cl-radius);
+  background: var(--cl-surface);
+  box-shadow: var(--cl-shadow);
+  box-sizing: border-box;
+}
+.cutterlab-tool-chip.is-selected {
+  border-color: var(--cl-accent) !important;
+  background: rgba(184, 90, 62, 0.08) !important;
+  box-shadow: 0 0 0 1px var(--cl-accent);
+  opacity: 1 !important;
+}
+.cutterlab-tool-chip.is-soon {
+  opacity: 0.48 !important;
+  cursor: not-allowed !important;
+  background: var(--cl-surface-alt) !important;
+  border-style: dashed !important;
+}
+.cutterlab-tool-chip-icon {
+  display: block;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.cutterlab-tool-chip-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cl-text);
+  line-height: 1.2;
+  margin: 0;
+}
+.cutterlab-tool-chip.is-selected .cutterlab-tool-chip-label {
+  color: var(--cl-text);
+}
+.cutterlab-tool-chip-badge {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--cl-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--cl-border);
+  border-radius: 999px;
+  background: var(--cl-surface);
+}
+.cutterlab-adjust-prompt [data-testid="stButton"] button {
+  background: transparent !important;
+  border: 1px dashed var(--cl-border-strong) !important;
+  color: var(--cl-muted) !important;
   font-weight: 600 !important;
+  font-size: 0.88rem !important;
+  min-height: 2.5rem !important;
+  box-shadow: none !important;
+}
+.cutterlab-adjust-prompt [data-testid="stButton"] button:hover {
+  border-color: var(--cl-accent) !important;
+  color: var(--cl-accent) !important;
+  background: rgba(184, 90, 62, 0.04) !important;
 }
 .cutterlab-tool-selected-desc {
   font-size: 0.9rem;
@@ -215,29 +369,33 @@ h1 {
   min-height: 480px !important;
 }
 
-/* ── Preview flottante (colonne droite desktop) ──────────────────────────── */
+/* ── Colonne gauche sticky (desktop) : preview visible pendant le scroll ─ */
 @media (min-width: 960px) {
   [data-testid="stHorizontalBlock"]:has(.cutterlab-preview-sticky-marker) {
     align-items: flex-start !important;
   }
   [data-testid="column"]:has(.cutterlab-preview-sticky-marker) {
-    position: relative;
-    align-self: stretch !important;
-  }
-  [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-preview-sticky-marker) {
     position: sticky !important;
-    top: max(1rem, calc(50vh - 260px)) !important;
-    z-index: 30 !important;
+    top: max(1rem, calc(50vh - min(400px, 44vh))) !important;
+    align-self: flex-start !important;
+    z-index: 1 !important;
+    height: fit-content !important;
     max-height: calc(100vh - 2rem) !important;
-    overflow: visible !important;
+    overflow-y: auto !important;
+  }
+  [data-testid="column"]:not(:has(.cutterlab-preview-sticky-marker)) {
+    min-height: 0 !important;
+  }
+  [data-testid="column"]:has(.cutterlab-preview-sticky-marker)
+    [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-hero-slot) {
     box-shadow: var(--cl-shadow), 0 10px 40px rgba(31, 27, 24, 0.10) !important;
   }
-  [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-preview-sticky-marker)
+  [data-testid="column"]:has(.cutterlab-preview-sticky-marker)
     [data-testid="stPlotlyChart"],
-  [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-preview-sticky-marker)
+  [data-testid="column"]:has(.cutterlab-preview-sticky-marker)
     [data-testid="stPlotlyChart"]
     .js-plotly-plot {
-    max-height: min(520px, calc(100vh - 4rem)) !important;
+    max-height: min(520px, calc(100vh - 14rem)) !important;
   }
 }
 
@@ -327,6 +485,30 @@ h1 {
   border-color: var(--cl-accent) !important;
   color: var(--cl-accent) !important;
   background: var(--cl-surface) !important;
+}
+
+/* Preview 3D + toggle : rendu DOM toggle→chart, affichage chart→toggle */
+.cutterlab-hero-preview-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.35rem;
+}
+/* Toggle « Voir la structure » — discret, sous la preview */
+.cutterlab-structure-toggle {
+  margin: 0.1rem 0 0;
+  padding: 0 0.15rem;
+}
+.cutterlab-structure-toggle [data-testid="stToggle"] {
+  width: 100%;
+}
+.cutterlab-structure-toggle [data-testid="stWidgetLabel"] p,
+.cutterlab-structure-toggle [data-testid="stWidgetLabel"] label {
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-muted) !important;
+}
+.cutterlab-structure-toggle [data-testid="stToggle"] label[data-baseweb="checkbox"] {
+  font-size: 0.82rem;
 }
 
 /* ── Cartes outil ─────────────────────────────────────────────────────────── */
@@ -485,6 +667,12 @@ h1 {
   border: 1px solid var(--cl-border);
   box-shadow: var(--cl-shadow);
 }
+.cutterlab-shape-preview [data-testid="stImage"] img {
+  border-radius: var(--cl-radius);
+  border: 1px solid var(--cl-border);
+  box-shadow: var(--cl-shadow);
+  background: #f8f8f8;
+}
 .cutterlab-advanced-panel + div {
   margin-top: 0.25rem;
 }
@@ -585,7 +773,13 @@ h1 {
 }
 
 /* ── Mobile ─────────────────────────────────────────────────────────────── */
-@media (max-width: 768px) {
+@media (max-width: 959px) {
+  [data-testid="column"]:has(.cutterlab-preview-sticky-marker) {
+    position: static !important;
+    top: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
   [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-hero-slot) {
     position: static !important;
     top: auto !important;

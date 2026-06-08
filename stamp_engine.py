@@ -999,6 +999,10 @@ def generate_stamp(
     handle_label: str = "Standard",
 ) -> tuple[trimesh.Trimesh, StampGenerationInfo]:
     polygons = load_svg_as_flat_polygons(svg_path, params)
+    if params.stamp_mode == STAMP_MODE_FULL:
+        from image_vectorizer import fill_stroke_annuli_for_full_relief
+
+        polygons = fill_stroke_annuli_for_full_relief(polygons)
     scale_factor = 1.0
 
     if target_imprint_width_mm is not None:

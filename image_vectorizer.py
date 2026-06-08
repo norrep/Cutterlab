@@ -2202,6 +2202,38 @@ def bgr_to_rgb(image_bgr: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
 
 
+def fill_stroke_annuli_for_full_relief(polygons: list[Polygon]) -> list[Polygon]:
+    """
+    Mode tampon « motif plein » : traits épais vectorisés (anneaux) → surfaces remplies.
+    Les trous intentionnels (lettres O, etc.) ne sont pas modifiés s'ils ne ressemblent
+    pas à un trait marqueur.
+    """
+    filled: list[Polygon] = []
+    for polygon in polygons:
+        if polygon.is_empty:
+            continue
+        if polygon.interiors and _is_stroke_annulus(polygon):
+            outer = Polygon(polygon.exterior.coords)
+            if not outer.is_valid:
+                outer = outer.buffer(0)
+            filled.append(_exterior_only(outer))
+        else:
+            filled.append(polygon)
+    return filled
+
+
+def prepare_stamp_polygons(
+    polygons: list[Polygon],
+    stamp_mode: str,
+    cleanup: int = 0,
+) -> list[Polygon]:
+    """Prépare les polygones tampon selon le mode d'empreinte (plein / contour)."""
+    prepared = prepare_polygons_for_product(polygons, "stamp", cleanup)
+    if stamp_mode == "full_relief":
+        return fill_stroke_annuli_for_full_relief(prepared)
+    return prepared
+
+
 def prepare_polygons_for_product(
     polygons: list[Polygon],
     product_type: str,

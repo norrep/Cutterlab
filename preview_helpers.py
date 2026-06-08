@@ -66,16 +66,16 @@ def _is_preview_rib(part: trimesh.Trimesh) -> bool:
 
 def build_cutter_visual_preview_mesh(polygons: list, params) -> trimesh.Trimesh:
     """
-    Maillage visuel propre pour la preview emporte-pièce :
-    coques fusionnées (lame + poignée), sans nervures.
-    N'affecte pas le STL exporté.
+    Maillage visuel pour la preview emporte-pièce :
+    coques (lame + poignée) et nervures de rigidité (réglage Résistance).
+    N'affecte pas le STL exporté (généré séparément par assemble_cutter).
     """
     from cutter_engine import (
         build_cutter_parts,
         build_island_parts,
+        build_ribs,
         concatenate_meshes,
         flip_for_printing,
-        is_solid_island,
         is_viable_cutter_shape,
     )
 
@@ -87,13 +87,16 @@ def build_cutter_visual_preview_mesh(polygons: list, params) -> trimesh.Trimesh:
     parts: list[trimesh.Trimesh] = []
     parts.extend(build_cutter_parts(main, params))
 
+    used_islands = []
     for island in islands:
-        if not (
-            is_viable_cutter_shape(island, params)
-            or is_solid_island(island, params)
-        ):
+        island_parts = build_island_parts(island, params)
+        if not island_parts:
             continue
-        parts.extend(build_island_parts(island, params))
+        parts.extend(island_parts)
+        used_islands.append(island)
+
+    ribs, *_ = build_ribs(main, params, used_islands)
+    parts.extend(ribs)
 
     mesh = concatenate_meshes(parts)
     return flip_for_printing(mesh, params)
@@ -207,14 +210,16 @@ def _debug_scene(vmin, vmax, pad) -> dict:
     )
 
 
-def _apply_preview_layout(fig: go.Figure, scene: dict, height: int) -> go.Figure:
+def _apply_preview_layout(
+    fig: go.Figure, scene: dict, height: int, *, uirevision: str = "preview"
+) -> go.Figure:
     fig.update_layout(
         scene=scene,
         paper_bgcolor=_TRANSPARENT_BG,
         margin=dict(l=0, r=0, t=0, b=0),
         height=height,
         showlegend=False,
-        uirevision="preview",
+        uirevision=uirevision,
     )
     return fig
 
@@ -313,7 +318,9 @@ def build_clean_preview_figure(
 
     vmin, vmax, pad = _bounds_and_pad(preview)
     fig = go.Figure(data=[_clean_mesh3d_trace(preview)])
-    return _apply_preview_layout(fig, _hidden_scene(vmin, vmax, pad), height)
+    return _apply_preview_layout(
+        fig, _hidden_scene(vmin, vmax, pad), height, uirevision="preview_clean"
+    )
 
 
 def build_debug_preview_figure(
@@ -353,7 +360,9 @@ def build_debug_preview_figure(
             fig, overlay_polygons, frame_origin, z_cut, flip_y=flip_y
         )
 
-    return _apply_preview_layout(fig, _debug_scene(vmin, vmax, pad), height)
+    return _apply_preview_layout(
+        fig, _debug_scene(vmin, vmax, pad), height, uirevision="preview_debug"
+    )
 
 
 def build_multibody_preview_figure(
