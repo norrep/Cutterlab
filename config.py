@@ -12,7 +12,7 @@ APP_TAGLINE = "Create tools for clay"
 APP_ICON = "✂️"
 APP_CAPTION = (
     "Transformez votre dessin en un vrai outil pour l'atelier — "
-    "simple, sur mesure, prêt à modeler la terre."
+    "simple, sur mesure, prêt à modeler la\u00a0terre."
 )
 
 # Type d'outil par défaut (moteur cutter / stamp)

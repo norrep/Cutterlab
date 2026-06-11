@@ -31,8 +31,8 @@ from cutter_engine import (
     prepare_mesh_for_preview as prepare_cutter_mesh_for_preview,
 )
 from presets import product_type_label, stamp_mode_label
-from preview_helpers import build_clean_preview_figure
-from svg_utils import count_shapes_in_svg_bytes
+from preview_helpers import build_debug_preview_figure
+from svg_utils import count_shapes_in_svg_bytes, load_scaled_polygons_from_bytes
 from stamp_engine import (
     generate_stamp,
     prepare_mesh_for_preview as prepare_stamp_mesh_for_preview,
@@ -162,6 +162,38 @@ def save_preview_png(fig, path: Path) -> bool:
         return True
     except Exception:
         return False
+
+
+def _build_structure_preview_figure(
+    *,
+    product_type: str,
+    mesh,
+    info,
+    svg_bytes: bytes,
+    width_mm: float,
+):
+    """Capture PNG — vue « structure » (composants + empreinte SVG)."""
+    overlays = None
+    try:
+        overlays = load_scaled_polygons_from_bytes(svg_bytes, width_mm, product_type)
+    except Exception:
+        pass
+
+    if product_type == "cutter":
+        return build_debug_preview_figure(
+            mesh,
+            info.cutting_frame_origin,
+            prepare_cutter_mesh_for_preview,
+            overlay_polygons=overlays,
+            flip_y=True,
+        )
+    return build_debug_preview_figure(
+        mesh,
+        info.imprint_frame_origin,
+        prepare_stamp_mesh_for_preview,
+        overlay_polygons=overlays,
+        flip_y=False,
+    )
 
 
 def build_order_config(
@@ -349,10 +381,12 @@ def generate_preview_tool(
             height_mm = float(info.total_height)
             mode_label = product_type_label("cutter")
             strength_label = solidity or "Standard"
-            preview_fig = build_clean_preview_figure(
-                mesh,
-                info.cutting_frame_origin,
-                prepare_cutter_mesh_for_preview,
+            preview_fig = _build_structure_preview_figure(
+                product_type="cutter",
+                mesh=mesh,
+                info=info,
+                svg_bytes=svg_bytes,
+                width_mm=width_mm,
             )
         else:
             mesh, info = generate_stamp(
@@ -365,10 +399,12 @@ def generate_preview_tool(
             height_mm = float(info.total_height)
             mode_label = stamp_mode_label(stamp_mode or "")
             strength_label = relief or "Standard"
-            preview_fig = build_clean_preview_figure(
-                mesh,
-                info.imprint_frame_origin,
-                prepare_stamp_mesh_for_preview,
+            preview_fig = _build_structure_preview_figure(
+                product_type="stamp",
+                mesh=mesh,
+                info=info,
+                svg_bytes=svg_bytes,
+                width_mm=width_mm,
             )
 
         stl_bytes = mesh_to_stl_bytes(mesh)
