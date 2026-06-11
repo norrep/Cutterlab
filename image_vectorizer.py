@@ -2168,20 +2168,23 @@ def render_polygons_on_white(
     width: int,
     polygons: list[Polygon],
 ) -> np.ndarray:
-    """Aperçu de polygones avec trous sur fond clair."""
-    canvas = np.full((height, width, 3), 248, dtype=np.uint8)
+    """Aperçu de polygones avec trous sur fond clair (palette Cutterlab, BGR)."""
+    bg_soft = (234, 239, 243)  # #F3EFEA
+    fill_tone = (220, 226, 231)  # #E7E2DC
+    stroke = (23, 25, 28)  # #1C1917
+    canvas = np.full((height, width, 3), bg_soft, dtype=np.uint8)
     for polygon in polygons:
         if polygon.is_empty:
             continue
         exterior = _coords_to_contour(polygon.exterior.coords)
-        cv2.drawContours(canvas, [exterior], -1, (235, 235, 235), cv2.FILLED)
+        cv2.drawContours(canvas, [exterior], -1, fill_tone, cv2.FILLED)
         for interior in polygon.interiors:
             hole = _coords_to_contour(interior.coords)
-            cv2.drawContours(canvas, [hole], -1, (248, 248, 248), cv2.FILLED)
-        cv2.drawContours(canvas, [exterior], -1, (200, 0, 200), 2, cv2.LINE_AA)
+            cv2.drawContours(canvas, [hole], -1, bg_soft, cv2.FILLED)
+        cv2.drawContours(canvas, [exterior], -1, stroke, 2, cv2.LINE_AA)
         for interior in polygon.interiors:
             hole = _coords_to_contour(interior.coords)
-            cv2.drawContours(canvas, [hole], -1, (200, 0, 200), 2, cv2.LINE_AA)
+            cv2.drawContours(canvas, [hole], -1, stroke, 2, cv2.LINE_AA)
     return canvas
 
 

@@ -25,7 +25,6 @@ REQUIRED_APP_FUNCTIONS = (
     "_render_adjust_drawing_drawer",
     "_render_panel_inputs",
     "_render_panel_actions",
-    "_render_compact_tool_selector",
     "_render_panel_settings_group",
     "_render_quick_settings",
     "_run_pipeline",
@@ -41,6 +40,7 @@ REMOVED_APP_FUNCTIONS = (
     "_render_tool_chips",
     "_render_import_bar",
     "_render_hero_preview",
+    "_render_compact_tool_selector",
 )
 
 

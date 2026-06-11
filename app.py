@@ -1476,6 +1476,8 @@ def _render_footer() -> None:
   function pinFooter() {
     const footer = doc.querySelector("footer.cl-footer");
     if (!footer) return;
+    footer.style.zIndex = "1000";
+    footer.style.position = "fixed";
     if (footer.parentElement !== doc.body) {
       doc.body.appendChild(footer);
     }
@@ -1501,7 +1503,6 @@ def _apply_tool_selection(selected_id: str) -> None:
     tool = get_tool_by_id(selected_id)
     if tool and tool.product_type:
         st.session_state.product_type = tool.product_type
-    st.session_state.panel_tool_switcher_open = False
     if (
         previous
         and tool
@@ -1606,10 +1607,14 @@ def _render_stage_upload() -> None:
     """Import du dessin — carte unique centrée dans la scène."""
     with st.container(border=True):
         st.markdown(
-            '<span class="sa-stage-upload" aria-hidden="true"></span>'
+            '<span class="sa-stage-upload" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
             '<div class="cl-stage-upload-head">'
             '<p class="cl-stage-upload-title">Importez votre dessin</p>'
             f'<p class="cl-stage-upload-lead">{_stage_upload_lead()}</p>'
+            f'<p class="cl-stage-upload-formats">{IMPORT_FILE_FORMATS}</p>'
             "</div>",
             unsafe_allow_html=True,
         )
@@ -1925,7 +1930,7 @@ def _render_adjust_drawing_drawer(is_mobile: bool) -> None:
         return
     if not st.session_state.get("adjust_drawing_open"):
         return
-    with st.container(border=False):
+    with st.container(border=True):
         st.markdown(
             '<span class="cutterlab-adjust-drawer" aria-hidden="true"></span>',
             unsafe_allow_html=True,
@@ -2540,7 +2545,6 @@ def _set_view(view: str) -> None:
 def _start_creation(tool_id: str | None = None) -> None:
     """Bascule en mode création, en pré-sélectionnant un outil au besoin."""
     st.session_state.order_confirmed = False
-    st.session_state.panel_tool_switcher_open = False
     if tool_id:
         _apply_tool_selection(tool_id)
     st.session_state.app_view = _VIEW_CREATION
@@ -2548,7 +2552,6 @@ def _start_creation(tool_id: str | None = None) -> None:
 
 def _start_new_tool() -> None:
     """« Nouvel outil » : repart d'une création vierge."""
-    st.session_state.panel_tool_switcher_open = False
     st.session_state.file_key = None
     st.session_state.file_name = None
     st.session_state.file_bytes = None
@@ -2662,7 +2665,6 @@ def _load_order_for_reedit(order_dir: Path) -> bool:
 
 def _reedit_order(order_dir: Path) -> None:
     """Recharge un projet sauvegardé et ouvre la vue création."""
-    st.session_state.panel_tool_switcher_open = False
     if _load_order_for_reedit(order_dir):
         st.session_state.app_view = _VIEW_CREATION
     else:
@@ -3025,82 +3027,6 @@ def _render_stage_preview(is_mobile: bool) -> None:
         _render_stage_upload()
 
 
-def _panel_tool_label(tool) -> str:
-    return f"{tool.icon} {tool.label}"
-
-
-def _apply_panel_tool() -> None:
-    """Callback du sélecteur d'outil compact (barre du bas)."""
-    label = st.session_state.get("panel_tool_select")
-    for tool in TOOL_OPTIONS:
-        if tool.available and _panel_tool_label(tool) == label:
-            _apply_tool_selection(tool.id)
-            st.session_state.panel_tool_switcher_open = False
-            return
-
-
-def _open_panel_tool_switcher() -> None:
-    st.session_state.panel_tool_switcher_open = True
-
-
-def _close_panel_tool_switcher() -> None:
-    st.session_state.panel_tool_switcher_open = False
-
-
-def _render_compact_tool_selector() -> None:
-    """Outil courant repliable — selectbox seulement sur « Changer d'outil »."""
-    available = [tool for tool in TOOL_OPTIONS if tool.available]
-    ids = [tool.id for tool in available]
-    labels = [_panel_tool_label(tool) for tool in available]
-    label_by_id = dict(zip(ids, labels))
-    current = st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
-    if current not in ids:
-        current = ids[0]
-    tool = get_tool_by_id(current)
-    tool_heading = _panel_tool_label(tool) if tool else "Outil"
-
-    if not st.session_state.get("panel_tool_switcher_open"):
-        st.markdown(
-            '<span class="cutterlab-panel-tool-summary-marker" aria-hidden="true"></span>'
-            '<div class="cutterlab-panel-tool-summary">'
-            f'<span class="cutterlab-panel-tool-current">{html.escape(tool_heading)}</span>'
-            '<span class="cutterlab-panel-tool-change-hint" aria-hidden="true">'
-            "Changer d&apos;outil →"
-            "</span></div>",
-            unsafe_allow_html=True,
-        )
-        st.button(
-            "\u200b",
-            key="open_panel_tool_switcher",
-            type="tertiary",
-            on_click=_open_panel_tool_switcher,
-        )
-        return
-
-    st.session_state["panel_tool_select"] = label_by_id[current]
-    head_c, close_c = st.columns([5, 1], gap="small")
-    with head_c:
-        st.markdown(
-            '<p class="cutterlab-panel-section-title">Changer d&apos;outil</p>',
-            unsafe_allow_html=True,
-        )
-    with close_c:
-        st.button(
-            "Fermer",
-            key="close_panel_tool_switcher",
-            type="tertiary",
-            use_container_width=True,
-            on_click=_close_panel_tool_switcher,
-        )
-    st.selectbox(
-        "Outil",
-        labels,
-        key="panel_tool_select",
-        label_visibility="collapsed",
-        on_change=_apply_panel_tool,
-    )
-
-
 def _render_panel_inputs(is_mobile: bool) -> None:
     """Contrôles du panneau bas (sans import — géré dans la scène)."""
     if not _has_uploaded_motif():
@@ -3110,7 +3036,6 @@ def _render_panel_inputs(is_mobile: bool) -> None:
         '<span class="cutterlab-panel-row cutterlab-panel-row-inputs"></span>',
         unsafe_allow_html=True,
     )
-    _render_compact_tool_selector()
     _render_panel_settings_group(is_mobile)
 
 
@@ -3129,18 +3054,26 @@ def _render_panel_actions(is_mobile: bool) -> None:
         _render_stl_download()
         return
 
-    cols = st.columns([1, 1], gap="medium")
+    cols = st.columns([1.5, 2], gap="medium")
     with cols[0]:
         st.markdown(
             '<span class="cutterlab-panel-price"></span>', unsafe_allow_html=True
         )
         _render_price_strip()
     with cols[1]:
-        st.markdown(
-            '<span class="cutterlab-panel-action-btn"></span>', unsafe_allow_html=True
-        )
-        _render_order_block()
-        _render_stl_download()
+        btn_cols = st.columns(2, gap="small")
+        with btn_cols[0]:
+            st.markdown(
+                '<span class="cutterlab-panel-action-btn"></span>',
+                unsafe_allow_html=True,
+            )
+            _render_order_block()
+        with btn_cols[1]:
+            st.markdown(
+                '<span class="cutterlab-panel-download-btn"></span>',
+                unsafe_allow_html=True,
+            )
+            _render_stl_download()
 
 
 def creation_view(is_mobile: bool) -> None:
@@ -3149,24 +3082,28 @@ def creation_view(is_mobile: bool) -> None:
     if _has_uploaded_motif():
         _run_pipeline(is_mobile)
 
-    with st.container(border=False):
-        st.markdown(
-            '<span class="cutterlab-creation-stage" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        _render_stage_preview(is_mobile)
-
     if _has_uploaded_motif():
+        with st.container(border=True):
+            st.markdown(
+                '<span class="cutterlab-creation-stage" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            _render_stage_preview(is_mobile)
         _render_adjust_drawing_drawer(is_mobile)
-
-    if _has_uploaded_motif():
-        with st.container(border=False):
+        with st.container(border=True):
             st.markdown(
                 '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
                 unsafe_allow_html=True,
             )
             _render_panel_inputs(is_mobile)
             _render_panel_actions(is_mobile)
+    else:
+        with st.container(border=False):
+            st.markdown(
+                '<span class="cutterlab-creation-stage" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            _render_stage_preview(is_mobile)
 
     if st.session_state.pop("_pending_preview_refresh", False):
         st.rerun()
