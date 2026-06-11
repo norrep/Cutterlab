@@ -21,17 +21,19 @@ STEP_TITLES = (
 
 LABEL_SIZE = "Taille"
 LABEL_CUT_DEPTH = "Hauteur de découpe"
-LABEL_RESISTANCE = "Résistance"
+LABEL_RESISTANCE = "Solidité"
 LABEL_STAMP_RELIEF = "Relief"
 LABEL_STAMP_TYPE = "Empreinte"
+LABEL_STAMP_HANDLE = "Poignée"
 LABEL_FINE_DETAILS = "Petits détails"
 LABEL_ADJUST_DRAWING = "Ajuster le dessin"
 LABEL_ADJUST_DRAWING_PROMPT = (
     "Le résultat n'est pas parfait ? Ajuster le dessin"
 )
+LABEL_CONTOUR_SMOOTH = "Adoucir le contour"
 LABEL_ADVANCED = "Détails techniques"
-LABEL_VIEW_STRUCTURE = "Voir la structure"
-LABEL_HIDE_STRUCTURE = "Masquer la structure"
+LABEL_VIEW_STRUCTURE = "Voir l'intérieur de l'outil"
+LABEL_HIDE_STRUCTURE = "Masquer l'intérieur de l'outil"
 
 # ── Infobulles (paramètres visibles) ─────────────────────────────────────────
 
@@ -70,6 +72,26 @@ IMPORT_PHOTO_HINT_ITEMS = (
     "Photo de face, lumière uniforme, sans ombre sur le dessin",
 )
 IMPORT_FILE_FORMATS = "Formats acceptés : SVG, PNG ou JPG."
+
+# ── Galerie « Mes projets » ──────────────────────────────────────────────────
+
+GALLERY_LEAD = "Reprenez un projet ou lancez-en un nouveau."
+GALLERY_CTA_NEW = "Nouvelle création"
+GALLERY_CTA_START = "Commencer une création"
+GALLERY_EMPTY_TITLE = "Aucun projet pour le moment"
+GALLERY_EMPTY_BODY = (
+    "Créez un emporte-pièce ou un tampon : dès que l'aperçu est prêt, "
+    "votre outil apparaît ici."
+)
+GALLERY_LOAD_ERROR_TITLE = "Impossible de charger vos projets"
+GALLERY_LOAD_ERROR_BODY = (
+    "Réessayez dans un instant ou commencez une nouvelle création."
+)
+GALLERY_STATUS_SAVED = "Enregistré"
+GALLERY_STATUS_ORDERED = "Commande envoyée"
+GALLERY_ACTION_EDIT = "Rééditer"
+GALLERY_READY_TO_PRINT = "Prêt à imprimer"
+LABEL_DOWNLOAD_PRINT = "Télécharger pour imprimer"
 
 RESISTANCE_OPTIONS = ("Légère", "Standard", "Renforcée")
 CUT_DEPTH_OPTIONS = ("Faible", "Standard", "Profonde")
@@ -135,6 +157,7 @@ def theme_css() -> str:
   --cl-page-gutter: 1.25rem;
   --cl-header-height: 3.75rem;
   --cl-footer-h: 2.75rem;
+  --cl-gallery-card-h: 13rem;
   --cl-font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -145,6 +168,10 @@ def theme_css() -> str:
   font-family: var(--cl-font) !important;
 }
 header[data-testid="stHeader"] {
+  display: none !important;
+}
+[data-testid="stSidebar"],
+[data-testid="stSidebarCollapsedControl"] {
   display: none !important;
 }
 .block-container {
@@ -237,30 +264,8 @@ h1 {
   color: var(--cl-muted);
   margin: 0 0 0.65rem 0;
 }
-.cutterlab-panel-divider {
-  height: 0;
-  border: none;
-  border-top: 1px solid var(--cl-border);
-  margin: 1.15rem 0;
-}
 .cutterlab-panel {
   padding: 0.15rem 0;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-hero-slot) {
-  background: var(--cl-surface);
-  border: 1px solid var(--cl-border) !important;
-  border-radius: calc(var(--cl-radius) + 6px) !important;
-  box-shadow: var(--cl-shadow);
-  padding: 1rem 1.25rem 0.5rem 1.25rem;
-  margin: 0.75rem 0 1rem 0;
-  min-height: 420px;
-}
-.cutterlab-hero-empty,
-.cutterlab-hero-loading {
-  color: var(--cl-muted);
-  font-size: 1rem;
-  text-align: center;
-  padding: 4rem 1rem;
 }
 .cutterlab-hero-price {
   display: flex;
@@ -277,74 +282,6 @@ h1 {
   font-size: 0.9rem;
   color: var(--cl-muted);
 }
-/* ── Sélection d'outil ───────────────────────────────────────────────────── */
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stHorizontalBlock"] {
-  align-items: stretch !important;
-  gap: 0.45rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stColumn"] {
-  min-width: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] {
-  width: 100% !important;
-}
-/* Style de base commun à tous les boutons-outils */
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button {
-  width: 100% !important;
-  min-height: 3.25rem !important;
-  height: auto !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 0.15rem !important;
-  padding: 0.45rem 0.35rem 0.4rem !important;
-  white-space: pre-line !important;
-  line-height: 1.15 !important;
-  font-size: 0.72rem !important;
-  font-weight: 700 !important;
-  color: var(--cl-text) !important;
-  background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border) !important;
-  border-radius: var(--cl-radius-sm) !important;
-  box-shadow: var(--cl-shadow) !important;
-  opacity: 1 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button p {
-  margin: 0 !important;
-  line-height: inherit !important;
-  font-size: inherit !important;
-  font-weight: inherit !important;
-  color: inherit !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button p:first-child {
-  font-size: 1.05rem !important;
-  line-height: 1 !important;
-}
-/* Survol : bouton secondaire (outil disponible non sélectionné) */
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button[kind="secondary"]:hover,
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button[data-testid="baseButton-secondary"]:hover {
-  border-color: var(--cl-accent) !important;
-  box-shadow: 0 0 0 1px var(--cl-accent) !important;
-  background: var(--cl-surface) !important;
-}
-/* Outil sélectionné : bouton primary réécrit */
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button[kind="primary"],
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button[data-testid="baseButton-primary"] {
-  border: 2.5px solid var(--cl-accent) !important;
-  box-shadow: 0 0 0 1px var(--cl-accent) !important;
-  background: var(--cl-surface) !important;
-  color: var(--cl-text) !important;
-  cursor: default !important;
-}
-/* Outil indisponible */
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button:disabled {
-  opacity: 0.42 !important;
-  cursor: not-allowed !important;
-  background: var(--cl-surface-alt) !important;
-  border-color: var(--cl-border) !important;
-  box-shadow: none !important;
-}
 .cutterlab-adjust-prompt [data-testid="stButton"] button {
   background: transparent !important;
   border: 1px dashed var(--cl-border-strong) !important;
@@ -358,12 +295,6 @@ h1 {
   border-color: var(--cl-accent) !important;
   color: var(--cl-accent) !important;
   background: rgba(184, 90, 62, 0.04) !important;
-}
-.cutterlab-tool-selected-desc {
-  font-size: 0.9rem;
-  color: var(--cl-muted);
-  margin: 0.15rem 0 0.35rem 0;
-  line-height: 1.45;
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
   [data-testid="stDownloadButton"] > button {
@@ -431,50 +362,32 @@ h1 {
   width: 100% !important;
   max-width: 11.25rem !important;
 }
+[data-testid="stElementContainer"]:has(.cutterlab-stl-download) {
+  display: none !important;
+  height: 0 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
+  [data-testid="stDownloadButton"] {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 100% !important;
+  margin-top: 0.35rem !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
+  [data-testid="stDownloadButton"] > button {
+  width: 100% !important;
+  min-height: var(--cl-btn-h) !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
 [data-testid="stFileUploader"] {
   border: 1.5px dashed var(--cl-border-strong) !important;
   border-radius: var(--cl-radius) !important;
   background: var(--cl-surface) !important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-hero-slot)
-  [data-testid="stPlotlyChart"],
-[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-hero-slot)
-  [data-testid="stPlotlyChart"]
-  .js-plotly-plot {
-  min-height: 480px !important;
-}
-
-/* ── Colonne gauche sticky (desktop) : preview visible pendant le scroll ─ */
-@media (min-width: 960px) {
-  [data-testid="stHorizontalBlock"]:has(.cutterlab-preview-sticky-marker) {
-    align-items: flex-start !important;
-  }
-  [data-testid="stColumn"]:has(.cutterlab-preview-sticky-marker) {
-    position: sticky !important;
-    top: max(
-      calc(var(--cl-header-height) + 0.5rem),
-      calc(50vh - min(400px, 44vh))
-    ) !important;
-    align-self: flex-start !important;
-    z-index: 1 !important;
-    height: fit-content !important;
-    max-height: calc(100vh - 2rem) !important;
-    overflow-y: auto !important;
-  }
-  [data-testid="stColumn"]:not(:has(.cutterlab-preview-sticky-marker)) {
-    min-height: 0 !important;
-  }
-  [data-testid="stColumn"]:has(.cutterlab-preview-sticky-marker)
-    [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-hero-slot) {
-    box-shadow: var(--cl-shadow), 0 10px 40px rgba(31, 27, 24, 0.10) !important;
-  }
-  [data-testid="stColumn"]:has(.cutterlab-preview-sticky-marker)
-    [data-testid="stPlotlyChart"],
-  [data-testid="stColumn"]:has(.cutterlab-preview-sticky-marker)
-    [data-testid="stPlotlyChart"]
-    .js-plotly-plot {
-    max-height: min(520px, calc(100vh - 14rem)) !important;
-  }
 }
 
 /* ── Séparation entre étapes ─────────────────────────────────────────────── */
@@ -567,8 +480,6 @@ h1 {
 
 /* Marqueurs HTML — spans invisibles (évite les divs ouverts autour des widgets) */
 [data-testid="stElementContainer"]:has(.cutterlab-crop-focus),
-[data-testid="stElementContainer"]:has(.cutterlab-tool-chips),
-[data-testid="stElementContainer"]:has(.cutterlab-import-zone),
 [data-testid="stElementContainer"]:has(.cutterlab-structure-toggle) {
   display: none !important;
   height: 0 !important;
@@ -593,6 +504,39 @@ h1 {
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-structure-toggle) [data-testid="stToggle"] label[data-baseweb="checkbox"] {
   font-size: 0.82rem;
+}
+
+[data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
+  [data-testid="stExpander"] {
+  margin: 0.35rem 0 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
+  [data-testid="stExpander"] summary {
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-muted) !important;
+  padding: 0.35rem 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
+  [data-testid="stExpander"] summary:hover {
+  color: var(--cl-text) !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
+  [data-testid="stExpanderDetails"] {
+  padding: 0.15rem 0 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
+  [data-testid="stExpanderDetails"] [data-testid="stToggle"] [data-testid="stWidgetLabel"] p,
+[data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
+  [data-testid="stExpanderDetails"] [data-testid="stToggle"] [data-testid="stWidgetLabel"] label {
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-text) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
 }
 
 /* ── Cartes outil ─────────────────────────────────────────────────────────── */
@@ -679,29 +623,6 @@ h1 {
   background: var(--cl-surface);
 }
 /* ── Import ─────────────────────────────────────────────────────────────── */
-.cutterlab-import-choice [data-testid="stHorizontalBlock"] {
-  gap: 0.65rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-import-zone) [data-testid="stFileUploader"] {
-  border: 1.5px dashed var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) !important;
-  background: var(--cl-surface) !important;
-  padding: 0.65rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-import-zone) [data-testid="stFileUploadDropzone"] {
-  min-height: 150px !important;
-  background: var(--cl-surface) !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-import-zone) [data-testid="stFileUploadDropzone"] span,
-[data-testid="stVerticalBlock"]:has(.cutterlab-import-zone) [data-testid="stFileUploadDropzone"] small,
-[data-testid="stVerticalBlock"]:has(.cutterlab-import-zone) [data-testid="stFileUploadDropzone"] p {
-  color: var(--cl-muted) !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-import-zone) [data-testid="stFileUploader"] button {
-  background: var(--cl-surface) !important;
-  color: var(--cl-text) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-}
 .cutterlab-import-hint {
   margin: 0 0 0.65rem 0;
   padding: 0.75rem 0.85rem;
@@ -787,6 +708,15 @@ h1 {
   width: 100% !important;
   max-width: 100% !important;
   display: block;
+  min-height: 280px !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
+  [data-testid="stColumn"]:has(.cutterlab-crop-focus) [data-testid="stCustomComponentV1"] {
+  min-height: 280px !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
+  [data-testid="stColumn"]:has(.cutterlab-crop-focus) [data-testid="stCustomComponentV1"] iframe {
+  min-height: 280px !important;
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
   [data-testid="stColumn"]:has(.cutterlab-crop-focus) [data-testid="stCustomComponentV1"] {
@@ -904,6 +834,56 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layou
   [data-testid="stCaptionContainer"] {
   margin-bottom: 0.15rem;
 }
+
+/* Lissage — pleine largeur dans le tiroir « Ajuster le dessin » */
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
+  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"]) {
+  width: 100% !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
+  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
+  > [data-testid="stColumn"]:first-child {
+  flex: 1 1 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
+  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
+  > [data-testid="stColumn"]:last-child {
+  flex: 0 0 2.5rem !important;
+  width: 2.5rem !important;
+  min-width: 2.5rem !important;
+  max-width: 2.5rem !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stSlider"],
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stSlider"] > div,
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-baseweb="slider"] {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stWidgetLabel"] p,
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stWidgetLabel"] label {
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-text) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  line-height: 1.3 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
+  [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
+  margin-top: 0 !important;
+}
+[data-testid="stElementContainer"]:has(.cutterlab-correction-lissage) {
+  height: 0 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
 .cutterlab-param-reset [data-testid="stButton"],
 [data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
   margin-top: 1.85rem;
@@ -1002,18 +982,25 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layou
 }
 
 /* ── Mobile ─────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  :root { --cl-page-gutter: 1rem; }
+  [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stButton > button,
+  [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stDownloadButton > button {
+    width: 100% !important;
+  }
+  [data-testid="stHorizontalBlock"]:has(.cutterlab-param-row)
+    [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] > button {
+    width: 2.25rem !important;
+    min-width: 2.25rem !important;
+    max-width: 2.25rem !important;
+  }
+  .cutterlab-param-reset [data-testid="stButton"],
+  [data-testid="stHorizontalBlock"]:has(.cutterlab-param-row)
+    [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
+    margin-top: 1.55rem;
+  }
+}
 @media (max-width: 959px) {
-  [data-testid="stColumn"]:has(.cutterlab-preview-sticky-marker) {
-    position: static !important;
-    top: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-  [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-hero-slot) {
-    position: static !important;
-    top: auto !important;
-    max-height: none !important;
-  }
   .cutterlab-tool-card,
   .cutterlab-tool-grid [data-testid="stButton"] button {
     min-height: 8rem !important;
@@ -1447,7 +1434,8 @@ def modern_shell_css() -> str:
 
 /* ── Page d'accueil (StickerApp) ───────────────────────────────────────── */
 .sa-page-head {
-  margin: 1.5rem 0 2rem;
+  margin: 1.5rem 0 1.25rem;
+  max-width: 44rem;
 }
 .sa-page-head h1 {
   font-size: 2.25rem !important;
@@ -1462,16 +1450,130 @@ def modern_shell_css() -> str:
   line-height: 1.65;
   color: var(--cl-muted);
   margin: 0;
-  text-wrap: pretty;
+}
+.sa-lead-tail {
+  white-space: nowrap;
+}
+.sa-home-tools-label {
+  margin: 0 0 0.85rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--cl-text);
+  line-height: 1.35;
+}
+/* Overlay carte — cible cliquable pleine surface (Streamlit nested button + tooltip) */
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton {
+  position: relative !important;
+  display: block !important;
+  overflow: visible !important;
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) [data-testid="stTooltipIcon"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) [data-testid="stTooltipIcon"],
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.stButton) [data-testid="stTooltipIcon"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton > div,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton > div,
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipIcon"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipIcon"] {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipHoverTarget"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipHoverTarget"] {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  justify-content: stretch !important;
+  align-items: stretch !important;
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton button,
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton button,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"] {
+  position: absolute !important;
+  inset: 0 !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  z-index: 1 !important;
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot--soon)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton button,
+[data-testid="stColumn"]:has(.sa-product-card-slot--soon)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
+[data-testid="stColumn"]:has(.sa-product-card-slot--soon)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"] {
+  cursor: default !important;
+  pointer-events: none !important;
 }
 
 /* ── Grille outils (accueil) — colonnes égales, cartes HTML ─────────────── */
 [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
 [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"],
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] {
+[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] {
   gap: 0.75rem !important;
   align-items: stretch !important;
   width: 100% !important;
@@ -1480,10 +1582,10 @@ def modern_shell_css() -> str:
 }
 html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
 html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
 html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card) {
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot) {
   flex: 1 1 0 !important;
   width: 0 !important;
   min-width: 0 !important;
@@ -1493,14 +1595,19 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   flex-direction: column !important;
   justify-content: flex-start !important;
 }
-[data-testid="stElementContainer"]:has(.sa-gallery-grid) {
-  display: none !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+  flex: 1 1 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
 }
 [data-testid="stVerticalBlock"]:has(.sa-home-tools) .sa-product-card,
+[data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) .sa-product-card,
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card {
   height: 11rem !important;
   min-height: 11rem !important;
@@ -1509,6 +1616,11 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
+  border: 1.5px solid var(--cl-border-strong) !important;
+  border-radius: var(--cl-radius) !important;
+  background: var(--cl-surface) !important;
+  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 2px 8px rgba(17, 17, 17, 0.06) !important;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s !important;
   margin: 0 !important;
   pointer-events: none !important;
 }
@@ -1533,7 +1645,9 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   padding: 0 !important;
   min-height: 11rem !important;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.stButton) {
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) {
   position: relative !important;
   width: 100% !important;
   height: 11rem !important;
@@ -1541,43 +1655,92 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   padding: 0 !important;
   z-index: 2 !important;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton {
+[data-testid="stColumn"]:has(.sa-product-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton {
   width: 100% !important;
   height: 100% !important;
   margin: 0 !important;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton > button,
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton > button p {
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  max-height: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton > button {
-  opacity: 0 !important;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  cursor: pointer !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot):has(.stButton:hover) .sa-product-card,
-[data-testid="stColumn"]:has(.sa-product-card-slot):has(.stButton:focus-visible) .sa-product-card {
+[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .sa-product-card,
+[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .sa-product-card {
   border-color: var(--cl-text) !important;
-  box-shadow: 0 2px 0 rgba(17, 17, 17, 0.05), 0 4px 16px rgba(17, 17, 17, 0.1) !important;
+  box-shadow: 0 4px 0 rgba(17, 17, 17, 0.04), 0 8px 20px rgba(17, 17, 17, 0.1) !important;
+  transform: translateY(-1px);
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .sa-product-visual,
+[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .sa-product-visual {
+  background: var(--cl-accent-soft) !important;
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .sa-product-action-hint,
+[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .sa-product-action-hint {
+  color: var(--cl-text) !important;
+  opacity: 1 !important;
+  transform: translateX(2px);
+}
+[data-testid="stColumn"]:has(.sa-product-card-slot--soon):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .sa-product-card,
+[data-testid="stColumn"]:has(.sa-product-card-slot--soon):has(
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .sa-product-card {
+  border-color: var(--cl-border-strong) !important;
+  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 2px 8px rgba(17, 17, 17, 0.06) !important;
 }
 .sa-product-card {
+  position: relative;
   border: 1.5px solid var(--cl-border-strong);
   border-radius: var(--cl-radius);
   overflow: hidden;
   background: var(--cl-surface);
   box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 2px 8px rgba(17, 17, 17, 0.06);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
   cursor: pointer;
 }
-[data-testid="stColumn"]:has(.cl-brand-wrap) .stButton > button,
+.sa-product-card--action .sa-product-desc {
+  padding-right: 4.5rem;
+}
+.sa-product-action-hint {
+  position: absolute;
+  right: 0.85rem;
+  bottom: 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--cl-muted);
+  line-height: 1.2;
+  opacity: 0.9;
+  pointer-events: none;
+  transition: color 0.15s, opacity 0.15s, transform 0.15s;
+}
+.sa-product-action-hint::after {
+  content: " →";
+}
+.sa-product-visual {
+  transition: background 0.15s;
+}
+[data-testid="stColumn"]:has(.cl-brand-wrap) .stButton button,
 [data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="baseButton-tertiary"],
+[data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="stBaseButton-tertiary"],
 [data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton > button,
 [data-testid="stColumn"]:has(.sa-nav-item-wrap) [data-testid="baseButton-tertiary"],
 [data-testid="stVerticalBlock"]:has(.cl-topnav) .stButton > button,
@@ -1587,8 +1750,38 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   outline: none !important;
 }
 .sa-product-card--soon {
-  opacity: 0.5;
+  background: var(--cl-bg-soft);
+  border-style: dashed;
+  border-color: var(--cl-border);
   cursor: default;
+  box-shadow: none;
+}
+.sa-product-soon-badge {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 1;
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-surface);
+  border: 1px solid var(--cl-border-strong);
+  color: var(--cl-muted);
+  line-height: 1.2;
+}
+.sa-home-tools-soon-head {
+  margin: 2rem 0 0.85rem;
+}
+.sa-home-tools-soon-label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cl-muted);
 }
 .sa-product-visual {
   height: 4.25rem;
@@ -1602,9 +1795,18 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   overflow: hidden;
   padding: 0;
   font-size: 0;
+  background: var(--cl-bg-soft);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+}
+.sa-product-visual--media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.65rem;
+  box-sizing: border-box;
 }
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-visual--media {
   height: 5.75rem;
@@ -1626,7 +1828,19 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 }
 
 @media (max-width: 768px) {
+  .sa-lead-tail {
+    white-space: normal;
+  }
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty {
+    display: none !important;
+  }
   [data-testid="stVerticalBlock"]:has(.sa-home-tools) .sa-product-card,
+  [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) .sa-product-card,
   [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card {
     height: 10.5rem !important;
     min-height: 10.5rem !important;
@@ -1638,7 +1852,9 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   [data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
     min-height: 10.5rem !important;
   }
-  [data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.stButton) {
+  [data-testid="stColumn"]:has(.sa-product-card-slot)
+    [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+    + [data-testid="stElementContainer"]:has(.stButton) {
     height: 10.5rem !important;
     margin-top: -10.5rem !important;
   }
@@ -1666,52 +1882,61 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 }
 
 /* ── Mode création ─────────────────────────────────────────────────────── */
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-creation-head) {
-  margin-bottom: 0.25rem !important;
+.sa-topnav-creation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  min-height: var(--cl-header-logo-h, 2.5rem);
+  line-height: 1.2;
+  pointer-events: none;
 }
-[data-testid="stColumn"]:has(.sa-back-link) button {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--cl-muted) !important;
-  font-size: 0.875rem !important;
-  font-weight: 500 !important;
-  min-height: 2rem !important;
-  height: 2rem !important;
-  padding: 0 !important;
-  justify-content: flex-start !important;
+.sa-topnav-back-hint {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--cl-muted);
+  white-space: nowrap;
 }
-[data-testid="stColumn"]:has(.sa-back-link) button:hover {
-  color: var(--cl-text) !important;
-  background: transparent !important;
+.sa-topnav-tool-sep {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--cl-border-strong);
 }
-.sa-creation-title {
-  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+.sa-topnav-tool-title {
+  font-size: clamp(1rem, 2.2vw, 1.25rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--cl-text);
-  margin: 0;
-  text-align: right;
-  line-height: 1.15;
+  white-space: nowrap;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-creation-head)
-  [data-testid="stColumn"]:not(:has(.sa-back-link)) {
-  display: flex !important;
-  justify-content: flex-end !important;
-  align-items: center !important;
+[data-testid="stVerticalBlock"]:has(.cl-topnav--creation) {
+  margin-bottom: 0.35rem !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-creation-head)
-  [data-testid="stColumn"]:not(:has(.sa-back-link)) [data-testid="stMarkdownContainer"] {
-  width: 100% !important;
-  text-align: right !important;
+[data-testid="stColumn"]:has(.sa-topnav-creation-marker) .stButton > button {
+  cursor: pointer !important;
+}
+[data-testid="stVerticalBlock"]:has(.cl-topnav--creation):has(.sa-topnav-creation-marker):has(.stButton:hover)
+  .sa-topnav-back-hint,
+[data-testid="stVerticalBlock"]:has(.cl-topnav--creation):has(.sa-topnav-creation-marker):has(.stButton:focus-visible)
+  .sa-topnav-back-hint {
+  color: var(--cl-text) !important;
+}
+@media (max-width: 768px) {
+  .sa-topnav-tool-sep,
+  .sa-topnav-tool-title {
+    white-space: normal;
+  }
+  .sa-topnav-creation {
+    gap: 0.2rem 0.4rem;
+  }
 }
 
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage) {
   background: transparent !important;
   border: none !important;
   border-radius: 0 !important;
-  padding: 1.5rem 0 !important;
-  margin: 0.5rem 0 0.75rem 0 !important;
+  padding: 1rem 0 1.5rem !important;
+  margin: 0.25rem 0 0.75rem 0 !important;
   min-height: 50vh !important;
   display: flex !important;
   flex-direction: column !important;
@@ -1859,7 +2084,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   font-weight: 600 !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage)
-  [data-testid="stElementContainer"]:has(.cutterlab-stage-adjust),
+  [data-testid="stElementContainer"]:has(.cutterlab-stage-preview-controls),
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage)
   [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt) {
   height: 0 !important;
@@ -1867,34 +2092,68 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   padding: 0 !important;
   overflow: hidden !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-adjust)
-  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
-  + [data-testid="stElementContainer"] {
-  width: 100% !important;
-  max-width: 28rem !important;
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  > [data-testid="stHorizontalBlock"] {
+  max-width: 40rem !important;
   margin: 0.65rem auto 0 !important;
+  gap: 0.75rem !important;
+  align-items: center !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-adjust)
-  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
-  + [data-testid="stElementContainer"]
-  .stButton > button {
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has([data-testid="stToggle"]) {
   width: 100% !important;
-  max-width: 28rem !important;
-  margin: 0 auto !important;
-  background: transparent !important;
-  border: 1px dashed var(--cl-border-strong) !important;
-  color: var(--cl-muted) !important;
-  font-weight: 500 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stToggle"] {
+  width: 100% !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stToggle"] [data-testid="stWidgetLabel"] p,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stToggle"] [data-testid="stWidgetLabel"] label {
   font-size: 0.8125rem !important;
-  min-height: 2.25rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-text) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton button,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton [data-testid="stBaseButton-secondary"],
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton [data-testid="baseButton-secondary"],
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stColumn"] .stButton button,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stColumn"] .stButton [data-testid="stBaseButton-secondary"],
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.stButton) .stButton button,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-secondary"] {
+  width: 100% !important;
+  min-height: 2.5rem !important;
+  background: var(--cl-surface) !important;
+  border: 1.5px solid var(--cl-border-strong) !important;
+  color: var(--cl-text) !important;
+  font-weight: 600 !important;
+  font-size: 0.8125rem !important;
   box-shadow: none !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-adjust)
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
   [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
-  + [data-testid="stElementContainer"]
-  .stButton > button:hover {
+  + [data-testid="stElementContainer"] .stButton button:hover,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stColumn"] .stButton button:hover,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.stButton) .stButton button:hover {
   border-color: var(--cl-text) !important;
-  color: var(--cl-text) !important;
   background: var(--cl-bg-soft) !important;
 }
 .cl-stage-empty-wrap {
@@ -1937,10 +2196,128 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   color: var(--cl-muted);
   font-size: 0.8125rem;
   font-weight: 500;
+  margin: 0;
+  line-height: 1.5;
+}
+.cutterlab-stage-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 2rem 1rem;
+  min-height: 12rem;
+}
+.cutterlab-stage-loading-spinner {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--cl-border);
+  border-top-color: var(--cl-accent);
+  border-radius: 50%;
+  animation: cutterlab-stage-spin 0.75s linear infinite;
+}
+@keyframes cutterlab-stage-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cutterlab-stage-loading-spinner {
+    animation: none;
+    border-top-color: var(--cl-border);
+    opacity: 0.65;
+  }
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage)
   [data-testid="stPlotlyChart"] .js-plotly-plot {
   min-height: 40vh !important;
+}
+
+.cl-stage-shape-issue {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.15rem;
+  text-align: center;
+  background: var(--cl-bg-soft);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius);
+}
+.cl-stage-shape-issue--error {
+  border-color: rgba(184, 90, 62, 0.35);
+  background: rgba(184, 90, 62, 0.05);
+}
+.cl-stage-shape-issue-title {
+  margin: 0 0 0.45rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--cl-text);
+  letter-spacing: -0.01em;
+}
+.cl-stage-shape-issue-lead {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--cl-muted);
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-stage-adjust-cta)
+  [data-testid="stElementContainer"]:has(.cutterlab-stage-adjust-cta) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-stage-adjust-cta)
+  [data-testid="stElementContainer"]:has(.stButton) {
+  width: 100% !important;
+  max-width: 26rem !important;
+  margin: 0.85rem auto 0 !important;
+}
+/* Tiroir « Ajuster le dessin » — entre scène et dock bas */
+[data-testid="stElementContainer"]:has(.cutterlab-adjust-drawer) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-adjust-drawer),
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) {
+  background: rgba(255, 255, 255, 0.98) !important;
+  border: 1px solid var(--cl-border) !important;
+  border-radius: var(--cl-radius) !important;
+  box-shadow: 0 4px 20px rgba(17, 17, 17, 0.08) !important;
+  padding: 0.85rem 1rem 1rem !important;
+  margin: 0.35rem 0 0.85rem !important;
+  max-height: min(62vh, 40rem) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-adjust-drawer) .cutterlab-section-heading,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) .cutterlab-section-heading {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--cl-text);
+  margin: 0;
+  line-height: 1.3;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-adjust-drawer)
+  [data-testid="stColumn"]:has(.stButton) .stButton button,
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-adjust-drawer)
+  [data-testid="stColumn"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+  [data-testid="stColumn"]:has(.stButton) .stButton button,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+  [data-testid="stColumn"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"] {
+  min-height: 2rem !important;
+  height: 2rem !important;
+  font-size: 0.8125rem !important;
+  padding: 0 0.65rem !important;
+}
+@media (max-width: 768px) {
+  [data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-adjust-drawer),
+  [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) {
+    max-height: min(68vh, 42rem) !important;
+    margin-bottom: 0.65rem !important;
+  }
 }
 
 /* ── Dock bas ──────────────────────────────────────────────────────────── */
@@ -2062,6 +2439,26 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   font-weight: 500;
   color: var(--cl-muted);
 }
+.cutterlab-panel-settings-group {
+  display: none !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-panel-settings-group) {
+  margin: 0.65rem 0 0 !important;
+  padding: 0.85rem 1rem 0.95rem !important;
+  border: 1px solid var(--cl-border) !important;
+  border-radius: var(--cl-radius) !important;
+  background: var(--cl-surface) !important;
+  box-shadow: none !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-panel-settings-group)
+  [data-testid="stHorizontalBlock"] {
+  gap: 0.65rem !important;
+}
+[data-testid="stVerticalBlockBorderWrapper"]:has(.cutterlab-panel-settings-group)
+  .cutterlab-panel-section-title {
+  margin: 0 0 0.75rem !important;
+}
+
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   .cutterlab-panel-section-title {
   font-size: 0.6875rem;
@@ -2070,6 +2467,125 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   letter-spacing: 0.05em;
   color: var(--cl-muted);
   margin: 0 0 0.35rem 0;
+}
+.cutterlab-panel-tool-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.65rem;
+  padding: 0.15rem 0;
+  pointer-events: none;
+}
+.cutterlab-panel-tool-current {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--cl-text);
+  line-height: 1.35;
+}
+.cutterlab-panel-tool-change-hint {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cl-muted);
+  white-space: nowrap;
+  transition: color 0.15s, transform 0.15s;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker) {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton) {
+  position: relative !important;
+  z-index: 2 !important;
+  height: 2rem !important;
+  margin: -2rem 0 0.65rem 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton > div,
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipHoverTarget"] {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton button,
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"] {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  z-index: 1 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker):has(
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .cutterlab-panel-tool-change-hint,
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-tool-summary-marker):has(
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-tool-summary-marker)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .cutterlab-panel-tool-change-hint {
+  color: var(--cl-text) !important;
+  transform: translateX(2px);
+}
+
+/* Réglages rapides empilés (mobile) */
+[data-testid="stElementContainer"]:has(.cutterlab-panel-settings-stacked) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-settings-stacked)
+  [data-testid="stSelectbox"],
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-settings-stacked)
+  [data-testid="stNumberInput"] {
+  width: 100% !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-settings-stacked)
+  [data-testid="stElementContainer"]:has([data-testid="stSelectbox"]),
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-settings-stacked)
+  [data-testid="stElementContainer"]:has([data-testid="stNumberInput"]) {
+  margin-bottom: 0.35rem !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-settings-stacked)
+  [data-testid="stHorizontalBlock"]:has(.cutterlab-size-step)
+  > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] {
+  margin-top: 1.85rem !important;
 }
 
 /* Petits détails — ligne dédiée sous les réglages, label horizontal */
@@ -2136,185 +2652,117 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 }
 
 /* ── Galerie ───────────────────────────────────────────────────────────── */
-[data-testid="stColumn"]:has(.cl-gallery-card) > [data-testid="stVerticalBlock"] {
-  border: 1px solid var(--cl-border) !important;
-  border-radius: var(--cl-radius) !important;
-  padding: 0.85rem !important;
-  background: var(--cl-surface) !important;
-  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 2px 8px rgba(17, 17, 17, 0.06) !important;
-  height: 100% !important;
-  box-sizing: border-box !important;
-  gap: 0.5rem !important;
+[data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] {
+  gap: 0.75rem !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  flex-wrap: nowrap !important;
+  margin-bottom: 0.75rem !important;
 }
-[data-testid="stElementContainer"]:has(.cl-gallery-card),
-[data-testid="stElementContainer"]:has(.cl-gallery-actions) {
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stElementContainer"]:has(.cl-gallery-card-copy) {
-  height: auto !important;
-  min-height: 0 !important;
-  overflow: visible !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  flex: 0 0 auto !important;
-}
-.cl-gallery-card-copy {
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-gallery-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-gallery-card-slot) {
+  flex: 1 1 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  align-self: stretch !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 0.2rem !important;
+  justify-content: flex-start !important;
+}
+[data-testid="stElementContainer"]:has(.sa-gallery-grid),
+[data-testid="stElementContainer"]:has(.cl-gallery-head-row),
+[data-testid="stElementContainer"]:has(.cl-gallery-download) {
+  display: none !important;
+  height: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
-}
-[data-testid="stMarkdownContainer"]:has(.cl-gallery-card-copy) {
-  margin: 0 !important;
-  padding: 0 !important;
-}
-.cl-gallery-card-copy .cl-gallery-card-title,
-.cl-gallery-card-title {
-  margin: 0 !important;
-  padding: 0 !important;
-  font-size: 0.9375rem !important;
-  font-weight: 700 !important;
-  color: var(--cl-text) !important;
-  line-height: 1.35 !important;
-  display: block !important;
-  position: static !important;
-}
-.cl-gallery-card-copy .cl-gallery-card-meta,
-.cl-gallery-card-meta {
-  margin: 0 !important;
-  padding: 0 !important;
-  font-size: 0.8125rem !important;
-  color: var(--cl-muted) !important;
-  line-height: 1.4 !important;
-  display: block !important;
-  position: static !important;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card) [data-testid="stImage"] {
-  display: flex !important;
-  justify-content: center !important;
-  align-items: center !important;
-  min-height: 9rem !important;
-  max-height: 11rem !important;
-  margin: 0 0 0.15rem 0 !important;
-  background: var(--cl-bg-soft) !important;
-  border-radius: var(--cl-radius-sm) !important;
   overflow: hidden !important;
 }
-[data-testid="stColumn"]:has(.cl-gallery-card) [data-testid="stImage"] img {
-  width: 100% !important;
-  max-height: 11rem !important;
-  object-fit: contain !important;
-  display: block !important;
-}
-.cl-gallery-empty {
-  text-align: center;
-  padding: 3rem 1.5rem;
-  background: var(--cl-bg-soft);
-  border: 1px dashed var(--cl-border-strong);
-  border-radius: var(--cl-radius);
-  margin-bottom: 1.25rem;
-}
-.cl-gallery-empty p { margin: 0.25rem 0 0; color: var(--cl-muted); }
-.cl-gallery-empty p strong { color: var(--cl-text); }
-.cl-gallery-thumb {
-  background: var(--cl-bg-soft);
-  border-radius: var(--cl-radius-sm);
-  padding: 2rem 1.25rem;
-  text-align: center;
-  font-size: 2rem;
-  margin: 0 0 0.15rem 0;
-  min-height: 9rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card):has(.cl-gallery-actions)
-  [data-testid="stHorizontalBlock"] {
-  align-items: stretch !important;
+[data-testid="stColumn"]:has(.sa-gallery-card-slot) > [data-testid="stVerticalBlock"] {
   gap: 0.5rem !important;
-  margin-top: 0.15rem !important;
-  width: 100% !important;
+  min-height: 0 !important;
 }
-[data-testid="stColumn"]:has(.cl-gallery-card):has(.cl-gallery-actions)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"] {
-  flex: 1 1 0 !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  display: block !important;
-  visibility: visible !important;
-  overflow: visible !important;
+[data-testid="stColumn"]:has(.sa-gallery-card-slot) > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot) [data-testid="stElementContainer"]:has(.sa-gallery-card-slot) {
+  margin: 0 !important;
+  padding: 0 !important;
 }
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"]:has(.cl-gallery-actions)
-  > [data-testid="stColumn"] .stButton,
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"]:has(.cl-gallery-actions)
-  > [data-testid="stColumn"] [data-testid="stDownloadButton"] {
-  display: block !important;
-  visibility: visible !important;
+[data-testid="stColumn"]:has(.sa-gallery-card-slot) [data-testid="stElementContainer"]:has(.sa-gallery-card-slot) {
+  min-height: var(--cl-gallery-card-h) !important;
+}
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) {
+  position: relative !important;
   width: 100% !important;
+  height: var(--cl-gallery-card-h) !important;
+  margin: calc(-1 * var(--cl-gallery-card-h)) 0 0 0 !important;
+  padding: 0 !important;
+  z-index: 2 !important;
+}
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton {
+  width: 100% !important;
+  height: 100% !important;
   margin: 0 !important;
 }
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"]:has(.cl-gallery-actions)
-  .stButton > button,
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"]:has(.cl-gallery-actions)
-  .stDownloadButton > button {
-  min-height: 2.25rem !important;
-  height: 2.25rem !important;
-  max-height: 2.25rem !important;
-  font-size: 0.8125rem !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 0 0.5rem !important;
+[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .cl-gallery-card,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .cl-gallery-card {
+  border-color: var(--cl-text) !important;
+  box-shadow: 0 4px 0 rgba(17, 17, 17, 0.04), 0 8px 20px rgba(17, 17, 17, 0.1) !important;
+  transform: translateY(-1px);
+}
+[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .cl-gallery-visual,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .cl-gallery-visual {
+  background: var(--cl-accent-soft) !important;
+}
+[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:hover)
+) .cl-gallery-action-hint,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
+  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
+) .cl-gallery-action-hint {
+  color: var(--cl-text) !important;
   opacity: 1 !important;
-  visibility: visible !important;
+  transform: translateX(2px);
 }
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"]:has(.cl-gallery-actions)
-  > [data-testid="stColumn"]:first-child
-  .stButton > button {
-  background: var(--cl-accent) !important;
-  border-color: var(--cl-accent) !important;
-  color: var(--cl-on-accent) !important;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] {
-  align-items: stretch !important;
-  gap: 0.5rem !important;
-  margin-top: 0.15rem !important;
+[data-testid="stColumn"]:has(.sa-gallery-card-slot) [data-testid="stDownloadButton"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-download)
+  ~ [data-testid="stElementContainer"]:has(.stButton) {
+  position: static !important;
   width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  z-index: 1 !important;
 }
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
-  flex: 1 1 0 !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  display: block !important;
-  visibility: visible !important;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]
-  .stButton,
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]
-  [data-testid="stDownloadButton"] {
-  display: block !important;
-  visibility: visible !important;
-  width: 100% !important;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card) .stButton > button,
-[data-testid="stColumn"]:has(.cl-gallery-card) .stDownloadButton > button {
+[data-testid="stColumn"]:has(.sa-gallery-card-slot) .stDownloadButton > button,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-download)
+  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton button,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-download)
+  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-download)
+  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"] {
   background: var(--cl-surface) !important;
   border: 1.5px solid var(--cl-border-strong) !important;
   color: var(--cl-text) !important;
@@ -2326,40 +2774,209 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   font-size: 0.8125rem !important;
   border-radius: var(--cl-radius-sm) !important;
   box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04) !important;
-  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s !important;
-  visibility: visible !important;
   opacity: 1 !important;
+  visibility: visible !important;
+  cursor: pointer !important;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s !important;
 }
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child
-  .stButton > button {
-  background: var(--cl-accent) !important;
-  border-color: var(--cl-accent) !important;
-  color: var(--cl-on-accent) !important;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child
-  .stButton > button:hover {
-  background: var(--cl-accent-hover) !important;
-  border-color: var(--cl-accent-hover) !important;
-  color: var(--cl-on-accent) !important;
-}
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child
-  .stButton > button:hover,
-[data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child
-  .stDownloadButton > button:hover {
+[data-testid="stColumn"]:has(.sa-gallery-card-slot) .stDownloadButton > button:hover,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-download)
+  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton button:hover:not(:disabled),
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-download)
+  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"]:hover:not(:disabled),
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-download)
+  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"]:hover:not(:disabled) {
   background: var(--cl-surface-alt) !important;
   border-color: var(--cl-text) !important;
   color: var(--cl-text) !important;
   box-shadow: 0 2px 0 rgba(17, 17, 17, 0.05), 0 4px 12px rgba(17, 17, 17, 0.08) !important;
 }
+.cl-gallery-card {
+  height: var(--cl-gallery-card-h) !important;
+  min-height: var(--cl-gallery-card-h) !important;
+  max-height: var(--cl-gallery-card-h) !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border: 1.5px solid var(--cl-border-strong) !important;
+  border-radius: var(--cl-radius) !important;
+  background: var(--cl-surface) !important;
+  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 2px 8px rgba(17, 17, 17, 0.06) !important;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+}
+.cl-gallery-visual {
+  flex: 0 0 7rem !important;
+  height: 7rem !important;
+  background: var(--cl-bg-soft) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 1.65rem !important;
+  transition: background 0.15s !important;
+}
+.cl-gallery-visual--media {
+  overflow: hidden !important;
+  padding: 0 !important;
+  font-size: 0 !important;
+}
+.cl-gallery-visual--media img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  padding: 0.5rem !important;
+  box-sizing: border-box !important;
+}
+.cl-gallery-card-copy {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.15rem !important;
+  margin: 0 !important;
+  padding: 0.45rem 0.85rem 0.2rem !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.cl-gallery-card-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 0.9375rem !important;
+  font-weight: 700 !important;
+  color: var(--cl-text) !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.cl-gallery-card-meta {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 0.8125rem !important;
+  color: var(--cl-muted) !important;
+  line-height: 1.35 !important;
+}
+.cl-gallery-action-hint {
+  flex: 0 0 auto !important;
+  display: block !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-muted) !important;
+  padding: 0 0.85rem 0.55rem !important;
+  transition: color 0.15s, transform 0.15s, opacity 0.15s !important;
+}
+.cl-gallery-action-hint::after {
+  content: " →";
+}
+.cl-gallery-empty,
+.cl-gallery-notice {
+  text-align: center;
+  border-radius: var(--cl-radius);
+  margin-bottom: 1.25rem;
+}
+.cl-gallery-empty {
+  padding: 3rem 1.5rem;
+  background: var(--cl-bg-soft);
+  border: 1px dashed var(--cl-border-strong);
+}
+.cl-gallery-notice {
+  padding: 1.25rem 1.5rem;
+  background: var(--cl-bg-soft);
+  border: 1px solid var(--cl-border);
+}
+.cl-gallery-empty p,
+.cl-gallery-notice p {
+  margin: 0.25rem 0 0;
+  color: var(--cl-muted);
+  line-height: 1.5;
+}
+.cl-gallery-empty p strong,
+.cl-gallery-notice p strong {
+  color: var(--cl-text);
+}
+.cl-gallery-notice--error {
+  border-color: rgba(184, 90, 62, 0.35);
+  background: rgba(184, 90, 62, 0.05);
+}
+[data-testid="stVerticalBlock"]:has(.cl-gallery-head-row) > [data-testid="stHorizontalBlock"] {
+  align-items: flex-start !important;
+  gap: 1rem !important;
+  margin: 0 0 0.25rem 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.cl-gallery-head-row)
+  > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  padding-top: 1.5rem !important;
+}
+[data-testid="stVerticalBlock"]:has(.cl-gallery-head-row)
+  > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child .stButton > button,
+[data-testid="stElementContainer"]:has(.cl-gallery-page-head)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton > button {
+  min-height: var(--cl-btn-h, 2.75rem) !important;
+  height: var(--cl-btn-h, 2.75rem) !important;
+}
+[data-testid="stVerticalBlock"]:has(.cl-gallery-head-row)
+  > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child .stButton > button {
+  white-space: nowrap !important;
+}
+[data-testid="stElementContainer"]:has(.cl-gallery-page-head)
+  + [data-testid="stElementContainer"]:has(.stButton) {
+  margin: 0 0 1rem 0 !important;
+}
 @media (max-width: 768px) {
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card):empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card):empty {
+  :root {
+    --cl-gallery-card-h: 12.5rem;
+  }
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-gallery-card-slot):empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-gallery-card-slot):empty {
     display: none !important;
   }
+  [data-testid="stColumn"]:has(.sa-gallery-card-slot) > [data-testid="stVerticalBlock"] {
+    gap: 0.65rem !important;
+  }
+  [data-testid="stColumn"]:has(.sa-gallery-card-slot) .stDownloadButton > button,
+  [data-testid="stColumn"]:has(.sa-gallery-card-slot)
+    [data-testid="stElementContainer"]:has(.cl-gallery-download)
+    ~ [data-testid="stElementContainer"]:has(.stButton) .stButton > button {
+    min-height: var(--cl-btn-h, 2.75rem) !important;
+    height: var(--cl-btn-h, 2.75rem) !important;
+    max-height: var(--cl-btn-h, 2.75rem) !important;
+    font-size: 0.875rem !important;
+  }
+  [data-testid="stColumn"]:has(.sa-gallery-card-slot) [data-testid="stDownloadButton"],
+  [data-testid="stColumn"]:has(.sa-gallery-card-slot)
+    [data-testid="stElementContainer"]:has(.cl-gallery-download)
+    ~ [data-testid="stElementContainer"]:has(.stButton) {
+    margin-top: 0.1rem !important;
+  }
+}
+
+/* Dialog Contact — centré viewport */
+div[data-testid="stDialog"]:has(.sa-contact-dialog) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 1.5rem !important;
+  box-sizing: border-box !important;
+}
+div[data-testid="stDialog"]:has(.sa-contact-dialog) > div {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-height: 100% !important;
+}
+div[data-testid="stDialog"]:has(.sa-contact-dialog) div[role="dialog"] {
+  margin: 0 !important;
+  max-width: min(28rem, calc(100vw - 3rem)) !important;
+  width: 100% !important;
 }
 
 /* ── Footer ────────────────────────────────────────────────────────────── */

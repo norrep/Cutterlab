@@ -155,7 +155,7 @@ def collect_preview_mesh_debug(
     frame_origin: tuple[float, float, float],
     prepare_fn,
 ) -> PreviewMeshStats:
-    """Infos debug mesh — pour la vue « Voir la structure » uniquement."""
+    """Infos debug mesh — pour la vue « intérieur de l'outil » uniquement."""
     positioned = prepare_fn(mesh.copy(), frame_origin)
     raw_parts = positioned.split(only_watertight=False)
     raw_stats = PreviewMeshStats(
@@ -513,7 +513,7 @@ def build_debug_preview_figure(
     height: int = PREVIEW_FIGURE_HEIGHT,
 ) -> go.Figure:
     """
-    Aperçu technique (« Voir la structure ») : composants bruts + contours SVG.
+    Aperçu technique (intérieur de l'outil) : composants bruts + contours SVG.
     """
     preview = _prepare_positioned_mesh(mesh, frame_origin, prepare_fn)
     parts = preview.split(only_watertight=False)

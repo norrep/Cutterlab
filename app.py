@@ -9,7 +9,9 @@ import base64
 import hashlib
 import html
 import json
+import re
 import urllib.parse
+from datetime import datetime
 from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
@@ -50,6 +52,8 @@ from order_system import (
     generate_preview_tool,
     list_orders,
     load_order_config,
+    persist_draft_order,
+    load_order_config,
     update_order_customer,
 )
 from preview_helpers import (
@@ -84,6 +88,7 @@ from ui_theme import (
     CUT_DEPTH_TO_DEPTH,
     LABEL_ADJUST_DRAWING,
     LABEL_ADJUST_DRAWING_PROMPT,
+    LABEL_CONTOUR_SMOOTH,
     LABEL_CUT_DEPTH,
     HELP_CONTOUR_SMOOTH,
     HELP_CUT_DEPTH,
@@ -100,6 +105,7 @@ from ui_theme import (
     LABEL_FINE_DETAILS,
     LABEL_RESISTANCE,
     LABEL_SIZE,
+    LABEL_STAMP_HANDLE,
     LABEL_STAMP_RELIEF,
     LABEL_STAMP_TYPE,
     LABEL_VIEW_STRUCTURE,
@@ -108,6 +114,18 @@ from ui_theme import (
     ContourStyle,
     delivery_estimate_label,
     format_price,
+    GALLERY_EMPTY_BODY,
+    GALLERY_EMPTY_TITLE,
+    GALLERY_LOAD_ERROR_BODY,
+    GALLERY_LOAD_ERROR_TITLE,
+    GALLERY_LEAD,
+    GALLERY_CTA_NEW,
+    GALLERY_CTA_START,
+    GALLERY_ACTION_EDIT,
+    GALLERY_READY_TO_PRINT,
+    GALLERY_STATUS_ORDERED,
+    GALLERY_STATUS_SAVED,
+    LABEL_DOWNLOAD_PRINT,
     modern_shell_css,
     theme_css,
 )
@@ -209,6 +227,15 @@ def _configurator_ready() -> bool:
     """Motif ou preview prêt — affiche les réglages du panneau gauche."""
     return bool(
         _get_preview() or st.session_state.get("motif_unlocked")
+    )
+
+
+def _photo_needs_shape_help() -> bool:
+    """Photo importée mais contour non détecté."""
+    return (
+        _has_uploaded_motif()
+        and st.session_state.get("source_type") != "svg"
+        and not st.session_state.get("motif_unlocked")
     )
 
 
@@ -336,7 +363,8 @@ def _sync_motif_svg_from_polygons() -> None:
         )
     else:
         prepared = prepare_polygons_for_product(polygons, product, cleanup)
-    st.session_state.motif_svg_bytes = polygons_to_svg(prepared).encode("utf-8")
+    export_polys = prepared if prepared else polygons
+    st.session_state.motif_svg_bytes = polygons_to_svg(export_polys).encode("utf-8")
     st.session_state.motif_product_type = product
     if product == "stamp":
         st.session_state.motif_stamp_mode = _stamp_mode_from_session()
@@ -713,7 +741,7 @@ def _render_correction_lissage_slider(
     key: str,
     help: str | None = None,
 ) -> float:
-    """Slider Lissage pleine largeur — panneau recadrage."""
+    """Slider adoucissement contour — panneau recadrage."""
     st.markdown(
         '<span class="cutterlab-correction-lissage" aria-hidden="true"></span>',
         unsafe_allow_html=True,
@@ -721,7 +749,7 @@ def _render_correction_lissage_slider(
     col_slider, col_reset = st.columns([1, 0.07], gap="small")
     with col_slider:
         st.slider(
-            "Lissage",
+            LABEL_CONTOUR_SMOOTH,
             0,
             8,
             default,
@@ -1214,6 +1242,33 @@ def _auto_preview() -> None:
         st.session_state.show_structure = False
         st.session_state.last_gen_error = None
         st.session_state.order_confirmed = False
+        if st.session_state.product_type == "cutter":
+            tool_settings = {
+                "depth": depth,
+                "solidity": solidity,
+                "width_mm": width_mm,
+            }
+        else:
+            tool_settings = {
+                "stamp_mode": stamp_mode,
+                "relief": relief,
+                "handle_size": handle_size,
+                "width_mm": width_mm,
+            }
+        try:
+            order_dir = persist_draft_order(
+                preview=summary,
+                svg_bytes=st.session_state.motif_svg_bytes,
+                product_type=st.session_state.product_type,
+                source_type=st.session_state.source_type or "upload",
+                file_name=st.session_state.file_name or "motif",
+                fine_details=fine_details,
+                tool_settings=tool_settings,
+                existing_order_dir=st.session_state.get("saved_order_dir"),
+            )
+            st.session_state.saved_order_dir = str(order_dir)
+        except Exception:
+            pass
     except Exception as err:
         st.session_state.last_gen_error = str(err)
 
@@ -1387,1040 +1442,16 @@ def _load_example_file(path: Path, display_name: str) -> None:
 
 
 def _inject_mobile_styles() -> None:
-    """CSS global (theme v2) + ajustements layout mobile."""
+    """CSS global — centralisé dans ui_theme."""
+    import importlib
+    import ui_theme as _ui_theme
+
+    importlib.reload(_ui_theme)
     st.markdown(
         "<style>\n"
-        + theme_css()
-        + modern_shell_css()
-        + """
-[data-testid="stSidebar"],
-[data-testid="stSidebarCollapsedControl"] {
-  display: none !important;
-}
-.cutterlab-param-reset [data-testid="stButton"],
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
-  margin-top: 1.85rem;
-}
-.cutterlab-param-reset--compact [data-testid="stButton"],
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
-  margin-top: 0.15rem;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] button {
-  min-height: 2rem !important;
-  height: 2rem !important;
-  width: 2.25rem !important;
-  min-width: 2.25rem !important;
-  max-width: 2.25rem !important;
-  padding: 0 !important;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) {
-  align-items: flex-end !important;
-  gap: 0.35rem !important;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) > [data-testid="stColumn"]:first-child {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) > [data-testid="stColumn"]:last-child {
-  flex: 0 0 2.25rem !important;
-  max-width: 2.25rem !important;
-}
-@media (max-width: 768px) {
-  :root { --cl-page-gutter: 1rem; }
-  [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stButton > button,
-  [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stDownloadButton > button {
-    width: 100% !important;
-  }
-  [data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] > button {
-    width: 2.25rem !important;
-    min-width: 2.25rem !important;
-    max-width: 2.25rem !important;
-  }
-  .cutterlab-param-reset [data-testid="stButton"],
-  [data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
-    margin-top: 1.55rem;
-  }
-}
-
-/* Header — logo à gauche, menu à droite, alignés en hauteur */
-[data-testid="stVerticalBlock"]:has(.cl-topnav) .stButton > button,
-[data-testid="stVerticalBlock"]:has(.cl-topnav) [data-testid="baseButton-tertiary"] {
-  border: none !important;
-  box-shadow: none !important;
-  outline: none !important;
-  background: transparent !important;
-  min-height: auto !important;
-  height: auto !important;
-  padding: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stLayoutWrapper"]
-  > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stHorizontalBlock"] {
-  align-items: center !important;
-  justify-content: space-between !important;
-  display: flex !important;
-  width: 100% !important;
-  min-height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  gap: 1rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stLayoutWrapper"]
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"],
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"] {
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center !important;
-  align-self: stretch !important;
-  min-height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stLayoutWrapper"]
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:has(.cl-brand-wrap),
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:has(.cl-brand-wrap) {
-  flex: 0 0 auto !important;
-  min-width: max-content !important;
-  width: auto !important;
-  max-width: none !important;
-  align-items: flex-start !important;
-}
-[data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="stMarkdownContainer"],
-[data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="stMarkdownContainer"] p {
-  width: auto !important;
-  max-width: none !important;
-  overflow: visible !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stLayoutWrapper"]
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:has(.sa-nav-actions),
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:has(.sa-nav-actions) {
-  flex: 1 1 auto !important;
-  width: auto !important;
-  align-items: flex-end !important;
-  margin-left: auto !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions) {
-  align-items: flex-end !important;
-  justify-content: center !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions) > [data-testid="stVerticalBlock"] {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: flex-end !important;
-  justify-content: center !important;
-  min-height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  width: 100% !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions) [data-testid="stHorizontalBlock"] {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: nowrap !important;
-  justify-content: flex-end !important;
-  align-items: center !important;
-  gap: 1.75rem !important;
-  width: auto !important;
-  min-height: clamp(2rem, 4.5vw, 2.875rem) !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"] {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-gallery),
-[data-testid="stColumn"]:has(.sa-nav-contact) {
-  align-items: center !important;
-  justify-content: center !important;
-  align-self: center !important;
-  display: flex !important;
-  flex-direction: column !important;
-}
-[data-testid="stElementContainer"]:has(.sa-nav-actions) {
-  display: none !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stLayoutWrapper"]
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:not(:has(.cl-brand-wrap)):not(:has(.sa-nav-actions)),
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  > [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:not(:has(.cl-brand-wrap)):not(:has(.sa-nav-actions)) {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-}
-[data-testid="stColumn"]:has(.cl-brand-wrap) .sa-logo {
-  font-size: clamp(2rem, 4.5vw, 2.875rem) !important;
-  font-weight: 900 !important;
-  letter-spacing: -0.045em !important;
-  line-height: 1 !important;
-  height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  display: inline-block !important;
-  text-align: left !important;
-  white-space: nowrap !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  pointer-events: none !important;
-  color: var(--cl-text) !important;
-}
-.cl-brand-wrap {
-  display: none !important;
-  height: 0 !important;
-  width: 0 !important;
-  overflow: hidden !important;
-  position: absolute !important;
-}
-[data-testid="stColumn"]:has(.cl-brand-wrap) {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: 9rem !important;
-  max-width: none !important;
-}
-[data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="stMarkdownContainer"],
-[data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="stMarkdownContainer"] div {
-  width: auto !important;
-  max-width: none !important;
-  overflow: visible !important;
-}
-[data-testid="stColumn"]:has(.cl-brand-wrap) > [data-testid="stVerticalBlock"] {
-  display: flex !important;
-  align-items: center !important;
-  min-height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  width: auto !important;
-}
-[data-testid="stColumn"]:has(.cl-brand-wrap) .stButton > button p,
-[data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="baseButton-tertiary"] p {
-  display: none !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-gallery) .stButton > button,
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton > button {
-  font-size: 0.9rem !important;
-  font-weight: 500 !important;
-  color: var(--cl-muted) !important;
-  white-space: nowrap !important;
-  line-height: 1 !important;
-  min-height: 0 !important;
-  height: auto !important;
-  display: inline-flex !important;
-  align-items: center !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-gallery) .stButton,
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton {
-  width: auto !important;
-  flex-shrink: 0 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  min-height: clamp(2rem, 4.5vw, 2.875rem) !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-gallery) .stButton > button,
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton > button {
-  width: auto !important;
-  min-width: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: visible !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-gallery) .stButton > button:hover,
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton > button:hover {
-  color: var(--cl-text) !important;
-  background: transparent !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-gallery) .sa-nav-item.is-active {
-  font-size: 0.9rem !important;
-  font-weight: 600 !important;
-  color: var(--cl-text) !important;
-  text-align: right;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  min-height: clamp(2rem, 4.5vw, 2.875rem) !important;
-  line-height: 1 !important;
-  white-space: nowrap;
-}
-[data-testid="stElementContainer"]:has(.cl-topnav),
-[data-testid="stElementContainer"]:has(.sa-nav-gallery),
-[data-testid="stElementContainer"]:has(.sa-nav-contact) {
-  display: none !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-/* Header — overrides Streamlit column flex (logo gauche, nav droite) */
-[data-testid="stVerticalBlock"]:has(.cl-topnav) [data-testid="stHorizontalBlock"] {
-  justify-content: space-between !important;
-  align-items: center !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:first-child {
-  flex: 0 0 auto !important;
-  min-width: max-content !important;
-  width: auto !important;
-  max-width: none !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:last-child {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  width: auto !important;
-  margin-left: auto !important;
-  align-items: flex-end !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav) .sa-logo {
-  white-space: nowrap !important;
-  display: inline-block !important;
-  word-break: keep-all !important;
-  overflow: visible !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav) [data-testid="stMarkdownContainer"] .sa-logo {
-  white-space: nowrap !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:last-child
-  > [data-testid="stVerticalBlock"],
-[data-testid="stVerticalBlock"]:has(.cl-topnav)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:last-child
-  > [data-testid="stLayoutWrapper"]
-  > [data-testid="stVerticalBlock"] {
-  width: 100% !important;
-  align-items: flex-end !important;
-  justify-content: center !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions) [data-testid="stHorizontalBlock"] {
-  width: 100% !important;
-  justify-content: flex-end !important;
-  align-items: center !important;
-  gap: 1.75rem !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:first-child {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  width: auto !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:not(:first-child) {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: max-content !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-gallery),
-[data-testid="stColumn"]:has(.sa-nav-contact) {
-  min-width: max-content !important;
-  width: auto !important;
-}
-
-/* ui-build: 2026-06-10-home-grid-v2 — cartes HTML identiques + overlay cliquable */
-[data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] {
-  gap: 0.75rem !important;
-  align-items: stretch !important;
-  width: 100% !important;
-  flex-wrap: nowrap !important;
-  margin-bottom: 0.75rem !important;
-}
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card) {
-  flex: 1 1 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  align-self: stretch !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: flex-start !important;
-}
-[data-testid="stElementContainer"]:has(.sa-gallery-grid) {
-  display: none !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-}
-[data-testid="stVerticalBlock"]:has(.sa-home-tools) .sa-product-card,
-[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card {
-  height: 11rem !important;
-  min-height: 11rem !important;
-  max-height: 11rem !important;
-  box-sizing: border-box !important;
-  display: flex !important;
-  flex-direction: column !important;
-  overflow: hidden !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) !important;
-  background: var(--cl-surface) !important;
-  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 2px 8px rgba(17, 17, 17, 0.06) !important;
-  transition: border-color 0.15s, box-shadow 0.15s !important;
-  margin: 0 !important;
-  pointer-events: none !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) > [data-testid="stVerticalBlock"] {
-  gap: 0 !important;
-  min-height: 11rem !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot):not(:has(.stButton)) > [data-testid="stVerticalBlock"] {
-  justify-content: flex-start !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot):not(:has(.stButton)) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
-  height: 11rem !important;
-  min-height: 11rem !important;
-  max-height: 11rem !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] {
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
-  margin: 0 !important;
-  padding: 0 !important;
-  min-height: 11rem !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.stButton) {
-  position: relative !important;
-  width: 100% !important;
-  height: 11rem !important;
-  margin: -11rem 0 0 0 !important;
-  padding: 0 !important;
-  z-index: 2 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton {
-  width: 100% !important;
-  height: 100% !important;
-  margin: 0 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton > button,
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton > button p {
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  max-height: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) .stButton > button {
-  opacity: 0 !important;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  cursor: pointer !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot):has(.stButton:hover) .sa-product-card,
-[data-testid="stColumn"]:has(.sa-product-card-slot):has(.stButton:focus-visible) .sa-product-card {
-  border-color: var(--cl-text) !important;
-  box-shadow: 0 2px 0 rgba(17, 17, 17, 0.05), 0 4px 16px rgba(17, 17, 17, 0.1) !important;
-}
-@media (max-width: 768px) {
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card):empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cl-gallery-card):empty {
-    display: none !important;
-  }
-  [data-testid="stVerticalBlock"]:has(.sa-home-tools) .sa-product-card,
-  [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card {
-    height: 10.5rem !important;
-    min-height: 10.5rem !important;
-    max-height: 10.5rem !important;
-  }
-  [data-testid="stColumn"]:has(.sa-product-card-slot) > [data-testid="stVerticalBlock"] {
-    min-height: 10.5rem !important;
-  }
-  [data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
-    min-height: 10.5rem !important;
-  }
-  [data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.stButton) {
-    height: 10.5rem !important;
-    margin-top: -10.5rem !important;
-  }
-}
-
-/* Recadrage — deux panneaux harmonisés côte à côte */
-html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
-  [data-testid="stHorizontalBlock"]:has(.cl-correction-pane--photo) {
-  align-items: stretch !important;
-  gap: 0.75rem !important;
-  width: 100% !important;
-}
-html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
-  [data-testid="stHorizontalBlock"]:has(.cl-correction-pane--photo)
-  > [data-testid="stColumn"] {
-  flex: 1 1 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--photo),
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) {
-  background: var(--cl-surface) !important;
-  border: 1px solid var(--cl-border) !important;
-  border-radius: var(--cl-radius) !important;
-  padding: 0.75rem 0.85rem 0.95rem !important;
-  box-sizing: border-box !important;
-  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 2px 8px rgba(17, 17, 17, 0.05) !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--photo) [data-testid="stCaptionContainer"],
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stCaptionContainer"] {
-  margin: 0 0 0.4rem 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--photo) [data-testid="stCaptionContainer"] p,
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stCaptionContainer"] p {
-  font-size: 0.8125rem !important;
-  font-weight: 700 !important;
-  color: var(--cl-text) !important;
-  text-transform: none !important;
-  letter-spacing: 0 !important;
-  line-height: 1.3 !important;
-  margin: 0 !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--photo) > [data-testid="stVerticalBlock"],
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) > [data-testid="stVerticalBlock"] {
-  gap: 0 !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
-  margin: 0 !important;
-  padding: 0 !important;
-  display: flex !important;
-  justify-content: flex-start !important;
-  align-items: flex-start !important;
-  width: 100% !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stImage"] {
-  display: block !important;
-  max-width: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  text-align: left !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stImage"] img {
-  width: auto !important;
-  max-width: 100% !important;
-  object-fit: contain !important;
-  object-position: left top !important;
-  margin: 0 !important;
-  display: block !important;
-  border-radius: var(--cl-radius-sm) !important;
-  border: 1px solid var(--cl-border) !important;
-  background: var(--cl-bg-soft) !important;
-}
-[data-testid="stColumn"]:has(.cl-correction-pane--photo) [data-testid="stElementContainer"]:has(.cl-correction-hint),
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stElementContainer"]:has(.cl-correction-empty),
-[data-testid="stColumn"]:has(.cl-correction-pane--photo) [data-testid="stMarkdownContainer"]:has(.cl-correction-hint),
-[data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stMarkdownContainer"]:has(.cl-correction-empty) {
-  margin: 0.75rem 0 0 0 !important;
-  padding: 0 !important;
-  width: 100% !important;
-  max-width: none !important;
-}
-.cl-correction-hint,
-.cl-correction-empty {
-  font-size: 0.8125rem !important;
-  color: var(--cl-muted) !important;
-  line-height: 1.55 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  text-align: left !important;
-  white-space: normal !important;
-  word-break: normal !important;
-  overflow-wrap: anywhere !important;
-}
-.cl-correction-empty {
-  text-align: left !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
-  [data-testid="stColumn"]:has(.cutterlab-crop-focus) [data-testid="stCustomComponentV1"] {
-  max-width: 100% !important;
-  margin: 0 !important;
-}
-[data-testid="stElementContainer"]:has(.cutterlab-crop-focus),
-[data-testid="stElementContainer"]:has(.cutterlab-tool-chips),
-[data-testid="stElementContainer"]:has(.cutterlab-import-zone),
-[data-testid="stElementContainer"]:has(.cutterlab-structure-toggle) {
-  display: none !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stElementContainer"]:has(.cutterlab-shape-preview) {
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
-  [data-testid="stVerticalBlockBorderWrapper"] {
-  margin-bottom: 0.65rem !important;
-}
-[data-testid="stElementContainer"]:has(.cl-correction-pane--photo),
-[data-testid="stElementContainer"]:has(.cl-correction-pane--shape) {
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-/* Lissage — pleine largeur, lisible dans le panneau bas */
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
-  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"]) {
-  width: 100% !important;
-  align-items: center !important;
-  gap: 0.5rem !important;
-}
-html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
-  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
-  > [data-testid="stColumn"]:first-child {
-  flex: 1 1 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
-  max-width: none !important;
-}
-html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
-  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
-  > [data-testid="stColumn"]:last-child {
-  flex: 0 0 2.5rem !important;
-  width: 2.5rem !important;
-  min-width: 2.5rem !important;
-  max-width: 2.5rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stSlider"],
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stSlider"] > div,
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-baseweb="slider"] {
-  width: 100% !important;
-  max-width: 100% !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stWidgetLabel"] p,
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stWidgetLabel"] label {
-  font-size: 0.8125rem !important;
-  font-weight: 600 !important;
-  color: var(--cl-text) !important;
-  text-transform: none !important;
-  letter-spacing: 0 !important;
-  line-height: 1.3 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
-  [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
-  margin-top: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"]) {
-  align-items: center !important;
-}
-[data-testid="stElementContainer"]:has(.cutterlab-correction-lissage) {
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button {
-  min-height: 3.25rem !important;
-  padding: 0.45rem 0.35rem 0.4rem !important;
-  font-size: 0.72rem !important;
-  border-radius: var(--cl-radius-sm) !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-tool-chips) [data-testid="stButton"] button p:first-child {
-  font-size: 1.05rem !important;
-}
-.sa-product-visual {
-  height: 4.25rem !important;
-  aspect-ratio: auto !important;
-  font-size: 1.65rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-visual--media {
-  height: 5.75rem !important;
-}
-.sa-product-title {
-  font-size: 0.88rem !important;
-  padding: 0.55rem 0.85rem 0.2rem !important;
-}
-.sa-product-desc {
-  font-size: 0.78rem !important;
-  padding: 0 0.85rem 0.75rem !important;
-  line-height: 1.4 !important;
-}
-
-/* Vue création — hiérarchie typographique */
-.sa-creation-title {
-  font-size: clamp(1.25rem, 2.2vw, 1.5rem) !important;
-  font-weight: 800 !important;
-  text-align: right !important;
-  letter-spacing: -0.02em !important;
-  margin: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-creation-head)
-  [data-testid="stColumn"]:not(:has(.sa-back-link)) {
-  display: flex !important;
-  justify-content: flex-end !important;
-  align-items: center !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-creation-head)
-  [data-testid="stColumn"]:not(:has(.sa-back-link)) [data-testid="stMarkdownContainer"] {
-  width: 100% !important;
-  text-align: right !important;
-}
-.cl-stage-empty-title {
-  font-size: 1.125rem !important;
-}
-.cl-stage-empty-desc,
-.cutterlab-stage-hint {
-  font-size: 0.8125rem !important;
-}
-.cutterlab-import-hint-title {
-  font-size: 0.6875rem !important;
-  font-weight: 600 !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.05em !important;
-  color: var(--cl-muted) !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-testid="stWidgetLabel"] label {
-  font-size: 0.6875rem !important;
-  font-weight: 600 !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.05em !important;
-  color: var(--cl-muted) !important;
-}
-
-/* Petits détails — ligne dédiée sous les réglages, label horizontal */
-[data-testid="stElementContainer"]:has(.cutterlab-fine-details-toggle) {
-  display: none !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-testid="stElementContainer"]:has([data-testid="stToggle"]) {
-  margin-top: 0.35rem !important;
-  max-width: 16rem !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-testid="stToggle"] {
-  width: 100% !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-testid="stToggle"] [data-testid="stWidgetLabel"] p,
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-testid="stToggle"] [data-testid="stWidgetLabel"] label {
-  text-transform: none !important;
-  letter-spacing: 0 !important;
-  white-space: nowrap !important;
-  font-size: 0.8125rem !important;
-  font-weight: 600 !important;
-  color: var(--cl-text) !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-testid="stToggle"] label[data-baseweb="checkbox"] {
-  white-space: nowrap !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .stNumberInput input,
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  [data-baseweb="select"] > div {
-  min-height: var(--cl-input-h) !important;
-  border-radius: var(--cl-radius-sm) !important;
-  font-size: 0.9375rem !important;
-  font-weight: 600 !important;
-  color: var(--cl-text) !important;
-}
-
-/* Taille — boutons − / + compacts autour du champ */
-[data-testid="stElementContainer"]:has(.cutterlab-size-control),
-[data-testid="stElementContainer"]:has(.cutterlab-size-step) {
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step)) {
-  align-items: flex-end !important;
-  gap: 0.3rem !important;
-  width: 100% !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  > [data-testid="stColumn"]:first-child,
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  > [data-testid="stColumn"]:last-child {
-  flex: 0 0 2.25rem !important;
-  width: 2.25rem !important;
-  min-width: 2.25rem !important;
-  max-width: 2.25rem !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  > [data-testid="stColumn"]:nth-child(2) {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] {
-  margin-top: 1.85rem !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] button {
-  min-height: var(--cl-input-h) !important;
-  height: var(--cl-input-h) !important;
-  width: 2.25rem !important;
-  min-width: 2.25rem !important;
-  max-width: 2.25rem !important;
-  padding: 0 !important;
-  font-size: 1.125rem !important;
-  font-weight: 700 !important;
-  line-height: 1 !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  [data-testid="stNumberInput"] button,
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  [data-testid="stNumberInputStepDown"],
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  [data-testid="stNumberInputStepUp"] {
-  display: none !important;
-}
-@media (max-width: 768px) {
-  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-    > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] {
-    margin-top: 1.55rem !important;
-  }
-  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-    > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] > button {
-    width: 2.25rem !important;
-    min-width: 2.25rem !important;
-    max-width: 2.25rem !important;
-  }
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .cutterlab-hero-price .price-value {
-  font-size: 1.625rem !important;
-  font-weight: 800 !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .cutterlab-hero-price .price-meta {
-  font-size: 0.875rem !important;
-  font-weight: 500 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  [data-testid="stHorizontalBlock"] {
-  align-items: flex-end !important;
-  gap: 1rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cutterlab-panel-price) {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cutterlab-panel-action-btn) {
-  flex: 0 0 11.25rem !important;
-  width: 11.25rem !important;
-  max-width: 11.25rem !important;
-  min-width: 11.25rem !important;
-  margin-left: auto !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  [data-testid="stColumn"]:has(.cutterlab-panel-action-btn) .stButton,
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  [data-testid="stColumn"]:has(.cutterlab-panel-action-btn) [data-testid="stDownloadButton"] {
-  width: 100% !important;
-  max-width: 11.25rem !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.sa-stage-upload)
-  [data-testid="stWidgetLabel"] p,
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.sa-stage-upload)
-  [data-testid="stWidgetLabel"] label {
-  font-size: 0.8125rem !important;
-  font-weight: 600 !important;
-  color: var(--cl-muted) !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.sa-stage-upload)
-  [data-testid="stElementContainer"]:has([data-testid="stVerticalBlockBorderWrapper"]) {
-  display: flex !important;
-  justify-content: center !important;
-  width: 100% !important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.sa-stage-upload) {
-  max-width: 26rem !important;
-  width: calc(100% - 0.5rem) !important;
-  margin: 0 auto !important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.sa-stage-upload)
-  [data-testid="stVerticalBlockBorder"] {
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) !important;
-  background: var(--cl-surface) !important;
-  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.04), 0 4px 20px rgba(17, 17, 17, 0.07) !important;
-}
-[data-testid="stVerticalBlockBorderWrapper"]:has(.sa-stage-upload)
-  [data-testid="stFileUploader"] button::after {
-  content: "Choisir un fichier";
-  font-size: 0.9rem !important;
-  font-weight: 600 !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-adjust)
-  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
-  + [data-testid="stElementContainer"] {
-  width: 100% !important;
-  max-width: 28rem !important;
-  margin: 0 auto !important;
-}
-
-/* Dialog Contact — centré viewport (largeur + hauteur) */
-div[data-testid="stDialog"]:has(.sa-contact-dialog) {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 1.5rem !important;
-  box-sizing: border-box !important;
-}
-div[data-testid="stDialog"]:has(.sa-contact-dialog) > div {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: 100% !important;
-  min-height: 100% !important;
-}
-div[data-testid="stDialog"]:has(.sa-contact-dialog) div[role="dialog"] {
-  margin: 0 !important;
-  max-width: min(28rem, calc(100vw - 3rem)) !important;
-  width: 100% !important;
-}
-
-/* Footer — ancré en bas de viewport */
-[data-testid="stElementContainer"]:has(.cl-footer),
-[data-testid="stMarkdownContainer"]:has(.cl-footer) {
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: visible !important;
-}
-.cl-footer {
-  position: fixed !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  top: auto !important;
-  width: 100% !important;
-  z-index: 50 !important;
-  margin: 0 !important;
-  padding: 0.65rem var(--cl-page-gutter)
-    calc(0.65rem + env(safe-area-inset-bottom, 0px)) !important;
-  border-top: 1px solid var(--cl-border) !important;
-  background: rgba(255, 255, 255, 0.96) !important;
-  backdrop-filter: blur(10px);
-  text-align: center !important;
-  font-size: 0.82rem !important;
-  color: var(--cl-muted) !important;
-  box-sizing: border-box !important;
-}
-.block-container {
-  padding-bottom: calc(2.5rem + var(--cl-footer-h)) !important;
-}
-.block-container:has(.cutterlab-panel-row) {
-  padding-bottom: calc(13rem + var(--cl-footer-h)) !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  .stButton > button[kind="primary"],
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  .stButton > button[data-testid="baseButton-primary"] {
-  width: 100% !important;
-  min-height: var(--cl-btn-h) !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-[data-testid="stElementContainer"]:has(.cutterlab-stl-download) {
-  display: none !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  [data-testid="stDownloadButton"] {
-  display: block !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  width: 100% !important;
-  margin-top: 0.35rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  [data-testid="stDownloadButton"] > button {
-  width: 100% !important;
-  min-height: var(--cl-btn-h) !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
-  bottom: var(--cl-footer-h) !important;
-}
-
-/* Galerie — boutons Rééditer / Fichier 3D côte à côte, compacts */
-html body .stApp [data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
-  flex: 1 1 0 !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  display: block !important;
-  visibility: visible !important;
-  overflow: visible !important;
-}
-html body .stApp [data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] .stButton > button,
-html body .stApp [data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] .stDownloadButton > button {
-  min-height: 2.25rem !important;
-  height: 2.25rem !important;
-  max-height: 2.25rem !important;
-  font-size: 0.8125rem !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 0 0.5rem !important;
-}
-html body .stApp [data-testid="stColumn"]:has(.cl-gallery-card)
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child
-  .stButton > button {
-  background: var(--cl-accent) !important;
-  border-color: var(--cl-accent) !important;
-  color: var(--cl-on-accent) !important;
-}
-
-</style>
-""",
+        + _ui_theme.theme_css()
+        + _ui_theme.modern_shell_css()
+        + "\n</style>",
         unsafe_allow_html=True,
     )
 
@@ -2470,6 +1501,7 @@ def _apply_tool_selection(selected_id: str) -> None:
     tool = get_tool_by_id(selected_id)
     if tool and tool.product_type:
         st.session_state.product_type = tool.product_type
+    st.session_state.panel_tool_switcher_open = False
     if (
         previous
         and tool
@@ -2524,38 +1556,6 @@ def _handle_file_upload(uploaded) -> None:
     st.rerun()
 
 
-def _render_tool_chips() -> None:
-    tool_ids = [tool.id for tool in TOOL_OPTIONS]
-    current_id = st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
-    if current_id not in tool_ids:
-        current_id = config.DEFAULT_TOOL_ID
-    st.markdown(
-        '<span class="cutterlab-tool-chips" aria-hidden="true"></span>',
-        unsafe_allow_html=True,
-    )
-    cols = st.columns(len(TOOL_OPTIONS), gap="small")
-    for column, tool in zip(cols, TOOL_OPTIONS):
-        with column:
-            is_selected = tool.id == current_id
-            soon = not tool.available
-            btn_type = "primary" if is_selected else "secondary"
-            st.button(
-                f"{tool.icon}\n{tool.label}",
-                key=f"tool_chip_{tool.id}",
-                use_container_width=True,
-                type=btn_type,
-                disabled=soon,
-                on_click=_apply_tool_selection if not soon else None,
-                args=(tool.id,) if not soon else None,
-            )
-    selected_tool = get_tool_by_id(current_id)
-    if selected_tool:
-        st.markdown(
-            f'<p class="cutterlab-tool-selected-desc">{selected_tool.why}</p>',
-            unsafe_allow_html=True,
-        )
-
-
 def _import_photo_hint_html(*, compact: bool = False) -> str:
     items = "".join(f"<li>{item}</li>" for item in IMPORT_PHOTO_HINT_ITEMS)
     if compact:
@@ -2576,6 +1576,32 @@ def _import_photo_hint_html(*, compact: bool = False) -> str:
     )
 
 
+def _stage_upload_lead() -> str:
+    """Sous-titre contextualisé selon l'outil en cours de création."""
+    tool = get_tool_by_id(st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID))
+    tool_label = html.escape((tool.label if tool else "outil").lower())
+    return f"Votre {tool_label} apparaîtra ici."
+
+
+def _preparation_message(*, for_html: bool = False) -> str:
+    """Message de chargement contextualisé selon l'outil."""
+    tool = get_tool_by_id(st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID))
+    label = (tool.label if tool else "outil").lower()
+    text = f"Préparation de votre {label}…"
+    return html.escape(text) if for_html else text
+
+
+def _render_stage_loading() -> None:
+    """État intermédiaire pendant la génération de la preview."""
+    st.markdown(
+        '<div class="cutterlab-stage-loading" role="status">'
+        '<span class="cutterlab-stage-loading-spinner" aria-hidden="true"></span>'
+        f'<p class="cutterlab-stage-hint">{_preparation_message(for_html=True)}</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
 def _render_stage_upload() -> None:
     """Import du dessin — carte unique centrée dans la scène."""
     with st.container(border=True):
@@ -2583,7 +1609,7 @@ def _render_stage_upload() -> None:
             '<span class="sa-stage-upload" aria-hidden="true"></span>'
             '<div class="cl-stage-upload-head">'
             '<p class="cl-stage-upload-title">Importez votre dessin</p>'
-            '<p class="cl-stage-upload-lead">Votre outil 3D apparaîtra ici.</p>'
+            f'<p class="cl-stage-upload-lead">{_stage_upload_lead()}</p>'
             "</div>",
             unsafe_allow_html=True,
         )
@@ -2596,25 +1622,6 @@ def _render_stage_upload() -> None:
         )
         st.markdown(_import_photo_hint_html(compact=True), unsafe_allow_html=True)
     _handle_file_upload(uploaded)
-
-
-def _render_import_bar() -> None:
-    st.markdown(
-        '<span class="cutterlab-import-zone" aria-hidden="true"></span>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(_import_photo_hint_html(), unsafe_allow_html=True)
-    uploaded = st.file_uploader(
-        "Importer un dessin",
-        type=["svg", "png", "jpg", "jpeg"],
-        label_visibility="collapsed",
-        help=HELP_IMPORT_FILE,
-        key="main_file_uploader",
-    )
-    _handle_file_upload(uploaded)
-
-
-    return bool(st.session_state[key])
 
 
 def _render_fine_details_toggle(*, compact: bool = False) -> bool:
@@ -2633,8 +1640,41 @@ def _render_fine_details_toggle(*, compact: bool = False) -> bool:
     )
 
 
-def _render_quick_settings(*, compact: bool = False) -> None:
+def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> None:
+    if stacked:
+        st.markdown(
+            '<span class="cutterlab-panel-settings-stacked" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
     if st.session_state.product_type == "cutter":
+        if stacked:
+            _param_size_input(
+                LABEL_SIZE,
+                config.CUTTER_WIDTH_MIN,
+                config.CUTTER_WIDTH_MAX,
+                config.CUTTER_WIDTH_DEFAULT,
+                1.0,
+                key="cutter_width_mm",
+                help=HELP_SIZE,
+            )
+            _param_selectbox(
+                LABEL_CUT_DEPTH,
+                CUT_DEPTH_OPTIONS,
+                DEFAULT_DEPTH_INDEX,
+                key="cutter_depth_ui",
+                help=HELP_CUT_DEPTH,
+                show_reset=False,
+            )
+            _param_selectbox(
+                LABEL_RESISTANCE,
+                RESISTANCE_OPTIONS,
+                DEFAULT_SOLIDITY_INDEX,
+                key="cutter_resistance_ui",
+                help=HELP_RESISTANCE,
+                show_reset=False,
+            )
+            _render_fine_details_toggle(compact=compact)
+            return
         c1, c2, c3 = st.columns(3, gap="small")
         with c1:
             _param_size_input(
@@ -2669,11 +1709,7 @@ def _render_quick_settings(*, compact: bool = False) -> None:
             return
     else:
         stamp_type_options = list(STAMP_TYPE_OPTIONS.keys())
-        if compact:
-            c1, c2, c3, c4 = st.columns(4, gap="small")
-        else:
-            c1, c2, c3, c4 = st.columns(4)
-        with c1:
+        if stacked:
             _param_size_input(
                 LABEL_SIZE,
                 config.STAMP_WIDTH_MIN,
@@ -2683,7 +1719,6 @@ def _render_quick_settings(*, compact: bool = False) -> None:
                 key="stamp_width_mm",
                 help=HELP_SIZE,
             )
-        with c2:
             _param_selectbox(
                 LABEL_STAMP_TYPE,
                 stamp_type_options,
@@ -2692,7 +1727,6 @@ def _render_quick_settings(*, compact: bool = False) -> None:
                 help=HELP_STAMP_TYPE,
                 show_reset=False,
             )
-        with c3:
             _param_selectbox(
                 LABEL_STAMP_RELIEF,
                 RELIEF_OPTIONS,
@@ -2701,9 +1735,56 @@ def _render_quick_settings(*, compact: bool = False) -> None:
                 help=HELP_STAMP_RELIEF,
                 show_reset=False,
             )
-        with c4:
             _param_selectbox(
-                "Poignée",
+                LABEL_STAMP_HANDLE,
+                HANDLE_SIZE_OPTIONS,
+                DEFAULT_HANDLE_INDEX,
+                key="stamp_handle_size",
+                help=HELP_STAMP_HANDLE,
+                show_reset=False,
+            )
+            _render_fine_details_toggle(compact=compact)
+            return
+        if compact:
+            r1c1, r1c2 = st.columns(2, gap="small")
+        else:
+            c1, c2, c3, c4 = st.columns(4)
+            r1c1, r1c2 = c1, c2
+        with r1c1:
+            _param_size_input(
+                LABEL_SIZE,
+                config.STAMP_WIDTH_MIN,
+                config.STAMP_WIDTH_MAX,
+                config.STAMP_WIDTH_DEFAULT,
+                1.0,
+                key="stamp_width_mm",
+                help=HELP_SIZE,
+            )
+        with r1c2:
+            _param_selectbox(
+                LABEL_STAMP_TYPE,
+                stamp_type_options,
+                0,
+                key="stamp_type",
+                help=HELP_STAMP_TYPE,
+                show_reset=False,
+            )
+        if compact:
+            r2c1, r2c2 = st.columns(2, gap="small")
+        else:
+            r2c1, r2c2 = c3, c4
+        with r2c1:
+            _param_selectbox(
+                LABEL_STAMP_RELIEF,
+                RELIEF_OPTIONS,
+                DEFAULT_RELIEF_INDEX,
+                key="stamp_relief",
+                help=HELP_STAMP_RELIEF,
+                show_reset=False,
+            )
+        with r2c2:
+            _param_selectbox(
+                LABEL_STAMP_HANDLE,
                 HANDLE_SIZE_OPTIONS,
                 DEFAULT_HANDLE_INDEX,
                 key="stamp_handle_size",
@@ -2748,47 +1829,109 @@ def _render_adjust_drawing_header(*, show_close: bool) -> None:
             )
 
 
-def _render_adjust_drawing_prompt() -> None:
+def _render_adjust_drawing_prompt(*, key: str = "open_adjust_drawing") -> None:
     st.markdown(
         '<span class="cutterlab-adjust-prompt" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
     st.button(
         LABEL_ADJUST_DRAWING_PROMPT,
-        key="open_adjust_drawing",
+        key=key,
+        type="secondary",
         use_container_width=True,
         on_click=_open_adjust_drawing,
     )
 
 
-def _render_stage_adjust_prompt() -> None:
-    """Lien discret sous la preview 3D — ouvre les réglages dans le panneau bas."""
-    if not _get_preview():
-        return
-    if st.session_state.get("adjust_drawing_open"):
-        return
+def _render_stage_adjust_cta(*, primary: bool = False) -> None:
     st.markdown(
-        '<span class="cutterlab-stage-adjust" aria-hidden="true"></span>',
+        '<span class="cutterlab-stage-adjust-cta" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
-    _render_adjust_drawing_prompt()
-
-
-def _render_panel_divider() -> None:
-    st.markdown(
-        '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
+    st.button(
+        LABEL_ADJUST_DRAWING,
+        key="open_adjust_drawing",
+        type="primary" if primary else "secondary",
+        use_container_width=True,
+        on_click=_open_adjust_drawing,
     )
 
 
-def _render_adjust_drawing_section(is_mobile: bool) -> None:
-    """Recadrage et détection — au-dessus des réglages outil quand ouvert."""
-    if not _configurator_ready():
+def _render_stage_shape_detection_issue() -> None:
+    """Photo sans contour — message dans la scène + CTA ajuster."""
+    st.markdown(
+        '<div class="cl-stage-shape-issue">'
+        '<p class="cl-stage-shape-issue-title">Forme non détectée</p>'
+        f'<p class="cl-stage-shape-issue-lead">{html.escape(CORRECTION_HINT)}</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    _render_stage_adjust_cta(primary=True)
+
+
+def _render_stage_generation_issue() -> None:
+    """Erreur de génération — message clair + ajuster si photo."""
+    err = str(st.session_state.get("last_gen_error") or "Erreur inconnue.")
+    st.markdown(
+        '<div class="cl-stage-shape-issue cl-stage-shape-issue--error">'
+        '<p class="cl-stage-shape-issue-title">Impossible de préparer l&apos;outil</p>'
+        f'<p class="cl-stage-shape-issue-lead">{html.escape(err)}</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    if st.session_state.get("source_type") != "svg":
+        _render_stage_adjust_cta(primary=True)
+
+
+def _render_stage_preview_controls(is_mobile: bool) -> None:
+    """Toggle vue interne + recadrage — sous la preview 3D."""
+    if not _get_preview():
+        return
+
+    is_photo = st.session_state.get("source_type") != "svg"
+    st.markdown(
+        '<span class="cutterlab-stage-preview-controls" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+
+    if st.session_state.get("adjust_drawing_open"):
+        _render_structure_toggle()
+        if is_photo:
+            st.button(
+                "Fermer l'ajustement",
+                key="close_stage_adjust_drawing",
+                type="secondary",
+                use_container_width=True,
+                on_click=_close_adjust_drawing,
+            )
+        return
+
+    if is_mobile or not is_photo:
+        _render_structure_toggle()
+        if is_photo:
+            _render_adjust_drawing_prompt(key="open_stage_adjust_drawing")
+        return
+
+    col_view, col_adjust = st.columns(2, gap="medium")
+    with col_view:
+        _render_structure_toggle()
+    with col_adjust:
+        _render_adjust_drawing_prompt(key="open_stage_adjust_drawing")
+
+
+def _render_adjust_drawing_drawer(is_mobile: bool) -> None:
+    """Recadrage et détection — tiroir entre la scène et le dock bas."""
+    if not _has_uploaded_motif():
         return
     if not st.session_state.get("adjust_drawing_open"):
         return
-    _render_panel_divider()
-    _render_adjust_drawing_header(show_close=True)
-    _render_advanced_settings(is_mobile)
+    with st.container(border=False):
+        st.markdown(
+            '<span class="cutterlab-adjust-drawer" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        _render_adjust_drawing_header(show_close=True)
+        _render_advanced_settings(is_mobile)
 
 
 def _render_advanced_settings(is_mobile: bool) -> None:
@@ -2857,21 +2000,38 @@ def _render_correction_controls(is_mobile: bool) -> None:
             st.caption("Forme détectée")
             try:
                 result = vectorize_cropped_image(pil_to_bgr(cropped_pil), settings)
-                preview_polys = _preview_polygons_for_session(
-                    result.polygons, contour_cleanup
-                )
-                _render_detected_shape_preview(
-                    result.cropped_bgr, preview_polys, max_side=shape_max
-                )
-                st.session_state.vector_contour_cleanup = contour_cleanup
-                _sync_raster_motif(result.polygons, crop_box, settings_fp)
-                return True
             except Exception:
                 st.markdown(
                     '<p class="cl-correction-empty">Aucune forme détectée</p>',
                     unsafe_allow_html=True,
                 )
                 return False
+
+            preview_polys = _preview_polygons_for_session(
+                result.polygons, contour_cleanup
+            )
+            display_polys = preview_polys or result.polygons
+            if not display_polys:
+                st.markdown(
+                    '<p class="cl-correction-empty">Aucune forme détectée</p>',
+                    unsafe_allow_html=True,
+                )
+                return False
+
+            _render_detected_shape_preview(
+                result.cropped_bgr, display_polys, max_side=shape_max
+            )
+
+            st.session_state.vector_contour_cleanup = contour_cleanup
+            try:
+                _sync_raster_motif(result.polygons, crop_box, settings_fp)
+            except Exception:
+                if preview_polys:
+                    try:
+                        _sync_raster_motif(preview_polys, crop_box, settings_fp)
+                    except Exception:
+                        pass
+            return True
 
         if is_mobile:
             with st.container(border=True):
@@ -3019,39 +2179,6 @@ def _build_params_from_session() -> tuple[Any, float, str | None, str | None, st
     )
 
 
-@st.fragment
-def _render_hero_preview(is_mobile: bool) -> None:
-    summary = _get_preview()
-    preview_height = (
-        PREVIEW_STAGE_HEIGHT_MOBILE if is_mobile else PREVIEW_STAGE_HEIGHT_DESKTOP
-    )
-    hero_classes = "cutterlab-hero-slot"
-    with st.container(border=True):
-        st.markdown(
-            f'<span class="{hero_classes}" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        if summary and (summary.mesh is not None or summary.preview_figure):
-            show_internal = bool(st.session_state.get("show_structure"))
-            _render_product_preview(
-                summary, show_internal=show_internal, height=preview_height
-            )
-            _render_structure_toggle()
-        elif st.session_state.get("last_gen_error"):
-            st.error(st.session_state.last_gen_error)
-        elif st.session_state.get("motif_unlocked"):
-            st.markdown(
-                '<p class="cutterlab-hero-loading">Création en cours…</p>',
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(
-                '<p class="cutterlab-hero-empty">'
-                "Importez un dessin pour créer votre outil</p>",
-                unsafe_allow_html=True,
-            )
-
-
 def _render_price_strip() -> None:
     summary = _get_preview()
     if not summary:
@@ -3066,73 +2193,47 @@ def _render_price_strip() -> None:
     )
 
 
-def _render_config_panel(
-    is_mobile: bool, *, before_pipeline: bool = False, after_pipeline: bool = False
-) -> None:
-    """Colonne configuration : outil, import, réglages, ajustement."""
-    if before_pipeline:
-        _render_tool_chips()
-        st.markdown(
-            '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
-        )
-        _render_import_bar()
-        if _has_uploaded_motif():
-            st.markdown(
-                '<div class="cutterlab-panel-divider"></div>', unsafe_allow_html=True
-            )
-            if _configurator_ready():
-                _render_adjust_drawing_section(is_mobile)
-            _render_quick_settings()
-        return
-
-    if after_pipeline:
-        return
-
-
-def _render_sticky_preview_column(is_mobile: bool) -> None:
-    """Colonne gauche desktop : preview + prix + commande."""
-    if not is_mobile:
-        st.markdown(
-            '<div class="cutterlab-preview-sticky-marker" aria-hidden="true"></div>',
-            unsafe_allow_html=True,
-        )
-    _render_hero_preview(is_mobile)
-    if _get_preview():
-        _render_price_strip()
-        _render_order_block()
-        _render_stl_download()
-
-
 def _submit_order(prenom: str, email: str) -> None:
-    """Enregistre la commande sur disque — uniquement après coordonnées client."""
-    (
-        params,
-        width_mm,
-        depth,
-        solidity,
-        stamp_mode,
-        relief,
-        handle_size,
-        fine_details,
-        _config_fp,
-    ) = _build_params_from_session()
-    order = create_tool_order(
-        product_type=st.session_state.product_type,
-        svg_bytes=st.session_state.motif_svg_bytes,
-        params=params,
-        width_mm=width_mm,
-        fine_details=fine_details,
-        source_type=st.session_state.source_type or "upload",
-        file_name=st.session_state.file_name or "motif",
-        depth=depth,
-        solidity=solidity,
-        stamp_mode=stamp_mode,
-        relief=relief,
-        handle_size=handle_size,
-    )
-    updated_config = update_order_customer(order.order_dir, prenom, email)
-    email_ok, email_msg = send_order_email(order.order_dir, updated_config)
-    st.session_state.saved_order_dir = order.order_dir
+    """Finalise une commande — réutilise le brouillon enregistré si possible."""
+    saved_dir = st.session_state.get("saved_order_dir")
+    order_dir: Path | None = None
+    if saved_dir:
+        candidate = Path(saved_dir)
+        config = load_order_config(candidate)
+        if config and config.get("status") == "draft":
+            order_dir = candidate
+
+    if order_dir is None:
+        (
+            params,
+            width_mm,
+            depth,
+            solidity,
+            stamp_mode,
+            relief,
+            handle_size,
+            fine_details,
+            _config_fp,
+        ) = _build_params_from_session()
+        order = create_tool_order(
+            product_type=st.session_state.product_type,
+            svg_bytes=st.session_state.motif_svg_bytes,
+            params=params,
+            width_mm=width_mm,
+            fine_details=fine_details,
+            source_type=st.session_state.source_type or "upload",
+            file_name=st.session_state.file_name or "motif",
+            depth=depth,
+            solidity=solidity,
+            stamp_mode=stamp_mode,
+            relief=relief,
+            handle_size=handle_size,
+        )
+        order_dir = order.order_dir
+
+    updated_config = update_order_customer(order_dir, prenom, email)
+    email_ok, email_msg = send_order_email(order_dir, updated_config)
+    st.session_state.saved_order_dir = str(order_dir)
     st.session_state.order_confirmed = True
     st.session_state.customer_prenom = prenom.strip()
     st.session_state.order_email_sent = email_ok
@@ -3180,8 +2281,7 @@ def _render_order_block() -> None:
         )
         if st.session_state.get("order_email_sent") is False:
             st.caption(
-                "⚠️ Notification interne non envoyée — "
-                "vérifiez la configuration e-mail (secrets SMTP)."
+                "Votre commande est enregistrée — nous vous recontactons très bientôt."
             )
         return
 
@@ -3199,8 +2299,19 @@ def _render_order_block() -> None:
         _order_dialog()
 
 
+def _render_panel_settings_group(is_mobile: bool) -> None:
+    """Réglages principaux — bloc visuellement délimité."""
+    with st.container(border=True):
+        st.markdown(
+            '<span class="cutterlab-panel-settings-group" aria-hidden="true"></span>'
+            '<p class="cutterlab-panel-section-title">Personnalisation</p>',
+            unsafe_allow_html=True,
+        )
+        _render_quick_settings(compact=True, stacked=is_mobile)
+
+
 def _render_structure_toggle() -> bool:
-    """Interrupteur vue produit / vue technique — sous la preview 3D."""
+    """Interrupteur vue produit / vue interne."""
     st.markdown(
         '<span class="cutterlab-structure-toggle" aria-hidden="true"></span>',
         unsafe_allow_html=True,
@@ -3233,27 +2344,10 @@ def _run_pipeline(is_mobile: bool) -> None:
         and full_fp != st.session_state.get("generated_fingerprint")
     )
     if needs_preview:
-        with st.spinner("Création de votre outil…"):
+        with st.spinner(_preparation_message()):
             _auto_preview()
     else:
         _auto_preview()
-
-
-def _run_instant_configurator(is_mobile: bool) -> None:
-    if is_mobile:
-        _render_config_panel(is_mobile, before_pipeline=True)
-        _run_pipeline(is_mobile)
-        _render_config_panel(is_mobile, after_pipeline=True)
-        _render_sticky_preview_column(is_mobile)
-    else:
-        left_col, right_col = st.columns([5, 7], gap="medium")
-        with right_col:
-            _render_config_panel(is_mobile, before_pipeline=True)
-        _run_pipeline(is_mobile)
-        with left_col:
-            _render_sticky_preview_column(is_mobile)
-        with right_col:
-            _render_config_panel(is_mobile, after_pipeline=True)
 
 
 def _build_tool_preview(
@@ -3357,7 +2451,7 @@ def _render_stl_download() -> None:
         unsafe_allow_html=True,
     )
     st.download_button(
-        "Télécharger le fichier 3D",
+        LABEL_DOWNLOAD_PRINT,
         data=stl_bytes,
         file_name="cutterlab.stl",
         mime="model/stl",
@@ -3417,38 +2511,26 @@ _HOME_INSPIRATIONS: tuple[_HomeInspiration, ...] = (
     _HomeInspiration("chevron", "🪵", "Bandes zigzag", "Tampon", "stamp", "chevron.svg"),
 )
 _HOME_INSPIRATION_BY_ID = {item.id: item for item in _HOME_INSPIRATIONS}
-_EXAMPLES_CARD_PREVIEW_PATH = config.EXAMPLES_DIR / "tampon.gif"
-_EXAMPLES_CARD_PREVIEW_URI: str | None = None
+_EXAMPLE_SVG_PREVIEW_URIS: dict[str, str] = {}
 
 
-def _media_mime(data: bytes) -> str:
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if data[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png"
-    return "application/octet-stream"
-
-
-def _example_card_preview_uri() -> str | None:
-    """Data URI du GIF tampon pour les cartes exemples (examples/tampon.gif)."""
-    global _EXAMPLES_CARD_PREVIEW_URI
-    if _EXAMPLES_CARD_PREVIEW_URI is not None:
-        return _EXAMPLES_CARD_PREVIEW_URI
-    path = _EXAMPLES_CARD_PREVIEW_PATH
-    if not path.is_file():
+def _example_svg_preview_uri(filename: str | None) -> str | None:
+    """Data URI SVG pour l'aperçu d'une carte exemple."""
+    if not filename:
         return None
-    data = path.read_bytes()
-    if len(data) < 64:
+    cached = _EXAMPLE_SVG_PREVIEW_URIS.get(filename)
+    if cached is not None:
+        return cached
+    path = config.EXAMPLES_DIR / filename
+    if not path.is_file() or path.suffix.lower() != ".svg":
         return None
-    mime = _media_mime(data)
-    if mime == "application/octet-stream":
+    try:
+        svg_text = path.read_text(encoding="utf-8")
+    except OSError:
         return None
-    _EXAMPLES_CARD_PREVIEW_URI = (
-        f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
-    )
-    return _EXAMPLES_CARD_PREVIEW_URI
+    uri = "data:image/svg+xml;charset=utf-8," + urllib.parse.quote(svg_text)
+    _EXAMPLE_SVG_PREVIEW_URIS[filename] = uri
+    return uri
 
 
 def _set_view(view: str) -> None:
@@ -3458,6 +2540,7 @@ def _set_view(view: str) -> None:
 def _start_creation(tool_id: str | None = None) -> None:
     """Bascule en mode création, en pré-sélectionnant un outil au besoin."""
     st.session_state.order_confirmed = False
+    st.session_state.panel_tool_switcher_open = False
     if tool_id:
         _apply_tool_selection(tool_id)
     st.session_state.app_view = _VIEW_CREATION
@@ -3465,6 +2548,7 @@ def _start_creation(tool_id: str | None = None) -> None:
 
 def _start_new_tool() -> None:
     """« Nouvel outil » : repart d'une création vierge."""
+    st.session_state.panel_tool_switcher_open = False
     st.session_state.file_key = None
     st.session_state.file_name = None
     st.session_state.file_bytes = None
@@ -3578,6 +2662,7 @@ def _load_order_for_reedit(order_dir: Path) -> bool:
 
 def _reedit_order(order_dir: Path) -> None:
     """Recharge un projet sauvegardé et ouvre la vue création."""
+    st.session_state.panel_tool_switcher_open = False
     if _load_order_for_reedit(order_dir):
         st.session_state.app_view = _VIEW_CREATION
     else:
@@ -3640,24 +2725,50 @@ def _render_topnav() -> None:
     view = st.session_state.get("app_view", _VIEW_HOME)
     bar = st.container(border=False)
     with bar:
+        topnav_cls = "cl-topnav cl-topnav--creation" if view == _VIEW_CREATION else "cl-topnav"
         st.markdown(
-            '<span class="cl-topnav" aria-hidden="true"></span>',
+            f'<span class="{topnav_cls}" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
         c_logo, c_nav = st.columns([1, 1], gap="medium")
         with c_logo:
-            st.markdown(
-                f'<span class="cl-brand-wrap" aria-hidden="true"></span>'
-                f'<div class="sa-logo">{config.APP_TITLE}</div>',
-                unsafe_allow_html=True,
-            )
-            st.button(
-                "\u200b",
-                key="nav_brand",
-                type="tertiary",
-                on_click=_set_view,
-                args=(_VIEW_HOME,),
-            )
+            if view == _VIEW_CREATION:
+                tool = get_tool_by_id(
+                    st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
+                )
+                tool_label = html.escape(tool.label if tool else "Outil")
+                st.markdown(
+                    '<span class="cl-brand-wrap sa-topnav-creation-marker" '
+                    'aria-hidden="true"></span>'
+                    '<div class="sa-topnav-creation">'
+                    '<span class="sa-topnav-back-hint" aria-hidden="true">'
+                    "← Tous les outils</span>"
+                    '<span class="sa-topnav-tool-sep" aria-hidden="true">·</span>'
+                    f'<span class="sa-topnav-tool-title">{tool_label}</span>'
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+                st.button(
+                    "\u200b",
+                    key="creation_back",
+                    type="tertiary",
+                    on_click=_set_view,
+                    args=(_VIEW_HOME,),
+                    help="Tous les outils",
+                )
+            else:
+                st.markdown(
+                    f'<span class="cl-brand-wrap" aria-hidden="true"></span>'
+                    f'<div class="sa-logo">{config.APP_TITLE}</div>',
+                    unsafe_allow_html=True,
+                )
+                st.button(
+                    "\u200b",
+                    key="nav_brand",
+                    type="tertiary",
+                    on_click=_set_view,
+                    args=(_VIEW_HOME,),
+                )
         with c_nav:
             st.markdown(
                 '<span class="sa-nav-actions" aria-hidden="true"></span>',
@@ -3706,15 +2817,22 @@ def _home_product_card_html(
     title: str,
     description: str,
     soon: bool = False,
-    preview_media: bool = False,
     preview_uri: str | None = None,
     preview_alt: str = "",
+    action_hint_label: str | None = None,
 ) -> str:
     """Carte produit accueil — même structure pour actif et bientôt."""
-    soon_cls = " sa-product-card--soon" if soon else ""
-    if preview_media:
-        visual = '<div class="sa-product-visual sa-product-visual--media" aria-hidden="true"></div>'
-    elif preview_uri:
+    soon_cls = " sa-product-card--soon" if soon else " sa-product-card--action"
+    soon_badge = (
+        '<span class="sa-product-soon-badge">Bientôt</span>' if soon else ""
+    )
+    action_hint = (
+        f'<span class="sa-product-action-hint" aria-hidden="true">'
+        f"{html.escape(action_hint_label)}</span>"
+        if action_hint_label
+        else ""
+    )
+    if preview_uri:
         visual = (
             '<div class="sa-product-visual sa-product-visual--media">'
             f'<img src="{preview_uri}" alt="{html.escape(preview_alt)}" '
@@ -3725,9 +2843,11 @@ def _home_product_card_html(
         visual = f'<div class="sa-product-visual">{icon}</div>'
     return (
         f'<div class="sa-product-card{soon_cls}">'
+        f"{soon_badge}"
         f"{visual}"
         f'<p class="sa-product-title">{html.escape(title)}</p>'
         f'<p class="sa-product-desc">{html.escape(description)}</p>'
+        f"{action_hint}"
         f"</div>"
     )
 
@@ -3743,25 +2863,26 @@ def _open_home_inspiration(insp_id: str) -> None:
     st.session_state.app_view = _VIEW_CREATION
 
 
-def _render_example_card(
-    item: _HomeInspiration, *, col, preview_media: bool
-) -> None:
-    """Carte exemple cliquable — même style que les cartes outils."""
+def _render_example_card(item: _HomeInspiration, *, col) -> None:
+    """Carte exemple cliquable — aperçu SVG du motif."""
+    preview_uri = _example_svg_preview_uri(item.filename)
     with col:
         card = _home_product_card_html(
             icon=item.icon,
             title=item.title,
             description=item.kind,
-            preview_media=preview_media,
+            preview_uri=preview_uri,
+            preview_alt=item.title,
+            action_hint_label="Essayer",
         )
         st.markdown(
-            f'<div class="sa-product-card-slot sa-example-{item.id}">{card}</div>',
+            f'<div class="sa-product-card-slot sa-example-card sa-example-{item.id}">{card}</div>',
             unsafe_allow_html=True,
         )
         st.button(
-            item.title,
+            "\u200b",
             key=f"home_insp_{item.id}",
-            type="secondary",
+            type="tertiary",
             use_container_width=True,
             on_click=_open_home_inspiration,
             args=(item.id,),
@@ -3769,8 +2890,6 @@ def _render_example_card(
 
 
 def _render_home_inspirations(is_mobile: bool) -> None:
-    preview_uri = _example_card_preview_uri()
-    preview_media = preview_uri is not None
     st.markdown(
         '<div class="sa-home-examples">'
         '<h2 class="sa-home-section-title">Exemples &amp; inspirations</h2>'
@@ -3779,18 +2898,6 @@ def _render_home_inspirations(is_mobile: bool) -> None:
         "</p></div>",
         unsafe_allow_html=True,
     )
-    if preview_uri:
-        st.markdown(
-            "<style>"
-            '[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) '
-            ".sa-product-visual--media {"
-            f"background-image: url({json.dumps(preview_uri)});"
-            "background-size: cover; background-position: center; "
-            "background-repeat: no-repeat;"
-            "}"
-            "</style>",
-            unsafe_allow_html=True,
-        )
     st.markdown(
         '<span class="sa-home-examples-grid" aria-hidden="true"></span>',
         unsafe_allow_html=True,
@@ -3800,77 +2907,95 @@ def _render_home_inspirations(is_mobile: bool) -> None:
         row_items = _HOME_INSPIRATIONS[row_start : row_start + per_row]
         cols = st.columns(per_row, gap="medium")
         for col_idx, item in enumerate(row_items):
-            _render_example_card(item, col=cols[col_idx], preview_media=preview_media)
+            _render_example_card(item, col=cols[col_idx])
 
 
 def _render_product_card(tool, *, col) -> None:
-    """Carte produit cliquable — grille type StickerApp."""
+    """Carte produit — cliquable si disponible, badge « Bientôt » sinon."""
+    soon = not tool.available
     with col:
         card = _home_product_card_html(
             icon=tool.icon,
             title=tool.label,
             description=tool.short_description,
-            soon=not tool.available,
+            soon=soon,
+            action_hint_label="Choisir" if not soon else None,
         )
+        slot_cls = " sa-product-card-slot--soon" if soon else ""
         st.markdown(
-            f'<div class="sa-product-card-slot sa-product-{tool.id}">{card}</div>',
+            f'<div class="sa-product-card-slot sa-product-{tool.id}{slot_cls}">{card}</div>',
             unsafe_allow_html=True,
         )
-        if not tool.available:
-            return
         st.button(
-            tool.label,
+            "\u200b",
             key=f"home_tool_{tool.id}",
-            type="secondary",
+            type="tertiary",
             use_container_width=True,
+            disabled=soon,
             on_click=_start_creation,
             args=(tool.id,),
         )
+
+
+def _render_home_tool_grid(tools: tuple, *, per_row: int, grid_marker: str) -> None:
+    """Grille de cartes outils (disponibles ou prochainement)."""
+    if not tools:
+        return
+    st.markdown(
+        f'<span class="{grid_marker}" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+    tool_list = list(tools)
+    for row_start in range(0, len(tool_list), per_row):
+        cols = st.columns(per_row, gap="medium")
+        for col_idx, tool in enumerate(tool_list[row_start : row_start + per_row]):
+            _render_product_card(tool, col=cols[col_idx])
 
 
 # ── Vue d'accueil ────────────────────────────────────────────────────────────
 
 
 def home_view(is_mobile: bool) -> None:
-    """Accueil type StickerApp : titre + grille produits."""
+    """Accueil : titre + outils disponibles + prochainement + exemples."""
     st.markdown(
         '<div class="sa-page-head">'
         "<h1>Créez vos outils</h1>"
-        f'<p class="sa-lead">{config.APP_CAPTION}</p>'
+        '<p class="sa-lead">'
+        "Transformez votre dessin en un vrai outil pour l'atelier — "
+        '<span class="sa-lead-tail">simple, sur mesure, prêt à modeler la\u00a0terre.</span>'
+        "</p>"
         "</div>",
         unsafe_allow_html=True,
     )
-
     st.markdown(
-        '<span class="sa-home-tools" aria-hidden="true"></span>',
+        '<p class="sa-home-tools-label">Choisissez un type d&apos;outil</p>',
         unsafe_allow_html=True,
     )
 
-    per_row = 2 if is_mobile else 3
-    for row_start in range(0, len(TOOL_OPTIONS), per_row):
-        cols = st.columns(per_row, gap="medium")
-        for col_idx, tool in enumerate(TOOL_OPTIONS[row_start : row_start + per_row]):
-            _render_product_card(tool, col=cols[col_idx])
+    available = tuple(t for t in TOOL_OPTIONS if t.available)
+    coming_soon = tuple(t for t in TOOL_OPTIONS if not t.available)
+    per_row_soon = 2 if is_mobile else 3
+
+    _render_home_tool_grid(
+        available,
+        per_row=2,
+        grid_marker="sa-home-tools",
+    )
+
+    if coming_soon:
+        st.markdown(
+            '<div class="sa-home-tools-soon-head">'
+            '<p class="sa-home-tools-soon-label">Prochainement</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        _render_home_tool_grid(
+            coming_soon,
+            per_row=per_row_soon,
+            grid_marker="sa-home-tools-soon",
+        )
 
     _render_home_inspirations(is_mobile)
-
-    # Styles home en dernier — priorité sur les styles Streamlit (emotion)
-    st.markdown(
-        """
-<style>
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
-  flex: 1 1 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
-  max-width: none !important;
-}
-</style>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 # ── Vue création : scène centrale + panneau de contrôle bas ──────────────────
@@ -3887,17 +3012,15 @@ def _render_stage_preview(is_mobile: bool) -> None:
         _render_product_preview(
             summary, show_internal=show_internal, height=preview_height
         )
-        _render_structure_toggle()
-        _render_stage_adjust_prompt()
+        _render_stage_preview_controls(is_mobile)
+    elif _photo_needs_shape_help():
+        _render_stage_shape_detection_issue()
     elif st.session_state.get("last_gen_error"):
-        st.error(st.session_state.last_gen_error)
+        _render_stage_generation_issue()
         if not _has_uploaded_motif():
             _render_stage_upload()
-    elif st.session_state.get("motif_unlocked") or _has_uploaded_motif():
-        st.markdown(
-            '<p class="cutterlab-stage-hint">Création en cours…</p>',
-            unsafe_allow_html=True,
-        )
+    elif st.session_state.get("motif_unlocked"):
+        _render_stage_loading()
     else:
         _render_stage_upload()
 
@@ -3912,16 +3035,20 @@ def _apply_panel_tool() -> None:
     for tool in TOOL_OPTIONS:
         if tool.available and _panel_tool_label(tool) == label:
             _apply_tool_selection(tool.id)
+            st.session_state.panel_tool_switcher_open = False
             return
 
 
-def _render_compact_tool_selector() -> None:
-    """Sélecteur d'outil compact (outils disponibles uniquement).
+def _open_panel_tool_switcher() -> None:
+    st.session_state.panel_tool_switcher_open = True
 
-    L'état du widget est resynchronisé à chaque run sur ``selected_tool_id`` :
-    une sélection faite ailleurs (carte d'accueil, « Nouvel outil ») reste
-    prioritaire, et le callback applique les changements faits ici.
-    """
+
+def _close_panel_tool_switcher() -> None:
+    st.session_state.panel_tool_switcher_open = False
+
+
+def _render_compact_tool_selector() -> None:
+    """Outil courant repliable — selectbox seulement sur « Changer d'outil »."""
     available = [tool for tool in TOOL_OPTIONS if tool.available]
     ids = [tool.id for tool in available]
     labels = [_panel_tool_label(tool) for tool in available]
@@ -3929,11 +3056,42 @@ def _render_compact_tool_selector() -> None:
     current = st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
     if current not in ids:
         current = ids[0]
+    tool = get_tool_by_id(current)
+    tool_heading = _panel_tool_label(tool) if tool else "Outil"
+
+    if not st.session_state.get("panel_tool_switcher_open"):
+        st.markdown(
+            '<span class="cutterlab-panel-tool-summary-marker" aria-hidden="true"></span>'
+            '<div class="cutterlab-panel-tool-summary">'
+            f'<span class="cutterlab-panel-tool-current">{html.escape(tool_heading)}</span>'
+            '<span class="cutterlab-panel-tool-change-hint" aria-hidden="true">'
+            "Changer d&apos;outil →"
+            "</span></div>",
+            unsafe_allow_html=True,
+        )
+        st.button(
+            "\u200b",
+            key="open_panel_tool_switcher",
+            type="tertiary",
+            on_click=_open_panel_tool_switcher,
+        )
+        return
+
     st.session_state["panel_tool_select"] = label_by_id[current]
-    st.markdown(
-        '<p class="cutterlab-panel-section-title">Outil</p>',
-        unsafe_allow_html=True,
-    )
+    head_c, close_c = st.columns([5, 1], gap="small")
+    with head_c:
+        st.markdown(
+            '<p class="cutterlab-panel-section-title">Changer d&apos;outil</p>',
+            unsafe_allow_html=True,
+        )
+    with close_c:
+        st.button(
+            "Fermer",
+            key="close_panel_tool_switcher",
+            type="tertiary",
+            use_container_width=True,
+            on_click=_close_panel_tool_switcher,
+        )
     st.selectbox(
         "Outil",
         labels,
@@ -3952,15 +3110,8 @@ def _render_panel_inputs(is_mobile: bool) -> None:
         '<span class="cutterlab-panel-row cutterlab-panel-row-inputs"></span>',
         unsafe_allow_html=True,
     )
-    if is_mobile:
-        _render_compact_tool_selector()
-        _render_adjust_drawing_section(is_mobile)
-        _render_quick_settings(compact=True)
-        return
-
     _render_compact_tool_selector()
-    _render_adjust_drawing_section(is_mobile)
-    _render_quick_settings(compact=True)
+    _render_panel_settings_group(is_mobile)
 
 
 def _render_panel_actions(is_mobile: bool) -> None:
@@ -3993,27 +3144,7 @@ def _render_panel_actions(is_mobile: bool) -> None:
 
 
 def creation_view(is_mobile: bool) -> None:
-    """Mode création : retour discret, scène centrale, dock bas."""
-    tool = get_tool_by_id(st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID))
-    tool_label = tool.label if tool else "Outil"
-
-    with st.container(border=False):
-        st.markdown('<span class="sa-creation-head"></span>', unsafe_allow_html=True)
-        back_c, title_c = st.columns([1, 4] if not is_mobile else [1, 2])
-        with back_c:
-            st.markdown('<span class="sa-back-link"></span>', unsafe_allow_html=True)
-            st.button(
-                "← Tous les outils",
-                key="creation_back",
-                on_click=_set_view,
-                args=(_VIEW_HOME,),
-            )
-        with title_c:
-            st.markdown(
-                f'<p class="sa-creation-title">{tool_label}</p>',
-                unsafe_allow_html=True,
-            )
-
+    """Mode création : scène centrale, dock bas (contexte outil dans la topnav)."""
     _sync_upload_from_session()
     if _has_uploaded_motif():
         _run_pipeline(is_mobile)
@@ -4024,6 +3155,9 @@ def creation_view(is_mobile: bool) -> None:
             unsafe_allow_html=True,
         )
         _render_stage_preview(is_mobile)
+
+    if _has_uploaded_motif():
+        _render_adjust_drawing_drawer(is_mobile)
 
     if _has_uploaded_motif():
         with st.container(border=False):
@@ -4042,110 +3176,210 @@ def creation_view(is_mobile: bool) -> None:
 
 
 def _format_created_at(iso: str) -> str:
+    """Date lisible pour la galerie — ex. « 11 juin 2026 · 12h24 »."""
     if not iso:
         return "—"
-    return iso.replace("T", " ")[:16]
+    months = (
+        "janv.",
+        "févr.",
+        "mars",
+        "avr.",
+        "mai",
+        "juin",
+        "juil.",
+        "août",
+        "sept.",
+        "oct.",
+        "nov.",
+        "déc.",
+    )
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone()
+        month = months[dt.month - 1]
+        return f"{dt.day} {month} {dt.year} · {dt.hour:02d}h{dt.minute:02d}"
+    except ValueError:
+        return iso.replace("T", " ")[:16]
+
+
+def _gallery_motif_label(file_name: str) -> str:
+    """Nom affiché du dessin — sans extension ni chemin."""
+    stem = Path(file_name).stem if file_name else "motif"
+    label = stem.replace("_", " ").replace("-", " ").strip()
+    return label or "Motif"
+
+
+def _gallery_print_file_name(item: OrderHistoryItem) -> str:
+    """Nom de fichier téléchargé — lisible, sans identifiant technique."""
+    slug = re.sub(r"[^\w\-]+", "-", _gallery_motif_label(item.file_name), flags=re.UNICODE)
+    slug = re.sub(r"-+", "-", slug).strip("-").lower() or "motif"
+    kind = "emporte-piece" if item.product_type == "cutter" else "tampon"
+    return f"{kind}-{slug}.stl"
 
 
 def _gallery_status_label(status: str) -> str:
     labels = {
-        "ordered": "Commandé",
-        "draft": "Brouillon",
+        "ordered": GALLERY_STATUS_ORDERED,
+        "draft": GALLERY_STATUS_SAVED,
     }
     return labels.get(status, status.replace("_", " ").capitalize())
 
 
-def _render_gallery_card(item: OrderHistoryItem) -> None:
-    status_label = _gallery_status_label(item.status)
-    watertight_hint = " · Prêt à imprimer" if item.watertight else ""
+def _gallery_preview_visual(item: OrderHistoryItem) -> str:
+    """Aperçu intégré à la carte — image ou icône produit."""
+    if item.preview_path and item.preview_path.is_file():
+        data = base64.b64encode(item.preview_path.read_bytes()).decode("ascii")
+        return (
+            '<div class="cl-gallery-visual cl-gallery-visual--media">'
+            f'<img src="data:image/png;base64,{data}" alt="" '
+            'loading="lazy" decoding="async" />'
+            "</div>"
+        )
+    tool = get_tool_by_product_type(item.product_type)
+    icon = html.escape(tool.icon if tool else "◇")
+    return f'<div class="cl-gallery-visual">{icon}</div>'
 
-    with st.container(border=True):
-        st.markdown(
-            '<span class="cl-gallery-card" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
+
+def _gallery_card_html(item: OrderHistoryItem) -> str:
+    """Carte galerie — même pattern cliquable que l'accueil."""
+    status_label = _gallery_status_label(item.status)
+    watertight_hint = f" · {GALLERY_READY_TO_PRINT}" if item.watertight else ""
+    motif_label = html.escape(_gallery_motif_label(item.file_name))
+    product_line = html.escape(f"{item.product_label} · {item.width_mm:.0f} mm")
+    meta = (
+        f"{html.escape(_format_created_at(item.created_at))} · "
+        f"{html.escape(status_label)}{html.escape(watertight_hint)}"
+    )
+    return (
+        '<div class="cl-gallery-card cl-gallery-card--action">'
+        f"{_gallery_preview_visual(item)}"
+        f'<div class="cl-gallery-card-copy">'
+        f'<p class="cl-gallery-card-title">{motif_label}</p>'
+        f'<p class="cl-gallery-card-meta">{product_line}<br>{meta}</p>'
+        f"</div>"
+        f'<span class="cl-gallery-action-hint" aria-hidden="true">'
+        f"{html.escape(GALLERY_ACTION_EDIT)}</span>"
+        f"</div>"
+    )
+
+
+def _render_gallery_card(item: OrderHistoryItem) -> None:
+    st.markdown(
+        f'<div class="sa-gallery-card-slot">{_gallery_card_html(item)}</div>',
+        unsafe_allow_html=True,
+    )
+    st.button(
+        "\u200b",
+        key=f"gallery_edit_{item.order_id}",
+        type="tertiary",
+        on_click=_reedit_order,
+        args=(item.order_dir,),
+    )
+    st.markdown(
+        '<span class="cl-gallery-download" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+    model_path = item.order_dir / "model.stl"
+    if model_path.is_file():
+        st.download_button(
+            LABEL_DOWNLOAD_PRINT,
+            data=model_path.read_bytes(),
+            file_name=_gallery_print_file_name(item),
+            mime="model/stl",
+            key=f"gallery_dl_{item.order_id}",
+            use_container_width=True,
         )
-        if item.preview_path and item.preview_path.is_file():
-            st.image(str(item.preview_path), use_container_width=True)
-        else:
-            st.markdown(
-                '<div class="cl-gallery-thumb" aria-hidden="true">🧩</div>',
-                unsafe_allow_html=True,
-            )
-        st.markdown(
-            f'<div class="cl-gallery-card-copy">'
-            f'<p class="cl-gallery-card-title">{item.product_label} · {item.width_mm:.0f} mm</p>'
-            f'<p class="cl-gallery-card-meta">{_format_created_at(item.created_at)} · '
-            f"{status_label}{watertight_hint}</p>"
-            f"</div>",
-            unsafe_allow_html=True,
+    else:
+        st.button(
+            LABEL_DOWNLOAD_PRINT,
+            key=f"gallery_dl_{item.order_id}",
+            disabled=True,
+            use_container_width=True,
         )
-        st.markdown(
-            '<span class="cl-gallery-actions" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        actions = st.columns(2, gap="small")
-        with actions[0]:
-            st.button(
-                "Rééditer",
-                key=f"gallery_edit_{item.order_id}",
-                type="primary",
-                use_container_width=True,
-                on_click=_reedit_order,
-                args=(item.order_dir,),
-            )
-        with actions[1]:
-            model_path = item.order_dir / "model.stl"
-            if model_path.is_file():
-                st.download_button(
-                    "Fichier 3D",
-                    data=model_path.read_bytes(),
-                    file_name=f"{item.order_id}.stl",
-                    mime="model/stl",
-                    key=f"gallery_dl_{item.order_id}",
-                    use_container_width=True,
-                )
-            else:
-                st.button(
-                    "Fichier 3D",
-                    key=f"gallery_dl_{item.order_id}",
-                    disabled=True,
-                    use_container_width=True,
-                )
 
 
 def gallery_view(is_mobile: bool) -> None:
     """Vue galerie — grille de projets sauvegardés."""
+    load_error = False
     try:
         orders = list_orders(limit=24)
     except Exception:
         orders = []
+        load_error = True
 
     count_label = f"{len(orders)} projet{'s' if len(orders) != 1 else ''}"
-    st.markdown(
-        '<div class="sa-page-head">'
+    lead_html = html.escape(GALLERY_LEAD)
+    if orders:
+        lead_html = f"{lead_html} · {count_label}"
+    page_head = (
+        '<div class="sa-page-head cl-gallery-page-head">'
         "<h1>Mes projets</h1>"
-        f'<p class="sa-lead">Retrouvez, rééditez et téléchargez vos créations'
-        f'{" · " + count_label if orders else ""}.</p>'
-        "</div>",
-        unsafe_allow_html=True,
+        f'<p class="sa-lead">{lead_html}</p>'
+        "</div>"
     )
 
-    if not orders:
+    if load_error:
+        st.markdown(page_head, unsafe_allow_html=True)
         st.markdown(
-            '<div class="cl-gallery-empty">'
-            "<p><strong>Aucun projet pour le moment</strong></p>"
-            "<p>Créez votre premier outil — il apparaîtra ici après génération.</p>"
+            '<div class="cl-gallery-notice cl-gallery-notice--error">'
+            f"<p><strong>{html.escape(GALLERY_LOAD_ERROR_TITLE)}</strong></p>"
+            f"<p>{html.escape(GALLERY_LOAD_ERROR_BODY)}</p>"
             "</div>",
             unsafe_allow_html=True,
         )
         st.button(
-            "Commencer une création",
+            GALLERY_CTA_START,
+            type="primary",
+            key="gallery_error_cta",
+            use_container_width=is_mobile,
+            on_click=_start_new_tool,
+        )
+        return
+
+    if not orders:
+        st.markdown(page_head, unsafe_allow_html=True)
+        st.markdown(
+            '<div class="cl-gallery-empty">'
+            f"<p><strong>{html.escape(GALLERY_EMPTY_TITLE)}</strong></p>"
+            f"<p>{html.escape(GALLERY_EMPTY_BODY)}</p>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        st.button(
+            GALLERY_CTA_START,
             type="primary",
             key="gallery_empty_cta",
             use_container_width=is_mobile,
             on_click=_start_new_tool,
         )
         return
+
+    if is_mobile:
+        st.markdown(page_head, unsafe_allow_html=True)
+        st.button(
+            GALLERY_CTA_NEW,
+            type="primary",
+            key="gallery_new_cta",
+            use_container_width=True,
+            on_click=_start_new_tool,
+        )
+    else:
+        st.markdown(
+            '<span class="cl-gallery-head-row" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        head_col, cta_col = st.columns([4, 1], gap="medium")
+        with head_col:
+            st.markdown(page_head, unsafe_allow_html=True)
+        with cta_col:
+            st.button(
+                GALLERY_CTA_NEW,
+                type="primary",
+                key="gallery_new_cta",
+                use_container_width=True,
+                on_click=_start_new_tool,
+            )
 
     st.markdown(
         '<span class="sa-gallery-grid" aria-hidden="true"></span>',

@@ -82,6 +82,7 @@ class OrderHistoryItem:
     created_at: str
     product_type: str
     product_label: str
+    file_name: str
     width_mm: float
     status: str
     watertight: bool
@@ -270,6 +271,88 @@ def save_order_bundle(
     return SavedOrder(order_id=order_id, order_dir=order_dir, estimate=estimate)
 
 
+def refresh_order_bundle(
+    order_dir: Path,
+    *,
+    stl_bytes: bytes,
+    svg_bytes: bytes,
+    preview_figure,
+    config: dict,
+) -> None:
+    """Met à jour les fichiers d'un dossier commande existant."""
+    (order_dir / "model.stl").write_bytes(stl_bytes)
+    (order_dir / "source.svg").write_bytes(svg_bytes)
+    preview_ok = save_preview_png(preview_figure, order_dir / "preview.png")
+    config["preview_png_saved"] = preview_ok
+    with open(order_dir / "config.json", "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
+
+
+def persist_draft_order(
+    *,
+    preview: GenerationSummary,
+    svg_bytes: bytes,
+    product_type: str,
+    source_type: str,
+    file_name: str,
+    fine_details: bool,
+    tool_settings: dict,
+    existing_order_dir: Path | str | None = None,
+) -> Path:
+    """
+    Enregistre ou met à jour un brouillon projet dans data/orders/.
+    Appelé après chaque aperçu réussi — alimente « Mes projets ».
+    """
+    if preview.mesh is None or preview.info is None or not preview.stl_bytes:
+        raise RuntimeError("Aperçu incomplet — brouillon non enregistré.")
+
+    order_dir: Path | None = None
+    created_at: str | None = None
+    if existing_order_dir:
+        candidate = Path(existing_order_dir)
+        existing = load_order_config(candidate)
+        if existing and existing.get("status") == "draft":
+            order_dir = candidate
+            created_at = existing.get("created_at")
+
+    order_id = order_dir.name if order_dir else generate_order_id()
+    config = build_order_config(
+        order_id=order_id,
+        product_type=product_type,
+        source_type=source_type,
+        file_name=file_name,
+        height_mm=preview.height_mm,
+        fine_details=fine_details,
+        estimate=preview.estimate,
+        tool_settings=tool_settings,
+        watertight=preview.watertight,
+        mode_label=preview.mode_label,
+        strength_label=preview.strength_label,
+        shape_count=preview.shape_count,
+    )
+    if created_at:
+        config["created_at"] = created_at
+
+    if order_dir is None:
+        saved = save_order_bundle(
+            order_id=order_id,
+            stl_bytes=preview.stl_bytes,
+            svg_bytes=svg_bytes,
+            preview_figure=preview.preview_figure,
+            config=config,
+        )
+        return saved.order_dir
+
+    refresh_order_bundle(
+        order_dir,
+        stl_bytes=preview.stl_bytes,
+        svg_bytes=svg_bytes,
+        preview_figure=preview.preview_figure,
+        config=config,
+    )
+    return order_dir
+
+
 def update_order_customer(order_dir: Path, prenom: str, email: str) -> dict:
     """Met à jour config.json avec les coordonnées client."""
     config_path = order_dir / "config.json"
@@ -320,6 +403,7 @@ def list_orders(limit: int = 20) -> list[OrderHistoryItem]:
                 created_at=config.get("created_at", ""),
                 product_type=config.get("product_type", ""),
                 product_label=product_type_label(config.get("product_type", "")),
+                file_name=config.get("file_name") or "motif",
                 width_mm=float(config.get("width_mm", 0)),
                 status=config.get("status", "draft"),
                 watertight=bool(config.get("watertight", False)),

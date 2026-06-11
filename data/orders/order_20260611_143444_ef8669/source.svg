@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <path fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"
+    d="M100 175 C55 150 25 110 35 70 C45 30 75 20 100 35 C125 20 155 30 165 70 C175 110 145 150 100 175 Z
+       M100 35 L100 175 M100 55 C80 70 65 95 70 120 M100 55 C120 70 135 95 130 120"/>
+</svg>
