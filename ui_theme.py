@@ -155,10 +155,13 @@ PROJECTS_UNAVAILABLE_MSG = PROJECTS_DISABLED_MSG
 CREATE_PAGE_TITLE = "Créez un emporte-pièce ou un tampon sur mesure"
 CREATE_PAGE_LEAD = (
     "Importez un dessin, vérifiez le contour détecté, personnalisez votre outil, "
-    "puis envoyez une demande de commande. Chaque fichier est vérifié avant impression."
+    "puis envoyez une demande de commande. Chaque demande est vérifiée manuellement "
+    "avant fabrication. Nous préparons le fichier de fabrication en interne après "
+    "vérification de votre dessin. Aucun paiement n'est demandé maintenant."
 )
 CREATE_MVP_BANNER_MSG = (
-    "Version de test — chaque demande est vérifiée manuellement avant impression."
+    "Version de test — chaque demande est vérifiée manuellement avant fabrication. "
+    "Aucun paiement n'est demandé maintenant."
 )
 CREATE_HOW_IT_WORKS_TITLE = "Comment ça marche ?"
 CREATE_HOW_IT_WORKS_STEPS = (
@@ -166,7 +169,7 @@ CREATE_HOW_IT_WORKS_STEPS = (
     "Importez un dessin, une photo ou un SVG.",
     "Vérifiez le contour détecté.",
     "Ajustez la taille et les options utiles.",
-    "Envoyez une demande : nous vérifions le fichier avant impression.",
+    "Envoyez une demande : nous vérifions le dessin et préparons la fabrication en interne.",
 )
 CREATE_TOOLS_AVAILABLE_LABEL = "Disponibles maintenant"
 CREATE_TOOLS_SOON_LABEL = "Bientôt"
@@ -184,21 +187,33 @@ PREVIEW_STATUS_READY = (
 
 ORDER_CTA_LABEL = "Envoyer une demande de commande"
 ORDER_DIALOG_TITLE = "Demande de commande"
+ORDER_DIALOG_LEAD = (
+    "Indiquez vos coordonnées pour envoyer votre demande. "
+    "Chaque demande est vérifiée manuellement avant fabrication. "
+    "Aucun paiement n'est demandé maintenant."
+)
+ORDER_PRICE_DISCLAIMER = (
+    "Estimation indicative — aucun paiement n'est demandé maintenant."
+)
 ORDER_CONFIRMED_MSG = (
     "Merci ! Votre demande a bien été envoyée. "
-    "Nous vérifions votre fichier avant de vous recontacter."
+    "Nous vous recontactons par e-mail après vérification de votre fichier."
 )
 ORDER_CONFIRMED_EMAIL_FALLBACK = (
-    "Votre demande est enregistrée — nous vérifions votre fichier "
-    "avant de vous recontacter."
+    "Votre demande est enregistrée — nous vous recontactons par e-mail "
+    "après vérification de votre fichier."
 )
-ORDER_MVP_VERIFY_LEAD = "Votre demande sera vérifiée avant impression."
+ORDER_MVP_VERIFY_LEAD = (
+    "Chaque demande est vérifiée manuellement avant fabrication."
+)
 ORDER_MVP_FOLLOWUP_LEAD = (
-    "Nous vous recontactons si un ajustement est nécessaire."
+    "Si votre dessin pose problème, nous vous recontactons avant impression."
 )
 ORDER_MVP_TRUST_MSG = (
-    "Votre fichier sera vérifié avant impression. "
-    "Si un ajustement est nécessaire, nous vous contacterons avant fabrication."
+    "Chaque demande est vérifiée manuellement avant fabrication. "
+    "Si votre dessin pose problème, nous vous recontactons avant impression. "
+    "Nous préparons le fichier de fabrication en interne après vérification "
+    "de votre dessin."
 )
 PREVIEW_STATUS_READY_MVP = (
     "Aperçu prêt — vérifiez la forme, puis envoyez votre demande de commande."
@@ -435,6 +450,13 @@ h1 {
 .cutterlab-hero-price .price-meta {
   font-size: 0.9rem;
   color: var(--cl-muted);
+}
+.cutterlab-hero-price .price-disclaimer {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--cl-muted);
+  margin-top: 0.35rem;
+  line-height: 1.45;
 }
 .cutterlab-adjust-prompt [data-testid="stButton"] button {
   background: transparent !important;

@@ -157,6 +157,8 @@ from ui_theme import (
     PREVIEW_STATUS_READY,
     ORDER_CTA_LABEL,
     ORDER_DIALOG_TITLE,
+    ORDER_DIALOG_LEAD,
+    ORDER_PRICE_DISCLAIMER,
     ORDER_CONFIRMED_MSG,
     ORDER_CONFIRMED_EMAIL_FALLBACK,
     ORDER_MVP_TRUST_MSG,
@@ -2765,6 +2767,7 @@ def _render_price_strip() -> None:
         f'<div class="cutterlab-hero-price">'
         f'<span class="price-value">{format_price(summary.price_eur)}</span>'
         f'<span class="price-meta">{summary.width_mm:.0f} mm · {delivery}</span>'
+        f'<span class="price-disclaimer">{html.escape(ORDER_PRICE_DISCLAIMER)}</span>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2848,10 +2851,7 @@ def _submit_order(prenom: str, email: str) -> None:
 @st.dialog(ORDER_DIALOG_TITLE)
 def _order_dialog() -> None:
     """Pop-up prénom + e-mail avant enregistrement dans data/orders."""
-    st.markdown(
-        "Indiquez vos coordonnées pour envoyer votre demande. "
-        "Nous vérifions chaque fichier avant de vous recontacter."
-    )
+    st.markdown(ORDER_DIALOG_LEAD)
     with st.form("order_dialog_form"):
         prenom = st.text_input("Prénom")
         email = st.text_input("E-mail")
