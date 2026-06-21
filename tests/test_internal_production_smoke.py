@@ -100,9 +100,10 @@ def test_preview_generates_stl_bytes_without_public_download() -> None:
 
 
 def test_order_pipeline_independent_of_public_download_flag() -> None:
-    """order_system et _submit_order ne consultent pas le flag de download public."""
+    """order_system et le flux commande ne consultent pas le flag de download public."""
     order_source = (ROOT / "order_system.py").read_text(encoding="utf-8")
     app_source = (ROOT / "app.py").read_text(encoding="utf-8")
+    core_source = (ROOT / "core/generation_service.py").read_text(encoding="utf-8")
 
     for token in (
         "ENABLE_PUBLIC_STL_DOWNLOAD",
@@ -114,8 +115,17 @@ def test_order_pipeline_independent_of_public_download_flag() -> None:
     submit_end = app_source.index("\ndef ", submit_start + 1)
     submit_block = app_source[submit_start:submit_end]
     assert "public_stl_download_enabled" not in submit_block
-    assert "create_tool_order(" in submit_block or "update_order_customer(" in submit_block
-    assert "send_order_email(" in submit_block
+    assert "submit_order_request(" in submit_block
+
+    submit_req_start = core_source.index("def submit_order_request")
+    submit_req_end = core_source.index("\ndef ", submit_req_start + 1)
+    submit_req_block = core_source[submit_req_start:submit_req_end]
+    for token in ("ENABLE_PUBLIC_STL_DOWNLOAD", "public_stl_download_enabled"):
+        assert token not in submit_req_block, (
+            f"submit_order_request ne doit pas dépendre de {token}"
+        )
+    assert "create_tool_order(" in submit_req_block or "update_order_customer(" in submit_req_block
+    assert "send_order_email(" in submit_req_block
     print("  OK pipeline commande indépendant du masquage download public")
 
 
@@ -150,8 +160,25 @@ def test_order_pipeline_independent_of_projects_flag() -> None:
         assert token not in submit_block, (
             f"_submit_order ne doit pas dépendre de {token}"
         )
-    assert "create_tool_order(" in submit_block
-    assert "send_order_email(" in submit_block
+    assert "submit_order_request(" in submit_block
+
+    core_source = (ROOT / "core/generation_service.py").read_text(encoding="utf-8")
+    submit_req_start = core_source.index("def submit_order_request")
+    submit_req_end = core_source.index("\ndef ", submit_req_start + 1)
+    submit_req_block = core_source[submit_req_start:submit_req_end]
+    for token in (
+        "ENABLE_PROJECTS",
+        "projects_public_enabled",
+        "VIEW_PROJECTS",
+        "MVP_MODE",
+        "ENABLE_PUBLIC_STL_DOWNLOAD",
+        "public_stl_download_enabled",
+    ):
+        assert token not in submit_req_block, (
+            f"submit_order_request ne doit pas dépendre de {token}"
+        )
+    assert "create_tool_order(" in submit_req_block
+    assert "send_order_email(" in submit_req_block
 
     preview_start = app_source.index("def _auto_preview")
     preview_end = app_source.index("\ndef ", preview_start + 1)
