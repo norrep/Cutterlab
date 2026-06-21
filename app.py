@@ -2424,35 +2424,20 @@ def _render_stage_contour_validation(is_mobile: bool) -> None:
                 if is_mobile
                 else CROP_DISPLAY_MAX_SIDE_DESKTOP
             )
+            with st.container(border=False):
+                st.markdown(
+                    '<span class="cl-contour-validation-preview" aria-hidden="true"></span>',
+                    unsafe_allow_html=True,
+                )
+                _render_detected_shape_preview(
+                    cropped_bgr, display_polys, max_side=min(preview_max, 320)
+                )
+        with st.container(border=False):
             st.markdown(
-                '<span class="cl-stage-contour-preview" aria-hidden="true"></span>',
+                '<span class="cl-contour-validation-actions" aria-hidden="true"></span>',
                 unsafe_allow_html=True,
             )
-            _render_detected_shape_preview(
-                cropped_bgr, display_polys, max_side=min(preview_max, 320)
-            )
-        st.markdown(
-            '<span class="cl-stage-contour-validation-actions" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        if is_mobile:
-            st.button(
-                CTA_VALIDATE_CONTOUR,
-                key="validate_contour",
-                type="primary",
-                use_container_width=True,
-                on_click=_validate_contour,
-            )
-            st.button(
-                LABEL_ADJUST_DRAWING,
-                key="adjust_contour_before_validate",
-                type="secondary",
-                use_container_width=True,
-                on_click=_open_adjust_drawing,
-            )
-        else:
-            validate_col, adjust_col = st.columns(2, gap="small")
-            with validate_col:
+            if is_mobile:
                 st.button(
                     CTA_VALIDATE_CONTOUR,
                     key="validate_contour",
@@ -2460,7 +2445,6 @@ def _render_stage_contour_validation(is_mobile: bool) -> None:
                     use_container_width=True,
                     on_click=_validate_contour,
                 )
-            with adjust_col:
                 st.button(
                     LABEL_ADJUST_DRAWING,
                     key="adjust_contour_before_validate",
@@ -2468,6 +2452,24 @@ def _render_stage_contour_validation(is_mobile: bool) -> None:
                     use_container_width=True,
                     on_click=_open_adjust_drawing,
                 )
+            else:
+                validate_col, adjust_col = st.columns(2, gap="small")
+                with validate_col:
+                    st.button(
+                        CTA_VALIDATE_CONTOUR,
+                        key="validate_contour",
+                        type="primary",
+                        use_container_width=True,
+                        on_click=_validate_contour,
+                    )
+                with adjust_col:
+                    st.button(
+                        LABEL_ADJUST_DRAWING,
+                        key="adjust_contour_before_validate",
+                        type="secondary",
+                        use_container_width=True,
+                        on_click=_open_adjust_drawing,
+                    )
 
 
 def _render_stage_generation_issue() -> None:
@@ -2927,7 +2929,10 @@ def _order_dialog() -> None:
         '<span class="sa-order-dialog" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
-    st.markdown(ORDER_DIALOG_LEAD)
+    st.markdown(
+        f'<p class="cl-order-dialog-lead">{html.escape(ORDER_DIALOG_LEAD)}</p>',
+        unsafe_allow_html=True,
+    )
     if config.MVP_MODE:
         st.markdown(
             '<div class="cl-mvp-order-trust">'
@@ -2936,15 +2941,32 @@ def _order_dialog() -> None:
             unsafe_allow_html=True,
         )
     with st.form("order_dialog_form"):
+        st.markdown(
+            '<span class="cl-order-dialog-fields" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
         prenom = st.text_input("Prénom")
         email = st.text_input("E-mail")
-        submitted = st.form_submit_button(
-            ORDER_CTA_LABEL,
-            type="primary",
-            use_container_width=True,
+        st.markdown(
+            '<span class="cl-order-dialog-actions" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
         )
+        cancel_col, submit_col = st.columns(2, gap="small")
+        with cancel_col:
+            cancelled = st.form_submit_button(
+                "Annuler",
+                type="secondary",
+                use_container_width=True,
+                key="cancel_order_dialog",
+            )
+        with submit_col:
+            submitted = st.form_submit_button(
+                ORDER_CTA_LABEL,
+                type="primary",
+                use_container_width=True,
+            )
 
-    if st.button("Annuler", use_container_width=True, key="cancel_order_dialog"):
+    if cancelled:
         return
 
     if submitted:
@@ -2967,7 +2989,7 @@ def _render_mvp_order_dock_hint() -> None:
     if not config.MVP_MODE:
         return
     st.markdown(
-        f'<p class="cl-mvp-order-dock-hint">'
+        f'<p class="cl-order-microcopy">'
         f"{html.escape(ORDER_MVP_DOCK_TRUST_HINT)}</p>",
         unsafe_allow_html=True,
     )
@@ -4143,7 +4165,8 @@ def _render_panel_actions(is_mobile: bool) -> None:
     show_stl = config.public_stl_download_enabled()
 
     st.markdown(
-        '<span class="cutterlab-panel-row cutterlab-panel-row-actions"></span>',
+        '<span class="cutterlab-panel-row cutterlab-panel-row-actions"></span>'
+        '<span class="cl-creation-panel-actions" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
     if is_mobile:
@@ -4201,25 +4224,30 @@ def creation_view(is_mobile: bool) -> None:
         _run_pipeline(is_mobile)
 
     if _has_uploaded_motif():
-        if _adjust_drawing_replaces_stage():
-            _render_adjust_drawing_panel(is_mobile)
-        else:
-            with st.container(border=False):
-                st.markdown(
-                    '<span class="cutterlab-creation-stage" aria-hidden="true"></span>',
-                    unsafe_allow_html=True,
-                )
-                _render_stage_preview(is_mobile)
-            if st.session_state.get("adjust_drawing_open"):
+        with st.container(border=False):
+            st.markdown(
+                '<span class="cl-creation-stack" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            if _adjust_drawing_replaces_stage():
                 _render_adjust_drawing_panel(is_mobile)
-        if _configurator_ready():
-            with st.container(border=False):
-                st.markdown(
-                    '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
-                    unsafe_allow_html=True,
-                )
-                _render_panel_inputs(is_mobile)
-                _render_panel_actions(is_mobile)
+            else:
+                with st.container(border=False):
+                    st.markdown(
+                        '<span class="cutterlab-creation-stage" aria-hidden="true"></span>',
+                        unsafe_allow_html=True,
+                    )
+                    _render_stage_preview(is_mobile)
+                if st.session_state.get("adjust_drawing_open"):
+                    _render_adjust_drawing_panel(is_mobile)
+            if _configurator_ready():
+                with st.container(border=False):
+                    st.markdown(
+                        '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
+                        unsafe_allow_html=True,
+                    )
+                    _render_panel_inputs(is_mobile)
+                    _render_panel_actions(is_mobile)
     else:
         with st.container(border=False):
             st.markdown(

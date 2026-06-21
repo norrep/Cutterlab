@@ -1,9 +1,8 @@
 """
 Estimation prix et durée d'impression.
 
-Calcule le prix affiché à l'utilisateur et estime le temps d'impression FDM
-à partir des dimensions et options. Les constantes tarifaires restent dans
-config.py (Phase 2.2).
+Calcule le prix affiché TTC (hors frais de port) et estime le temps d'impression FDM
+à partir des dimensions et options. Plafonds et suppléments dans config.py.
 """
 
 from __future__ import annotations
@@ -11,13 +10,42 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from config import (
-    BASE_PRICE_CUTTER,
-    BASE_PRICE_STAMP,
     BASE_PRINT_MIN_CUTTER,
     BASE_PRINT_MIN_STAMP,
     FINE_DETAILS_SURCHARGE,
-    PRICE_PER_MM_WIDTH,
+    PRICE_FLOOR_EUR,
+    PRICE_MAX_AUTO_EUR,
 )
+
+# Barèmes MVP — interpolation linéaire entre paliers (width_mm, price_eur TTC).
+_CUTTER_PRICE_ANCHORS: tuple[tuple[float, float], ...] = (
+    (50.0, 8.90),
+    (80.0, 11.90),
+    (120.0, 15.90),
+    (150.0, 21.90),
+)
+_STAMP_OUTLINE_PRICE_ANCHORS: tuple[tuple[float, float], ...] = (
+    (40.0, 9.90),
+    (60.0, 12.90),
+    (80.0, 16.90),
+    (100.0, 21.90),
+)
+_STAMP_FULL_PRICE_ANCHORS: tuple[tuple[float, float], ...] = (
+    (40.0, 10.90),
+    (60.0, 14.90),
+    (80.0, 19.90),
+    (100.0, 24.90),
+)
+# Tampon sans mode explicite — moyenne cohérente (voir TODO stamp_mode ci-dessous).
+_STAMP_AVERAGE_PRICE_ANCHORS: tuple[tuple[float, float], ...] = (
+    (40.0, 10.90),
+    (60.0, 14.90),
+    (80.0, 19.90),
+    (100.0, 23.40),
+)
+
+_STAMP_MODE_OUTLINE = "outline"
+_STAMP_MODE_FULL = "full_relief"
 
 
 @dataclass
@@ -30,17 +58,52 @@ class PriceEstimate:
     height_mm: float
 
 
+def _piecewise_price(width_mm: float, anchors: tuple[tuple[float, float], ...]) -> float:
+    """Prix TTC par interpolation linéaire ; extrapolation aux extrémités."""
+    width = max(float(width_mm), 0.0)
+    if width <= anchors[0][0]:
+        w0, p0 = anchors[0]
+        w1, p1 = anchors[1]
+        slope = (p1 - p0) / (w1 - w0)
+        return p0 + (width - w0) * slope
+    for (w0, p0), (w1, p1) in zip(anchors, anchors[1:]):
+        if width <= w1:
+            t = (width - w0) / (w1 - w0)
+            return p0 + t * (p1 - p0)
+    w0, p0 = anchors[-2]
+    w1, p1 = anchors[-1]
+    slope = (p1 - p0) / (w1 - w0)
+    return p1 + (width - w1) * slope
+
+
+def _base_price_eur(
+    width_mm: float,
+    product_type: str,
+    stamp_mode: str | None,
+) -> float:
+    if product_type == "cutter":
+        return _piecewise_price(width_mm, _CUTTER_PRICE_ANCHORS)
+    if stamp_mode == _STAMP_MODE_OUTLINE:
+        return _piecewise_price(width_mm, _STAMP_OUTLINE_PRICE_ANCHORS)
+    if stamp_mode == _STAMP_MODE_FULL:
+        return _piecewise_price(width_mm, _STAMP_FULL_PRICE_ANCHORS)
+    # TODO: exiger stamp_mode dès que tous les appels le fournissent systématiquement.
+    return _piecewise_price(width_mm, _STAMP_AVERAGE_PRICE_ANCHORS)
+
+
 def estimate_price(
     width_mm: float,
     product_type: str,
     fine_details: bool,
     height_mm: float,
+    stamp_mode: str | None = None,
 ) -> PriceEstimate:
-    """Estimation simple du prix et du temps d'impression FDM."""
-    base = BASE_PRICE_CUTTER if product_type == "cutter" else BASE_PRICE_STAMP
-    price = base + width_mm * PRICE_PER_MM_WIDTH
+    """Estimation TTC du prix et du temps d'impression FDM (hors frais de port)."""
+    price = _base_price_eur(width_mm, product_type, stamp_mode)
     if fine_details:
         price += FINE_DETAILS_SURCHARGE
+
+    price = max(PRICE_FLOOR_EUR, min(price, PRICE_MAX_AUTO_EUR))
 
     volume_index = (width_mm * width_mm * max(height_mm, 1.0)) / 8000.0
     base_min = BASE_PRINT_MIN_CUTTER if product_type == "cutter" else BASE_PRINT_MIN_STAMP

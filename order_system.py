@@ -443,7 +443,9 @@ def generate_preview_tool(
             )
 
         stl_bytes = mesh_to_stl_bytes(mesh)
-        estimate = estimate_price(width_mm, product_type, fine_details, height_mm)
+        estimate = estimate_price(
+            width_mm, product_type, fine_details, height_mm, stamp_mode=stamp_mode
+        )
 
         return GenerationSummary(
             order_id="preview",

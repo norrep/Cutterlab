@@ -222,7 +222,7 @@ ORDER_MVP_VERIFY_LEAD = (
 ORDER_MVP_FOLLOWUP_LEAD = (
     "Si votre dessin pose problème, nous vous recontactons avant fabrication."
 )
-ORDER_MVP_DOCK_TRUST_HINT = "Nous vérifions votre fichier avant fabrication."
+ORDER_MVP_DOCK_TRUST_HINT = "Fichier vérifié avant fabrication."
 ORDER_MVP_DOCK_TRUST_MAIN = (
     "Demande vérifiée manuellement. Aucun paiement maintenant."
 )
@@ -999,6 +999,8 @@ h1 {
 }
 
 /* Tunnel principal — validation contour, ajustement, commande */
+[data-testid="stVerticalBlock"]:has(.cl-contour-validation-actions)
+  .stButton > button,
 [data-testid="stVerticalBlock"]:has(.cl-stage-contour-validation-actions)
   .stButton > button,
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-footer)
@@ -2588,6 +2590,41 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   }
 }
 
+/* ── Parcours création — stack et cartes autonomes (Phase 11.3) ─────────── */
+.cl-creation-stack,
+.cl-creation-panel-actions {
+  display: none !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-creation-stack) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--cl-space-3) !important;
+  width: 100% !important;
+  max-width: var(--cl-workspace-max) !important;
+  margin: var(--cl-space-1) auto 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-creation-stack)
+  > [data-testid="stElementContainer"]:has(.cl-creation-stack) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-creation-stack)
+  > [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-creation-stack)
+  > [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-creation-stack)
+  > [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
+  margin: 0 !important;
+}
+
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage) {
   width: 100% !important;
   max-width: var(--cl-workspace-max) !important;
@@ -2603,41 +2640,10 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload)) {
   background: var(--cl-surface) !important;
   border: var(--cl-card-border) !important;
-  border-radius: var(--cl-radius-md) var(--cl-radius-md) 0 0 !important;
-  border-bottom: none !important;
-  box-shadow: none !important;
-  margin-bottom: 0 !important;
+  border-radius: var(--cl-radius-lg) !important;
+  box-shadow: var(--cl-shadow-card) !important;
+  margin-bottom: var(--cl-space-3) !important;
   overflow: hidden !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload))
-  + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer),
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload))
-  + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
-  margin-top: 0 !important;
-}
-/* Scène seule — fermer le cadre quand pas de dock ni tiroir en dessous */
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload)):not(
-  :has(+ [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
-):not(
-  :has(+ [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-) {
-  border-radius: var(--cl-radius-md) !important;
-  border-bottom: 1.5px solid var(--cl-border-strong) !important;
-  box-shadow: var(--cl-shadow-card) !important;
-  margin-bottom: 0.85rem !important;
-}
-/* Tiroir seul — fermer le bas quand pas de dock */
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer):not(
-  :has(+ [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-) {
-  border-radius: 0 0 var(--cl-radius-md) var(--cl-radius-md) !important;
-  border-bottom: 1.5px solid var(--cl-border-strong) !important;
-  box-shadow: var(--cl-shadow-card) !important;
-  margin-bottom: 0.85rem !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
-  + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
-  margin-top: 0 !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.sa-stage-upload) {
   background: transparent !important;
@@ -2655,7 +2661,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   width: calc(100% - 1rem) !important;
   margin: 0 auto !important;
   border: var(--cl-card-border) !important;
-  border-radius: var(--cl-radius-md) !important;
+  border-radius: var(--cl-radius-lg) !important;
   background: var(--cl-surface) !important;
   box-shadow: var(--cl-shadow-card) !important;
   overflow: hidden !important;
@@ -2986,13 +2992,14 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 .cl-mvp-order-trust p {
   margin: 0;
 }
-.cl-mvp-order-dock-hint {
-  margin: var(--cl-space-2) 0 0;
+.cl-order-microcopy {
+  margin: 0.45rem 0 0;
   padding: 0;
   border: none;
   background: transparent;
   font-size: var(--cl-text-xs);
-  line-height: var(--cl-line-height-body);
+  line-height: 1.35;
+  font-style: italic;
   color: var(--cl-muted);
   text-align: center;
 }
@@ -3101,6 +3108,10 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 .cl-contour-validation-inner {
   display: none !important;
 }
+.cl-contour-validation-preview,
+.cl-contour-validation-actions {
+  display: none !important;
+}
 .cl-stage-contour-validation {
   width: 100%;
   margin: 0;
@@ -3135,24 +3146,31 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   align-items: center !important;
 }
 html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner) {
-  width: 100% !important;
+  width: min(35rem, 100%) !important;
   max-width: 35rem !important;
   margin-inline: auto !important;
   padding: 0 !important;
   gap: var(--cl-space-3) !important;
-  align-items: stretch !important;
+  align-items: center !important;
+  display: flex !important;
+  flex-direction: column !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
+  box-sizing: border-box !important;
 }
 html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
   > [data-testid="stElementContainer"] {
   width: 100% !important;
-  max-width: none !important;
-  margin-inline: 0 !important;
+  max-width: 35rem !important;
+  margin-inline: auto !important;
 }
 html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
   > [data-testid="stElementContainer"]:has(.cl-contour-validation-inner),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has(.cl-contour-validation-preview),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has(.cl-contour-validation-actions),
 html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
   > [data-testid="stElementContainer"]:has(.cl-stage-contour-preview),
 html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
@@ -3165,20 +3183,39 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   padding: 0 !important;
   overflow: hidden !important;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
-  > [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-preview) {
+  width: 100% !important;
+  max-width: 20rem !important;
+  margin-inline: auto !important;
+  padding: 0 !important;
+  align-items: center !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-preview)
+  [data-testid="stElementContainer"]:has([data-testid="stImage"]),
+html body .stApp [data-testid="stVerticalBlock"]:has(.cl-contour-validation-inner)
+  [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
   display: flex !important;
   justify-content: center !important;
+  align-items: center !important;
   width: 100% !important;
-  margin: 0 !important;
+  margin: 0 auto !important;
+  text-align: center !important;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+html body .stApp [data-testid="stVerticalBlock"]:has(.cl-contour-validation-inner)
+  [data-testid="stImage"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.cl-contour-validation-preview)
   [data-testid="stImage"] {
   margin: 0 auto !important;
   width: auto !important;
   max-width: min(18rem, 100%) !important;
+  text-align: center !important;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+html body .stApp [data-testid="stVerticalBlock"]:has(.cl-contour-validation-inner)
+  [data-testid="stImage"] img,
+html body .stApp [data-testid="stVerticalBlock"]:has(.cl-contour-validation-preview)
   [data-testid="stImage"] img {
   display: block !important;
   margin: 0 auto !important;
@@ -3189,19 +3226,24 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   border-radius: var(--cl-radius-sm);
   background: #fff;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
-  > [data-testid="stElementContainer"]:has([data-testid="stHorizontalBlock"]) {
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-actions) {
   width: 100% !important;
-  margin: 0 !important;
+  max-width: 28rem !important;
+  margin-inline: auto !important;
+  padding: 0 !important;
+  align-items: stretch !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box !important;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-actions)
   [data-testid="stHorizontalBlock"] {
   width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
   gap: var(--cl-space-2) !important;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-actions)
   > [data-testid="stElementContainer"]:has(.stButton) {
   width: 100% !important;
   margin: 0 !important;
@@ -3210,7 +3252,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner) {
     max-width: min(35rem, 100%) !important;
   }
-  html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-actions)
     > [data-testid="stElementContainer"]:has(.stButton)
     + [data-testid="stElementContainer"]:has(.stButton) {
     margin-top: var(--cl-space-2) !important;
@@ -3250,9 +3292,9 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
 html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) {
   width: 100% !important;
   max-width: var(--cl-workspace-max) !important;
-  background: var(--cl-bg-soft) !important;
+  background: var(--cl-surface) !important;
   border: var(--cl-card-border) !important;
-  border-radius: var(--cl-radius-md) !important;
+  border-radius: var(--cl-radius-lg) !important;
   box-shadow: var(--cl-shadow-card) !important;
   padding: var(--cl-panel-padding) var(--cl-space-4) var(--cl-space-4) !important;
   margin: 0 0 var(--cl-space-3) 0 !important;
@@ -3386,17 +3428,28 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   background: var(--cl-surface) !important;
   backdrop-filter: none;
   border: var(--cl-card-border) !important;
-  border-top: 1px solid var(--cl-border) !important;
-  border-radius: 0 0 var(--cl-radius-md) var(--cl-radius-md) !important;
+  border-radius: var(--cl-radius-lg) !important;
   box-shadow: var(--cl-shadow-card) !important;
   padding: var(--cl-panel-padding) var(--cl-space-5) var(--cl-space-5) !important;
   margin: 0 0 var(--cl-space-4) 0 !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
-  + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
-  border-top: 1px solid var(--cl-border) !important;
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  > [data-testid="stElementContainer"]:has(.cl-creation-panel-actions) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  > [data-testid="stElementContainer"]:has(.cutterlab-panel-row-actions)
+  ~ [data-testid="stElementContainer"],
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  > [data-testid="stElementContainer"]:has(.cutterlab-panel-row-actions)
+  ~ [data-testid="stHorizontalBlock"] {
+  margin-top: var(--cl-space-3) !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   [data-testid="stHorizontalBlock"] {
@@ -3411,8 +3464,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   gap: var(--cl-space-2) var(--cl-space-3);
   padding: var(--cl-space-3) var(--cl-space-4);
   border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-sm);
-  background: var(--cl-bg-soft);
+  border-radius: var(--cl-radius-md) !important;
+  background: var(--cl-bg-soft) !important;
   box-sizing: border-box;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
@@ -3435,8 +3488,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   color: var(--cl-muted);
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .cl-mvp-order-dock-hint {
-  margin: var(--cl-space-2) 0 0 !important;
+  .cl-order-microcopy {
+  margin: 0.45rem 0 0 !important;
   text-align: center !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
@@ -3600,10 +3653,10 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   display: none !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-panel-settings-group) {
-  margin: 0.65rem 0 0 !important;
-  padding: 0.85rem 1rem 0.95rem !important;
+  margin: var(--cl-space-3) 0 0 !important;
+  padding: var(--cl-space-4) !important;
   border: 1px solid var(--cl-border) !important;
-  border-radius: var(--cl-radius-sm) !important;
+  border-radius: var(--cl-radius-md) !important;
   background: var(--cl-bg-soft) !important;
   box-shadow: none !important;
   overflow: hidden !important;
@@ -4000,10 +4053,106 @@ div[data-testid="stDialog"]:has(.sa-order-dialog) div[role="dialog"] {
   max-height: calc(100vh - 3rem - var(--cl-safe-bottom)) !important;
   overflow-y: auto !important;
   border: var(--cl-card-border) !important;
-  border-radius: var(--cl-radius-md) !important;
+  border-radius: var(--cl-radius-lg) !important;
   background: var(--cl-surface) !important;
   box-shadow: var(--cl-shadow-card) !important;
   box-sizing: border-box !important;
+  padding: var(--cl-space-5) !important;
+}
+.cl-order-dialog-lead {
+  margin: 0 0 var(--cl-space-3);
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-body);
+  color: var(--cl-muted);
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) .cl-mvp-order-trust {
+  margin: 0 0 var(--cl-space-4);
+}
+.cl-order-dialog-fields,
+.cl-order-dialog-actions {
+  display: none !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-fields),
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-actions) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-fields)
+  ~ [data-testid="stElementContainer"]:has([data-testid="stTextInput"]) {
+  background: var(--cl-bg-soft) !important;
+  border-left: 1px solid var(--cl-border) !important;
+  border-right: 1px solid var(--cl-border) !important;
+  padding-left: var(--cl-space-4) !important;
+  padding-right: var(--cl-space-4) !important;
+  box-sizing: border-box !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-fields)
+  ~ [data-testid="stElementContainer"]:has([data-testid="stTextInput"]):first-of-type {
+  padding-top: var(--cl-space-4) !important;
+  border-top: 1px solid var(--cl-border) !important;
+  border-radius: var(--cl-radius-md) var(--cl-radius-md) 0 0 !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-fields)
+  ~ [data-testid="stElementContainer"]:has([data-testid="stTextInput"]):last-of-type {
+  padding-bottom: var(--cl-space-4) !important;
+  border-bottom: 1px solid var(--cl-border) !important;
+  border-radius: 0 0 var(--cl-radius-md) var(--cl-radius-md) !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stWidgetLabel"] p,
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stWidgetLabel"] label {
+  font-size: var(--cl-text-sm) !important;
+  font-weight: 600 !important;
+  color: var(--cl-text) !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stTextInput"] input {
+  background: #ffffff !important;
+  border: 1.5px solid var(--cl-border-strong) !important;
+  color: var(--cl-text) !important;
+  min-height: 2.75rem !important;
+  padding: 0.625rem 0.875rem !important;
+  border-radius: var(--cl-radius-sm) !important;
+  box-shadow: inset 0 1px 2px rgba(28, 25, 23, 0.04) !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stTextInput"] input:focus {
+  border-color: var(--cl-accent) !important;
+  box-shadow: 0 0 0 3px var(--cl-accent-soft) !important;
+  outline: none !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-actions)
+  ~ [data-testid="stHorizontalBlock"] {
+  margin-top: var(--cl-space-4) !important;
+  padding-top: var(--cl-space-4) !important;
+  border-top: 1px solid var(--cl-border) !important;
+  gap: var(--cl-space-2) !important;
+  align-items: stretch !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stFormSubmitButton"] > button {
+  min-height: var(--cl-btn-h) !important;
+  font-size: var(--cl-btn-font-size) !important;
+  border-radius: var(--cl-btn-radius) !important;
+}
+@media (max-width: 640px) {
+  div[data-testid="stDialog"]:has(.sa-order-dialog) div[role="dialog"] {
+    padding: var(--cl-space-4) !important;
+  }
+  div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-actions)
+    ~ [data-testid="stHorizontalBlock"] {
+    flex-direction: column !important;
+  }
+  div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] [data-testid="stElementContainer"]:has(.cl-order-dialog-actions)
+    ~ [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    width: 100% !important;
+    flex: 1 1 auto !important;
+  }
 }
 
 /* ── Footer — fixed viewport + flex push (pages courtes) ─────────────── */

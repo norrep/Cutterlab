@@ -83,7 +83,7 @@ def test_ui_theme() -> None:
         "Aucun paiement n'est demandé maintenant."
     )
     assert ui_theme.ORDER_MVP_DOCK_TRUST_HINT == (
-        "Nous vérifions votre fichier avant fabrication."
+        "Fichier vérifié avant fabrication."
     )
     assert ui_theme.ORDER_CTA_LABEL == "Envoyer une demande de commande"
     mvp_user_text = " ".join(
@@ -165,9 +165,17 @@ def test_ui_theme() -> None:
         "sa-create-how-it-works",
         "cl-stage-contour-validation",
         "cl-contour-validation-inner",
+        "cl-contour-validation-preview",
+        "cl-contour-validation-actions",
+        "cl-creation-stack",
+        "cl-creation-panel-actions",
+        "cl-order-dialog-fields",
+        "cl-order-dialog-actions",
+        "cl-order-dialog-lead",
+        "sa-order-dialog",
         "cl-stage-preview-ready",
         "cl-mvp-order-trust",
-        "cl-mvp-order-dock-hint",
+        "cl-order-microcopy",
         "cl-projects-disabled-fallback",
         "cl-projects-unavailable",
         "sa-mvp-steps",

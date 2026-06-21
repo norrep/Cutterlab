@@ -80,8 +80,40 @@ def test_pricing_estimate_cutter_vs_stamp() -> None:
     assert cutter.print_minutes >= 30
 
     with_fine = estimate_price(80.0, "cutter", True, 12.0)
-    assert with_fine.price_eur > cutter.price_eur
+    assert with_fine.price_eur == cutter.price_eur + 1.0
     assert with_fine.print_minutes >= cutter.print_minutes
+
+
+def test_mvp_pricing_tiers() -> None:
+    """Barème MVP — paliers emporte-pièce / tampon, supplément et plafonds."""
+    from core.pricing import estimate_price
+
+    cutter_80 = estimate_price(80.0, "cutter", False, 12.0)
+    assert abs(cutter_80.price_eur - 11.90) <= 0.50
+
+    cutter_120 = estimate_price(120.0, "cutter", False, 12.0)
+    assert abs(cutter_120.price_eur - 15.90) <= 0.50
+
+    stamp_60 = estimate_price(60.0, "stamp", False, 12.0)
+    assert abs(stamp_60.price_eur - 14.90) <= 0.50
+
+    base = estimate_price(80.0, "cutter", False, 12.0)
+    with_fine = estimate_price(80.0, "cutter", True, 12.0)
+    assert with_fine.price_eur - base.price_eur == 1.0
+
+    stamp_outline_60 = estimate_price(
+        60.0, "stamp", False, 12.0, stamp_mode="outline"
+    )
+    assert abs(stamp_outline_60.price_eur - 12.90) <= 0.50
+
+    stamp_full_100 = estimate_price(100.0, "stamp", False, 12.0, stamp_mode="full_relief")
+    assert stamp_full_100.price_eur == 24.90
+
+    for width in (10.0, 50.0, 80.0, 120.0, 150.0, 200.0):
+        for product in ("cutter", "stamp"):
+            result = estimate_price(width, product, True, 12.0)
+            assert result.price_eur >= 8.0
+            assert result.price_eur <= 24.90
 
 
 def test_pricing_format_print_time() -> None:

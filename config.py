@@ -276,12 +276,19 @@ VECTORIZE_THRESHOLD_DEFAULT = 128
 VECTORIZE_DENOISE_DEFAULT = 0
 VECTORIZE_CONTOUR_CLEANUP_DEFAULT = 0
 
-# ── Tarification indicative (EUR) ──────────────────────────────────────────
+# ── Tarification indicative (EUR, TTC, hors frais de port) ─────────────────
 
+PRICE_FLOOR_EUR = 8.0
+PRICE_MIN_PUBLIC_EUR = 8.90
+PRICE_MAX_AUTO_EUR = 24.90
+FINE_DETAILS_SURCHARGE = 1.0
+CUTTER_STANDARD_WIDTH_MM = 80.0
+STAMP_STANDARD_WIDTH_MM = 60.0
+
+# Legacy (remplacé par barèmes par paliers dans core/pricing.py)
 BASE_PRICE_CUTTER = 12.0
 BASE_PRICE_STAMP = 15.0
 PRICE_PER_MM_WIDTH = 0.09
-FINE_DETAILS_SURCHARGE = 4.0
 
 BASE_PRINT_MIN_CUTTER = 50
 BASE_PRINT_MIN_STAMP = 60
