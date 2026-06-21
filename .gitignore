@@ -1,5 +1,5 @@
-data/orders/**/model.stl
-data/orders/**/preview.png
+data/orders/*
+!data/orders/.gitkeep
 data/previews/*
 !data/previews/.gitkeep
 data/generated_stl/*
