@@ -31,6 +31,7 @@ from core.validation_service import (
     validate_uploaded_file,
     validate_width,
 )
+from core.generation_service import PreviewGenerationRequest, generate_preview
 from cutter_engine import CutterParams, SAMPLES_DEFAULT, SAMPLES_FINE, mesh_to_stl_bytes
 from cutterlab_cropper import st_cropper
 from image_vectorizer import (
@@ -54,7 +55,6 @@ from order_system import (
     GenerationSummary,
     OrderHistoryItem,
     create_tool_order,
-    generate_preview_tool,
     list_orders,
     load_order_config,
     persist_draft_order,
@@ -1232,57 +1232,64 @@ def _auto_preview() -> None:
     if full_fp == st.session_state.get("generated_fingerprint"):
         return
 
-    try:
-        summary = generate_preview_tool(
+    result = generate_preview(
+        PreviewGenerationRequest(
             product_type=product_type,
             svg_bytes=st.session_state.motif_svg_bytes,
             params=params,
             width_mm=width_mm,
             fine_details=fine_details,
             source_type=st.session_state.source_type or "upload",
-            file_name=st.session_state.file_name or "motif",
-            depth=depth,
-            solidity=solidity,
+            source_name=st.session_state.file_name or "motif",
+            depth_label=depth,
+            solidity_label=solidity,
             stamp_mode=stamp_mode,
-            relief=relief,
+            relief_label=relief,
             handle_size=handle_size,
         )
-        st.session_state.preview = summary
-        st.session_state.preview_mesh = summary.mesh
-        st.session_state.preview_info = summary.info
-        st.session_state.generated_fingerprint = full_fp
-        st.session_state.show_structure = False
-        st.session_state.last_gen_error = None
-        st.session_state.order_confirmed = False
-        if product_type == "cutter":
-            tool_settings = {
-                "depth": depth,
-                "solidity": solidity,
-                "width_mm": width_mm,
-            }
-        else:
-            tool_settings = {
-                "stamp_mode": stamp_mode,
-                "relief": relief,
-                "handle_size": handle_size,
-                "width_mm": width_mm,
-            }
-        try:
-            order_dir = persist_draft_order(
-                preview=summary,
-                svg_bytes=st.session_state.motif_svg_bytes,
-                product_type=product_type,
-                source_type=st.session_state.source_type or "upload",
-                file_name=st.session_state.file_name or "motif",
-                fine_details=fine_details,
-                tool_settings=tool_settings,
-                existing_order_dir=st.session_state.get("saved_order_dir"),
-            )
-            st.session_state.saved_order_dir = str(order_dir)
-        except Exception:
-            pass
-    except Exception as err:
-        st.session_state.last_gen_error = str(err)
+    )
+    if not result.ok:
+        st.session_state.last_gen_error = result.error or "Erreur inconnue."
+        return
+    summary = result.legacy_summary
+    if summary is None:
+        st.session_state.last_gen_error = "Erreur inconnue."
+        return
+
+    st.session_state.preview = summary
+    st.session_state.preview_mesh = summary.mesh
+    st.session_state.preview_info = summary.info
+    st.session_state.generated_fingerprint = full_fp
+    st.session_state.show_structure = False
+    st.session_state.last_gen_error = None
+    st.session_state.order_confirmed = False
+    if product_type == "cutter":
+        tool_settings = {
+            "depth": depth,
+            "solidity": solidity,
+            "width_mm": width_mm,
+        }
+    else:
+        tool_settings = {
+            "stamp_mode": stamp_mode,
+            "relief": relief,
+            "handle_size": handle_size,
+            "width_mm": width_mm,
+        }
+    try:
+        order_dir = persist_draft_order(
+            preview=summary,
+            svg_bytes=st.session_state.motif_svg_bytes,
+            product_type=product_type,
+            source_type=st.session_state.source_type or "upload",
+            file_name=st.session_state.file_name or "motif",
+            fine_details=fine_details,
+            tool_settings=tool_settings,
+            existing_order_dir=st.session_state.get("saved_order_dir"),
+        )
+        st.session_state.saved_order_dir = str(order_dir)
+    except Exception:
+        pass
 
 
 
