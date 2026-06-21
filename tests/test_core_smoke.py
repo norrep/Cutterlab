@@ -165,6 +165,144 @@ def test_validation_service() -> None:
     print("  OK core.validation_service — validations métier")
 
 
+def test_generation_service_contracts() -> None:
+    from core.generation_service import (
+        CreateOrderRequest,
+        PreviewRequest,
+        PreviewResult,
+        SavedOrderResult,
+        create_order,
+        generate_preview,
+    )
+    from core.pricing import PriceEstimate
+
+    req = PreviewRequest(
+        product_type="cutter",
+        svg_bytes=b"<svg/>",
+        width_mm=80.0,
+        fine_details=False,
+        source_type="svg",
+        file_name="logo.svg",
+        params=object(),
+        depth="Standard",
+    )
+    order_req = CreateOrderRequest.from_preview_request(req)
+    assert order_req.product_type == "cutter"
+    assert order_req.width_mm == 80.0
+
+    estimate = PriceEstimate(price_eur=12.0, print_minutes=90, width_mm=80.0, height_mm=10.0)
+    result = PreviewResult(
+        order_id="preview",
+        product_type="cutter",
+        width_mm=80.0,
+        height_mm=10.0,
+        print_minutes=90,
+        price_eur=12.0,
+        mode_label="Emporte-pièce",
+        strength_label="Standard",
+        watertight=True,
+        fine_details=False,
+        estimate=estimate,
+        stl_bytes=b"stl",
+    )
+    assert result.stl_bytes == b"stl"
+
+    saved = SavedOrderResult(
+        order_id="order_test",
+        storage_path="/data/orders/order_test",
+        estimate=estimate,
+        preview=result,
+    )
+    assert saved.preview.order_id == "preview"
+
+    try:
+        generate_preview(req)
+        assert False, "generate_preview devrait lever NotImplementedError"
+    except NotImplementedError:
+        pass
+    try:
+        create_order(order_req)
+        assert False, "create_order devrait lever NotImplementedError"
+    except NotImplementedError:
+        pass
+    print("  OK core.generation_service — contrats et stubs")
+
+
+def test_storage_service_contracts() -> None:
+    from core.order_model import CustomerInfo, GeneratedFiles, OrderStatus
+    from core.storage_service import (
+        OrderBundle,
+        OrderListItem,
+        PersistDraftRequest,
+        UpdateCustomerRequest,
+        list_orders,
+        load_order_config,
+        persist_draft_order,
+        save_order_bundle,
+        update_order_customer,
+    )
+
+    bundle = OrderBundle(
+        order_id="order_test",
+        files=GeneratedFiles(stl_bytes=b"stl", source_svg_bytes=b"<svg/>"),
+        config={"status": "draft", "width_mm": 80.0},
+    )
+    assert bundle.config["status"] == "draft"
+
+    draft = PersistDraftRequest(
+        order_id=None,
+        product_type="stamp",
+        source_type="svg",
+        file_name="motif.svg",
+        fine_details=False,
+        tool_settings={"relief": "Standard"},
+        bundle=bundle,
+    )
+    assert draft.product_type == "stamp"
+
+    item = OrderListItem(
+        order_id="order_test",
+        created_at="2026-06-09T12:00:00Z",
+        product_type="stamp",
+        product_label="Tampon",
+        file_name="motif.svg",
+        width_mm=45.0,
+        status="draft",
+        watertight=True,
+        storage_path="/data/orders/order_test",
+    )
+    assert item.preview_png_path is None
+
+    update = UpdateCustomerRequest(
+        storage_path="/data/orders/order_test",
+        customer=CustomerInfo(name="Alice", email="alice@example.com"),
+    )
+    assert update.status is OrderStatus.REQUEST_SENT
+
+    for fn in (
+        save_order_bundle,
+        persist_draft_order,
+        load_order_config,
+        list_orders,
+        update_order_customer,
+    ):
+        try:
+            if fn is list_orders:
+                fn(limit=5)
+            elif fn is load_order_config:
+                fn("/tmp/order_test")
+            elif fn is update_order_customer:
+                fn(update)
+            elif fn is save_order_bundle:
+                fn(bundle)
+            else:
+                fn(draft)
+            assert False, f"{fn.__name__} devrait lever NotImplementedError"
+        except NotImplementedError:
+            pass
+    print("  OK core.storage_service — contrats et stubs")
+
+
 def test_order_system_legacy_models_unchanged() -> None:
     """GenerationSummary et OrderHistoryItem restent dans order_system (2.3)."""
     import order_system
@@ -201,6 +339,8 @@ def main() -> int:
         test_order_system_uses_core_pricing,
         test_order_model_dataclasses,
         test_validation_service,
+        test_generation_service_contracts,
+        test_storage_service_contracts,
         test_order_system_legacy_models_unchanged,
         test_order_system_unchanged_entrypoint,
     )
@@ -216,7 +356,7 @@ def main() -> int:
     if failed:
         print(f"ECHECS: {', '.join(failed)}")
         return 1
-    print("Smoke tests core/ 2.4 OK.")
+    print("Smoke tests core/ 2.5 OK.")
     return 0
 
 

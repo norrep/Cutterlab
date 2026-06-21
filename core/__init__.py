@@ -15,6 +15,7 @@ Modules prévus :
 Étape 2.2 : pricing.py implémenté (PriceEstimate, estimate_price, format_print_time).
 Étape 2.3 : order_model.py — CustomerInfo, ProductConfig, GeneratedFiles, OrderStatus, Order.
 Étape 2.4 : validation_service.py — ValidationIssue, ValidationResult, validate_*.
+Étape 2.5 : generation_service.py et storage_service.py — contrats (sans branchement app).
 """
 
 from core.pricing import PriceEstimate, estimate_price, format_print_time
