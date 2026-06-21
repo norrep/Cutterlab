@@ -1,0 +1,27 @@
+{
+  "order_id": "order_20260611_185738_28b3ee",
+  "created_at": "2026-06-11T16:57:38.089889+00:00",
+  "status": "draft",
+  "product_type": "cutter",
+  "source_type": "image",
+  "file_name": "20260607_233441.jpg",
+  "width_mm": 80.0,
+  "height_mm": 19.0,
+  "fine_details": false,
+  "mode_label": "Emporte-pièce",
+  "strength_label": "Standard",
+  "estimated_price_eur": 19.2,
+  "estimated_print_minutes": 232,
+  "watertight": true,
+  "shape_count": 1,
+  "tool_settings": {
+    "depth": "Standard",
+    "solidity": "Standard",
+    "width_mm": 80.0
+  },
+  "customer": {
+    "prenom": "",
+    "email": ""
+  },
+  "preview_png_saved": true
+}

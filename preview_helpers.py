@@ -186,10 +186,16 @@ def _axis_ranges(vmin, vmax, pad) -> tuple[dict, dict, dict]:
     )
 
 
-def _hidden_scene(vmin, vmax, pad) -> dict:
+def _hidden_scene(
+    vmin,
+    vmax,
+    pad,
+    *,
+    annotations: list[dict] | None = None,
+) -> dict:
     """Scène sans axes ni grille — rendu objet produit."""
     xr, yr, zr = _axis_ranges(vmin, vmax, pad)
-    return dict(
+    scene = dict(
         xaxis=dict(visible=False, showbackground=False, **xr),
         yaxis=dict(visible=False, showbackground=False, **yr),
         zaxis=dict(visible=False, showbackground=False, **zr),
@@ -197,9 +203,18 @@ def _hidden_scene(vmin, vmax, pad) -> dict:
         camera=_DEFAULT_CAMERA,
         bgcolor=_TRANSPARENT_BG,
     )
+    if annotations:
+        scene["annotations"] = annotations
+    return scene
 
 
-def _debug_scene(vmin, vmax, pad) -> dict:
+def _debug_scene(
+    vmin,
+    vmax,
+    pad,
+    *,
+    annotations: list[dict] | None = None,
+) -> dict:
     """Scène technique — mêmes limites que la vue produit."""
     xr, yr, zr = _axis_ranges(vmin, vmax, pad)
     hidden = dict(
@@ -211,7 +226,7 @@ def _debug_scene(vmin, vmax, pad) -> dict:
         zeroline=False,
         title="",
     )
-    return dict(
+    scene = dict(
         xaxis={**hidden, **xr},
         yaxis={**hidden, **yr},
         zaxis={**hidden, **zr},
@@ -219,6 +234,9 @@ def _debug_scene(vmin, vmax, pad) -> dict:
         camera=_DEFAULT_CAMERA,
         bgcolor=_TRANSPARENT_BG,
     )
+    if annotations:
+        scene["annotations"] = annotations
+    return scene
 
 
 def _apply_preview_layout(
@@ -460,6 +478,182 @@ def _add_footprint_overlays(
         )
 
 
+_SIZE_GUIDE_COLOR = "#B45309"
+_SIZE_GUIDE_LINE_W = 3.2
+_SIZE_GUIDE_FRAME_W = 2.0
+
+
+def _width_guide_z_level(vmin: np.ndarray, vmax: np.ndarray) -> float:
+    """Plan de repère légèrement sous le sommet — visible depuis la caméra par défaut."""
+    span = vmax - vmin
+    lift = max(float(span.max()) * 0.015, 0.35)
+    return float(vmax[2]) - lift
+
+
+def _size_guide_layout(
+    frame_size: tuple[float, float, float],
+    width_mm: float,
+    z_level: float,
+) -> tuple[float, float, float, float, list[dict]]:
+    """Géométrie cote + annotations scène. Retourne fw, fd, y_dim, tick_h, annotations."""
+    fw, fd, _ = (float(frame_size[0]), float(frame_size[1]), float(frame_size[2]))
+    gap = max(fd * 0.14, 6.0)
+    y_dim = -gap
+    tick_h = max(gap * 0.12, 1.25)
+    label_y = y_dim
+    label = f"{width_mm:.0f} mm"
+    annotations = [
+        dict(
+            x=fw * 0.5,
+            y=label_y,
+            z=z_level,
+            text=label,
+            showarrow=False,
+            font=dict(size=18, color=_SIZE_GUIDE_COLOR),
+            bgcolor="rgba(253, 252, 250, 0.94)",
+            bordercolor=_SIZE_GUIDE_COLOR,
+            borderwidth=1.5,
+            borderpad=5,
+            xanchor="center",
+            yanchor="middle",
+        )
+    ]
+    return fw, fd, y_dim, tick_h, annotations
+
+
+def _expand_bounds_for_size_guide(
+    vmin: np.ndarray,
+    vmax: np.ndarray,
+    *,
+    fw: float,
+    fd: float,
+    y_dim: float,
+    tick_h: float,
+    z_level: float,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Inclut cadre et cote dans le cadrage — évite le clipping Plotly."""
+    guide_vmin = np.array(
+        [min(0.0, float(vmin[0])), y_dim - tick_h - 8.0, z_level - 4.0],
+        dtype=float,
+    )
+    guide_vmax = np.array(
+        [max(fw, float(vmax[0])), max(fd, float(vmax[1])), z_level + 4.0],
+        dtype=float,
+    )
+    vmin_out = np.minimum(vmin, guide_vmin)
+    vmax_out = np.maximum(vmax, guide_vmax)
+    span = vmax_out - vmin_out
+    pad = max(float(span.max()), 1.0) * 0.05 + 0.5
+    return vmin_out, vmax_out, pad
+
+
+def _add_width_size_guide(
+    fig: go.Figure,
+    *,
+    fw: float,
+    fd: float,
+    y_dim: float,
+    tick_h: float,
+    z_level: float,
+) -> None:
+    """Cadre zone utile + cote horizontale (libellé via annotation scène)."""
+    if fw <= 1e-6:
+        return
+
+    rect_x = [0.0, fw, fw, 0.0, 0.0]
+    rect_y = [0.0, 0.0, fd, fd, 0.0]
+    rect_z = [z_level] * 5
+    fig.add_trace(
+        go.Scatter3d(
+            x=rect_x,
+            y=rect_y,
+            z=rect_z,
+            mode="lines",
+            line=dict(color=_SIZE_GUIDE_COLOR, width=_SIZE_GUIDE_FRAME_W, dash="dot"),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+
+    for x in (0.0, fw):
+        fig.add_trace(
+            go.Scatter3d(
+                x=[x, x],
+                y=[0.0, y_dim],
+                z=[z_level, z_level],
+                mode="lines",
+                line=dict(color=_SIZE_GUIDE_COLOR, width=_SIZE_GUIDE_LINE_W),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+
+    fig.add_trace(
+        go.Scatter3d(
+            x=[0.0, fw],
+            y=[y_dim, y_dim],
+            z=[z_level, z_level],
+            mode="lines",
+            line=dict(color=_SIZE_GUIDE_COLOR, width=_SIZE_GUIDE_LINE_W),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+    for x in (0.0, fw):
+        fig.add_trace(
+            go.Scatter3d(
+                x=[x, x],
+                y=[y_dim - tick_h, y_dim + tick_h],
+                z=[z_level, z_level],
+                mode="lines",
+                line=dict(color=_SIZE_GUIDE_COLOR, width=_SIZE_GUIDE_LINE_W),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+
+
+def _maybe_add_width_size_guide(
+    fig: go.Figure,
+    vmin: np.ndarray,
+    vmax: np.ndarray,
+    pad: float,
+    *,
+    frame_size: tuple[float, float, float] | None,
+    width_mm: float | None,
+) -> tuple[np.ndarray, np.ndarray, float, list[dict] | None]:
+    """Cadre utile + cote largeur si les dimensions sont connues."""
+    scene_annotations: list[dict] | None = None
+    if (
+        frame_size is not None
+        and width_mm is not None
+        and float(width_mm) > 0
+        and float(frame_size[0]) > 1e-6
+    ):
+        z_level = _width_guide_z_level(vmin, vmax)
+        fw, fd, y_dim, tick_h, scene_annotations = _size_guide_layout(
+            frame_size, float(width_mm), z_level
+        )
+        _add_width_size_guide(
+            fig,
+            fw=fw,
+            fd=fd,
+            y_dim=y_dim,
+            tick_h=tick_h,
+            z_level=z_level,
+        )
+        vmin, vmax, pad = _expand_bounds_for_size_guide(
+            vmin,
+            vmax,
+            fw=fw,
+            fd=fd,
+            y_dim=y_dim,
+            tick_h=tick_h,
+            z_level=z_level,
+        )
+    return vmin, vmax, pad, scene_annotations
+
+
 def build_clean_preview_figure(
     mesh: trimesh.Trimesh,
     frame_origin: tuple[float, float, float],
@@ -467,6 +661,8 @@ def build_clean_preview_figure(
     height: int = PREVIEW_FIGURE_HEIGHT,
     *,
     visual_mesh: trimesh.Trimesh | None = None,
+    frame_size: tuple[float, float, float] | None = None,
+    width_mm: float | None = None,
 ) -> go.Figure:
     """
     Vue produit interactive : un seul Mesh3d blanc cassé, sans nervures.
@@ -493,13 +689,27 @@ def build_clean_preview_figure(
     render_mesh = _unioned_for_edges(preview)
 
     vmin, vmax, pad = _bounds_and_pad(render_mesh)
+
     traces = [_clean_mesh3d_trace(render_mesh)]
     edge_trace = _feature_edge_trace(render_mesh)
     if edge_trace is not None:
         traces.append(edge_trace)
     fig = go.Figure(data=traces)
+
+    vmin, vmax, pad, scene_annotations = _maybe_add_width_size_guide(
+        fig,
+        vmin,
+        vmax,
+        pad,
+        frame_size=frame_size,
+        width_mm=width_mm,
+    )
+
     return _apply_preview_layout(
-        fig, _hidden_scene(vmin, vmax, pad), height, uirevision="preview_clean"
+        fig,
+        _hidden_scene(vmin, vmax, pad, annotations=scene_annotations),
+        height,
+        uirevision="preview_clean",
     )
 
 
@@ -511,6 +721,9 @@ def build_debug_preview_figure(
     overlay_polygons: list | None = None,
     flip_y: bool = True,
     height: int = PREVIEW_FIGURE_HEIGHT,
+    *,
+    frame_size: tuple[float, float, float] | None = None,
+    width_mm: float | None = None,
 ) -> go.Figure:
     """
     Aperçu technique (intérieur de l'outil) : composants bruts + contours SVG.
@@ -540,8 +753,20 @@ def build_debug_preview_figure(
             fig, overlay_polygons, frame_origin, z_cut, flip_y=flip_y
         )
 
+    vmin, vmax, pad, scene_annotations = _maybe_add_width_size_guide(
+        fig,
+        vmin,
+        vmax,
+        pad,
+        frame_size=frame_size,
+        width_mm=width_mm,
+    )
+
     return _apply_preview_layout(
-        fig, _debug_scene(vmin, vmax, pad), height, uirevision="preview_debug"
+        fig,
+        _debug_scene(vmin, vmax, pad, annotations=scene_annotations),
+        height,
+        uirevision="preview_debug",
     )
 
 
@@ -553,6 +778,7 @@ def build_multibody_preview_figure(
     overlay_polygons: list | None = None,
     flip_y: bool = True,
     height: int = PREVIEW_FIGURE_HEIGHT,
+    **kwargs,
 ) -> go.Figure:
     """Alias rétrocompatibilité — vue technique."""
     return build_debug_preview_figure(
@@ -563,4 +789,5 @@ def build_multibody_preview_figure(
         overlay_polygons=overlay_polygons,
         flip_y=flip_y,
         height=height,
+        **kwargs,
     )

@@ -17,8 +17,13 @@ sys.path.insert(0, str(ROOT))
 def test_ui_theme_gallery() -> None:
     import ui_theme
 
-    assert ui_theme.GALLERY_LEAD == "Reprenez un projet ou lancez-en un nouveau."
+    assert ui_theme.GALLERY_LEAD == (
+        "Retrouvez vos créations, rééditez-les ou commandez-les à nouveau."
+    )
     assert ui_theme.GALLERY_CTA_NEW == "Nouvelle création"
+    assert ui_theme.GALLERY_CTA_START == "Créer mon premier outil"
+    assert ui_theme.GALLERY_EMPTY_TITLE == "Vos outils apparaîtront ici"
+    assert ui_theme.GALLERY_ACTION_DOWNLOAD == "Télécharger"
     assert ui_theme.GALLERY_LOAD_ERROR_TITLE == "Impossible de charger vos projets"
     assert ui_theme.LABEL_DOWNLOAD_PRINT == "Télécharger pour imprimer"
     css = ui_theme.theme_css() + ui_theme.modern_shell_css()
