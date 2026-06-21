@@ -720,6 +720,72 @@ def test_order_model_dataclasses() -> None:
     assert files.preview_png_bytes is None
 
 
+def test_order_model_to_dict() -> None:
+    import json
+
+    from core.order_model import (
+        CustomerInfo,
+        GeneratedFiles,
+        Order,
+        OrderStatus,
+        ProductConfig,
+    )
+
+    customer = CustomerInfo(name="Alice", email="alice@example.com", message="Hi")
+    product = ProductConfig(
+        product_type="cutter",
+        width_mm=80.0,
+        height_mm=20.0,
+        depth_label="medium",
+        fine_details=True,
+    )
+    order = Order(
+        order_id="order_test_001",
+        customer=customer,
+        product=product,
+        status=OrderStatus.REQUEST_SENT,
+        created_at="2026-06-09T12:00:00Z",
+        price_eur=39.0,
+        print_minutes=45,
+    )
+    files = GeneratedFiles(
+        stl_bytes=b"stl",
+        source_svg_bytes=b"<svg/>",
+        config_json={"width_mm": 80.0},
+    )
+
+    customer_dict = customer.to_dict()
+    assert customer_dict == {
+        "name": "Alice",
+        "email": "alice@example.com",
+        "message": "Hi",
+    }
+    json.dumps(customer_dict)
+
+    product_dict = product.to_dict()
+    assert product_dict["product_type"] == "cutter"
+    assert product_dict["width_mm"] == 80.0
+    assert product_dict["fine_details"] is True
+    json.dumps(product_dict)
+
+    files_dict = files.to_dict()
+    assert files_dict["has_stl"] is True
+    assert files_dict["has_source_svg"] is True
+    assert files_dict["has_preview_png"] is False
+    assert files_dict["config_json"] == {"width_mm": 80.0}
+    assert "stl_bytes" not in files_dict
+    assert "source_svg_bytes" not in files_dict
+    json.dumps(files_dict)
+
+    order_dict = order.to_dict()
+    assert order_dict["order_id"] == "order_test_001"
+    assert order_dict["status"] == "request_sent"
+    assert order_dict["customer"] == customer_dict
+    assert order_dict["product"] == product_dict
+    assert order_dict["price_eur"] == 39.0
+    json.dumps(order_dict)
+
+
 # ── Intégration order_system (non régression) ────────────────────────────────
 
 
