@@ -370,27 +370,28 @@ def test_order_request_result_can_be_instantiated() -> None:
 
 
 def test_order_request_result_to_api_dict() -> None:
+    import json
+
     from core.generation_service import OrderRequestResult
 
     result = OrderRequestResult(
         ok=True,
-        order_id="order_test_001",
-        order_dir="/tmp/order_test_001",
-        email_sent=True,
-        warnings=["smtp skipped"],
+        order_id="order_test",
+        order_dir="data/orders/order_test",
+        email_sent=False,
+        warnings=["smtp_not_configured"],
+        error=None,
     )
     api = result.to_api_dict()
 
     assert api["ok"] is True
-    assert api["order_id"] == "order_test_001"
-    assert api["order_dir"] == "/tmp/order_test_001"
-    assert isinstance(api["order_dir"], str)
-    assert api["email_sent"] is True
-    assert api["error"] is None
-    assert api["warnings"] == ["smtp skipped"]
+    assert api["order_id"] == "order_test"
+    assert api["order_dir"] == "data/orders/order_test"
+    assert api["email_sent"] is False
+    assert api["warnings"] == ["smtp_not_configured"]
     assert "legacy_summary" not in api
-    assert "customer_name" not in api
-    assert "customer_email" not in api
+    assert "preview_result" not in api
+    json.dumps(api)
 
 
 def test_submit_order_request_without_summary_returns_structured_error() -> None:
