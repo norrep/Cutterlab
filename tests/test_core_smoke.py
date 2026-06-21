@@ -183,6 +183,79 @@ def test_generate_product_not_implemented() -> None:
     assert "generation_service_not_implemented" in result.errors
 
 
+def test_preview_generation_request_can_be_instantiated() -> None:
+    from core.generation_service import PreviewGenerationRequest
+
+    req = PreviewGenerationRequest(
+        product_type="stamp",
+        svg_bytes=b"<svg></svg>",
+        width_mm=45.0,
+        source_name="motif.svg",
+    )
+    assert req.product_type == "stamp"
+    assert req.width_mm == 45.0
+    assert req.source_name == "motif.svg"
+
+
+def test_preview_generation_result_can_be_instantiated() -> None:
+    from core.generation_service import PreviewGenerationResult
+
+    result = PreviewGenerationResult(
+        ok=True,
+        product_type="cutter",
+        width_mm=80.0,
+        height_mm=12.0,
+        price_eur=18.5,
+        print_minutes=90,
+        stl_bytes=b"stl",
+        shape_count=1,
+    )
+    assert result.ok is True
+    assert result.legacy_summary is None
+    assert result.error is None
+
+
+def test_generate_preview_is_callable() -> None:
+    from core import generation_service
+
+    assert callable(generation_service.generate_preview)
+
+
+@pytest.mark.parametrize("svg_bytes", [b"", b"not-a-valid-svg"])
+def test_generate_preview_invalid_svg_returns_structured_error(
+    monkeypatch: pytest.MonkeyPatch, svg_bytes: bytes
+) -> None:
+    """Erreur structurée sans génération lourde — order_system simulé."""
+    import order_system
+    from core.generation_service import (
+        PreviewGenerationRequest,
+        PreviewGenerationResult,
+        generate_preview,
+    )
+
+    def _fail_on_bad_svg(**kwargs: object) -> object:
+        payload = kwargs.get("svg_bytes")
+        if not payload or payload == b"not-a-valid-svg":
+            raise ValueError("SVG vide ou invalide.")
+        raise AssertionError("unexpected svg_bytes in test")
+
+    monkeypatch.setattr(order_system, "generate_preview_tool", _fail_on_bad_svg)
+
+    req = PreviewGenerationRequest(
+        product_type="cutter",
+        svg_bytes=svg_bytes,
+        width_mm=80.0,
+        params=object(),
+    )
+    result = generate_preview(req)
+
+    assert isinstance(result, PreviewGenerationResult)
+    assert result.ok is False
+    assert result.error
+    assert result.product_type == "cutter"
+    assert result.legacy_summary is None
+
+
 def test_generation_service_legacy_stubs_raise() -> None:
     from core.generation_service import (
         CreateOrderRequest,
