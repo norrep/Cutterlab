@@ -204,6 +204,34 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Phase 5 — Façade demande de commande
+
+- [ ] core/generation_service.py contient OrderRequest.
+- [ ] core/generation_service.py contient OrderRequestResult.
+- [ ] OrderRequestResult est léger : ok, order_id, order_dir, email_sent, error, warnings.
+- [ ] OrderRequestResult ne contient pas d'objet lourd.
+- [ ] OrderRequestResult ne contient pas d'état Streamlit.
+- [ ] core/generation_service.py contient submit_order_request.
+- [ ] submit_order_request retourne un résultat structuré.
+- [ ] submit_order_request délègue au flux existant sans changer le format des commandes.
+- [ ] app.py utilise submit_order_request pour envoyer la demande.
+- [ ] app.py continue de gérer st.session_state.
+- [ ] La preview fonctionne toujours.
+- [ ] La demande de commande fonctionne toujours.
+- [ ] Un seul dossier commande est créé par demande.
+- [ ] Aucun double e-mail n'est envoyé.
+- [ ] Les fichiers de production restent disponibles en interne.
+- [ ] Aucun téléchargement STL public n'est réintroduit.
+- [ ] Aucun paiement en ligne n'est ajouté.
+- [ ] Aucun compte utilisateur n'est ajouté.
+- [ ] Aucun moteur 3D n'a été modifié.
+- [ ] core/ n'importe pas Streamlit.
+- [ ] scripts/check_core_no_streamlit.py passe.
+- [ ] tests/test_core_smoke.py passe.
+- [ ] Le tunnel MVP complet fonctionne toujours.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -222,4 +250,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande.*
