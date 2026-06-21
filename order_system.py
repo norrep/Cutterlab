@@ -5,7 +5,6 @@ Sauvegarde, historique et orchestration de génération (sans base de données).
 
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 import uuid
@@ -20,7 +19,13 @@ from config import (
     ensure_data_dirs,
 )
 from core.pricing import PriceEstimate, estimate_price, format_print_time
-from core.storage_service import ensure_dir, save_bytes_to_path, write_json
+from core.storage_service import (
+    ensure_dir,
+    file_exists,
+    read_json,
+    save_bytes_to_path,
+    write_json,
+)
 from cutter_engine import (
     generate_cutter,
     mesh_to_stl_bytes,
@@ -305,8 +310,7 @@ def persist_draft_order(
 def update_order_customer(order_dir: Path, prenom: str, email: str) -> dict:
     """Met à jour config.json avec les coordonnées client."""
     config_path = order_dir / "config.json"
-    with open(config_path, encoding="utf-8") as f:
-        config = json.load(f)
+    config = read_json(config_path)
 
     config["status"] = "ordered"
     config["ordered_at"] = datetime.now(timezone.utc).isoformat()
@@ -323,10 +327,9 @@ def update_order_customer(order_dir: Path, prenom: str, email: str) -> dict:
 def load_order_config(order_dir: Path) -> dict | None:
     """Charge config.json d'un dossier commande. Retourne None si absent."""
     config_path = order_dir / "config.json"
-    if not config_path.is_file():
+    if not file_exists(config_path):
         return None
-    with open(config_path, encoding="utf-8") as f:
-        return json.load(f)
+    return read_json(config_path)
 
 
 def list_orders(limit: int = 20) -> list[OrderHistoryItem]:
@@ -355,7 +358,7 @@ def list_orders(limit: int = 20) -> list[OrderHistoryItem]:
                 width_mm=float(config.get("width_mm", 0)),
                 status=config.get("status", "draft"),
                 watertight=bool(config.get("watertight", False)),
-                preview_path=preview if preview.is_file() else None,
+                preview_path=preview if file_exists(preview) else None,
                 order_dir=order_dir,
             )
         )
