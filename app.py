@@ -1,6 +1,6 @@
 """
 Application web Cutterlab (Streamlit).
-Interface utilisateur uniquement — logique métier dans config, presets, order_system.
+Interface utilisateur uniquement — logique métier dans config, presets, core/, order_system.
 """
 
 from __future__ import annotations
@@ -359,8 +359,8 @@ def _get_preview() -> GenerationSummary | None:
 # Contrôle central : config.public_stl_download_enabled() → ENABLE_PUBLIC_STL_DOWNLOAD
 # MVP : ENABLE_PUBLIC_STL_DOWNLOAD = False → aucun (1)(2)(3) visible.
 #
-# 1.3.3 : la production interne (preview.stl_bytes, persist_draft_order,
-# create_tool_order, send_order_email) ignore ce flag — voir _submit_order.
+# 1.3.3 : la production interne (generate_preview, persist_draft_order,
+# submit_order_request → order_system / email_notify) ignore ce flag.
 #
 # ── Audit 1.4 — Mes projets (accès public) ───────────────────────────────────
 # 1.4 : sans authentification, la galerie globale est masquée en MVP.
@@ -376,7 +376,7 @@ def _get_preview() -> GenerationSummary | None:
 # Contrôle central : config.projects_public_enabled() → ENABLE_PROJECTS and not MVP_MODE
 # Code galerie conservé (list_orders, OrderHistoryItem) pour réactivation post-MVP.
 #
-# 1.4.5 : persist_draft_order, create_tool_order, send_order_email et _submit_order
+# 1.4.5 : persist_draft_order et submit_order_request
 # ignorent projects_public_enabled() — la sauvegarde interne continue en MVP.
 
 
@@ -1201,7 +1201,7 @@ def _full_generation_fingerprint(config_fp: str) -> str:
 
 
 def _auto_preview() -> None:
-    """Preview 3D en mémoire — ne crée aucun dossier data/orders."""
+    """Preview 3D via generate_preview ; brouillon interne via persist_draft_order."""
     if not st.session_state.get("motif_unlocked"):
         return
     if not st.session_state.get("motif_svg_bytes"):
