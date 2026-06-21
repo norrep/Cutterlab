@@ -6,6 +6,7 @@ L'implémentation active reste dans order_system.generate_preview_tool et
 order_system.create_tool_order — ne pas importer depuis app.py pour l'instant.
 
 Étape 2.5 : contrats GenerationRequest / GenerationResult / generate_product.
+Étape 4.2 : PreviewGenerationRequest / PreviewGenerationResult (contrat preview léger).
 Contrats legacy PreviewRequest / PreviewResult conservés pour migration future.
 TODO (Phase 2+) : déplacer l'implémentation sans réécrire les moteurs 3D.
 """
@@ -65,6 +66,44 @@ def generate_product(request: GenerationRequest) -> GenerationResult:
         product_type=request.product_type,
         errors=["generation_service_not_implemented"],
     )
+
+
+@dataclass
+class PreviewGenerationRequest:
+    """Entrée preview — champs métier sans dépendance UI ni moteurs 3D."""
+
+    product_type: str
+    svg_bytes: bytes
+    width_mm: float
+    depth_label: str | None = None
+    relief_label: str | None = None
+    stamp_mode: str | None = None
+    solidity_label: str | None = None
+    handle_size: str | None = None
+    fine_details: bool = False
+    source_name: str | None = None
+
+
+@dataclass
+class PreviewGenerationResult:
+    """
+    Résultat preview léger — contrat API futur.
+
+    legacy_summary est temporaire : pont Streamlit pendant la transition
+    (mesh, preview_figure, info). Ne pas l'utiliser comme contrat API.
+    """
+
+    ok: bool
+    product_type: str
+    width_mm: float | None = None
+    height_mm: float | None = None
+    price_eur: float | None = None
+    print_minutes: int | None = None
+    stl_bytes: bytes | None = None
+    shape_count: int | None = None
+    warnings: list[str] = field(default_factory=list)
+    error: str | None = None
+    legacy_summary: object | None = None
 
 
 @dataclass
@@ -176,5 +215,7 @@ def create_order(request: CreateOrderRequest) -> SavedOrderResult:
 __all__ = (
     "GenerationRequest",
     "GenerationResult",
+    "PreviewGenerationRequest",
+    "PreviewGenerationResult",
     "generate_product",
 )
