@@ -2,7 +2,7 @@
 
 Configurateur local d'emporte-pièces et tampons céramiques pour impression FDM (Bambu Studio).
 
-Prototype sans compte, sans paiement en ligne — chaque génération est sauvegardée localement dans `data/orders/`.
+**Version MVP** — sans compte, sans paiement en ligne. Chaque demande est vérifiée manuellement avant impression. Les fichiers de production sont sauvegardés localement dans `data/orders/` et peuvent être transmis en interne pour traitement.
 
 ## Prérequis
 
@@ -28,19 +28,25 @@ Ouvrir l'URL affichée (par défaut http://localhost:8501).
 
 ## Utilisation
 
-1. **Importer** un fichier SVG ou une image PNG/JPG
-2. **Préparer** le motif (recadrage + contour pour les images)
-3. **Choisir** emporte-pièce ou tampon
-4. **Régler** largeur, profondeur, solidité…
-5. **Créer mon outil** — génère le STL et enregistre la commande
-6. **Commander cet outil** — formulaire prénom + e-mail (sans paiement)
+1. **Choisir** un emporte-pièce ou un tampon
+2. **Importer** un fichier SVG, PNG ou JPG
+3. **Vérifier** le contour détecté (photos et images raster)
+4. **Ajuster** les réglages simples : taille, hauteur de découpe ou relief, empreinte (tampon), petits détails
+5. **Générer** l'aperçu 3D
+6. **Envoyer une demande de commande** — vérifiée manuellement avant impression (prénom + e-mail)
+
+### Limites du MVP
+
+- **Pas de paiement en ligne** — la commande est une demande, traitée manuellement.
+- **Téléchargement STL public désactivé** — l'utilisateur ne télécharge pas le fichier depuis l'interface.
+- **Production interne** — les fichiers (`model.stl`, `source.svg`, `config.json`, aperçu) sont enregistrés dans `data/orders/` et utilisés en interne pour préparation et impression.
 
 ## Structure du projet
 
 ```
 app.py              Interface Streamlit
 config.py           Constantes et chemins
-presets.py          Presets conviviaux (profondeur, solidité…)
+presets.py          Presets conviviaux (profondeur, relief, empreinte…)
 order_system.py     Sauvegarde des commandes et estimations
 cutter_engine.py    Géométrie emporte-pièces
 stamp_engine.py     Géométrie tampons

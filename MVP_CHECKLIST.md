@@ -1,0 +1,152 @@
+# Checklist MVP — Cutterlab
+
+Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant une démo, un déploiement ou une release de test.
+
+**Configuration attendue pour ce contrôle :**
+
+- `config.MVP_MODE = True`
+- `config.ENABLE_SHOP = False`
+- `config.ENABLE_PROJECTS = False`
+- `config.ENABLE_PUBLIC_STL_DOWNLOAD = False`
+- `config.ENABLE_AUTO_PAYMENT = False`
+- `config.ENABLE_MANUAL_ORDER_REQUEST = True`
+- `config.ENABLE_COMING_SOON_TOOLS = True` *(ou `False` si les outils futurs doivent être totalement masqués)*
+
+**Références :** `MVP_SCOPE.md`, `config.py`
+
+---
+
+## Navigation
+
+- [ ] La page **Créer** est accessible depuis la barre de navigation.
+- [ ] Le **Contact** est accessible (dialogue ou lien e-mail).
+- [ ] **Boutique** est masquée en mode MVP (absente de la navigation).
+- [ ] **Mes projets** est masqué en mode MVP (absent de la navigation).
+- [ ] Tenter d’accéder manuellement à Boutique ou Mes projets redirige vers **Créer** (si applicable via session / URL interne).
+
+---
+
+## Outils
+
+- [ ] **Emporte-pièce** est disponible et permet de démarrer une création.
+- [ ] **Tampon** est disponible et permet de démarrer une création.
+- [ ] Les outils futurs (**Rib de tournage**, **Forme de poignée**, **Footring**, **Rouleau à empreinte**, etc.) **ne sont pas sélectionnables**.
+- [ ] Aucun clic sur un outil futur ne modifie l’outil sélectionné ni ne lance de génération.
+- [ ] Les outils futurs sont soit **masqués** (`ENABLE_COMING_SOON_TOOLS = False`), soit affichés dans une section **« Bientôt »** avec un état visuel désactivé.
+
+---
+
+## Tunnel de création
+
+### Import et validation du dessin
+
+- [ ] Je peux **importer un SVG**.
+- [ ] Je peux **importer un PNG ou JPG**.
+- [ ] Je peux **valider ou corriger le dessin** (recadrage, ajustement du contour, adoucissement si photo).
+
+### Personnalisation et preview
+
+- [ ] Je peux modifier les **réglages simples** (taille, profondeur / relief, options essentielles de l’outil).
+- [ ] Je peux voir une **preview 3D** après validation du motif.
+- [ ] La preview se **met à jour** lorsque je change les réglages (actualisation de l’aperçu).
+
+### Commande
+
+- [ ] Je peux **envoyer une demande de commande** (formulaire prénom + e-mail, sans paiement en ligne).
+- [ ] Un message de confirmation s’affiche après envoi de la demande.
+
+---
+
+## Restrictions MVP
+
+- [ ] **Aucun téléchargement STL public** visible (ni « Télécharger pour imprimer », ni export STL depuis la galerie).
+- [ ] **Aucun paiement automatique** (pas de Stripe, pas de « Payer maintenant »).
+- [ ] **Aucun compte utilisateur** (pas de connexion, inscription ou profil).
+- [ ] **Aucun projet privé simulé** accessible côté utilisateur (pas de page Mes projets active, pas de réédition depuis l’historique).
+- [ ] **Aucune boutique fonctionnelle** (pas de catalogue achetable, pas de panier).
+
+---
+
+## Messages et promesse produit
+
+- [ ] Le site indique clairement que les commandes sont **vérifiées manuellement** (bandeau MVP et/ou texte d’introduction).
+- [ ] La promesse mentionne explicitement **emporte-pièce** et **tampon**.
+- [ ] Le texte principal ne présente pas Cutterlab comme une **plateforme complète** d’outils céramique déjà disponibles.
+- [ ] Les outils futurs, s’ils sont visibles, sont présentés comme **à venir** — le site ne promet pas qu’ils sont utilisables aujourd’hui.
+
+---
+
+## 1.2 — Parcours utilisateur simplifié
+
+- [ ] Le parcours affiché est compréhensible sans explication externe.
+- [ ] L’utilisateur comprend qu’il peut créer un emporte-pièce ou un tampon.
+- [ ] L’utilisateur comprend qu’il doit importer un dessin.
+- [ ] L’utilisateur comprend que le contour détecté sera utilisé pour fabriquer l’outil.
+- [ ] L’utilisateur peut ajuster le dessin si le contour est mauvais.
+- [ ] L’utilisateur comprend quoi vérifier dans la preview 3D.
+- [ ] Le bouton final parle d’une demande de commande, pas d’un paiement automatique.
+- [ ] La confirmation indique que le fichier sera vérifié manuellement.
+- [ ] Aucun téléchargement STL public n’est proposé.
+- [ ] Le réglage « Solidité » n’apparaît pas en mode MVP.
+- [ ] Les choix « Légère / Standard / Renforcée » n’apparaissent pas comme choix de solidité en mode MVP.
+- [ ] Le réglage « Poignée » n’apparaît pas en mode MVP.
+- [ ] Les choix de poignée « Standard / Large » n’apparaissent pas comme choix de poignée en mode MVP.
+- [ ] La génération cutter utilise toujours une valeur interne compatible avec les moteurs existants.
+- [ ] La génération tampon choisit automatiquement une poignée valide.
+- [ ] Le tunnel complet fonctionne : outil → import → contour → personnalisation → preview → demande.
+
+---
+
+## 1.3 — Téléchargement STL public
+
+- [ ] En mode MVP, aucun bouton public « Télécharger le STL » n’est visible.
+- [ ] En mode MVP, aucun bouton public « Télécharger pour imprimer » n’est visible.
+- [ ] En mode MVP, aucun CTA « Télécharger » lié aux fichiers de fabrication n’est visible.
+- [ ] Le CTA principal final est « Envoyer une demande de commande ».
+- [ ] Le STL est toujours généré en interne.
+- [ ] Une demande de commande sauvegarde toujours les fichiers nécessaires.
+- [ ] L’e-mail admin contient toujours les fichiers nécessaires si SMTP est configuré.
+- [ ] Le flag `ENABLE_PUBLIC_STL_DOWNLOAD` contrôle bien l’affichage public du téléchargement.
+- [ ] Avec `ENABLE_PUBLIC_STL_DOWNLOAD = False`, aucun téléchargement public n’est disponible.
+- [ ] Avec `ENABLE_PUBLIC_STL_DOWNLOAD = True` en local/dev, le téléchargement peut être réactivé si nécessaire.
+- [ ] Aucun moteur 3D n’a été modifié.
+- [ ] Le tunnel complet fonctionne encore : outil → import → contour → personnalisation → preview → demande.
+
+---
+
+## 1.4 — Mes projets sans authentification
+
+- [ ] En mode MVP, « Mes projets » n’apparaît pas dans la navigation.
+- [ ] En mode MVP, aucun bouton public ne renvoie vers « Mes projets ».
+- [ ] En mode MVP, aucune galerie globale de projets n’est affichée.
+- [ ] En mode MVP, aucun projet sauvegardé localement n’est listé publiquement.
+- [ ] En mode MVP, aucun CTA « Rééditer » n’est visible.
+- [ ] En mode MVP, aucun CTA de téléchargement depuis galerie n’est visible.
+- [ ] Si `app_view` vaut `projects` en mode MVP, l’utilisateur est renvoyé vers Créer ou voit un message de fonctionnalité future.
+- [ ] Les commandes continuent à être sauvegardées en interne.
+- [ ] Les fichiers de production restent disponibles côté Cutterlab.
+- [ ] Aucun système d’authentification n’a été ajouté dans cette phase.
+- [ ] Aucun stockage externe n’a été ajouté dans cette phase.
+- [ ] Le tunnel complet fonctionne toujours : outil → import → contour → personnalisation → preview → demande.
+
+---
+
+## Contrôle de non-régression (optionnel)
+
+Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
+
+- [ ] La navigation complète réapparaît (Boutique, Mes projets) si les flags correspondants sont à `True`.
+- [ ] Le téléchargement STL réapparaît si `ENABLE_PUBLIC_STL_DOWNLOAD = True`.
+- [ ] Le parcours de création emporte-pièce / tampon fonctionne toujours.
+
+---
+
+## Notes de session
+
+| Date | Testeur | Version / branche | Résultat | Commentaires |
+|------|---------|-------------------|----------|--------------|
+|      |         |                   | ☐ OK ☐ KO |              |
+
+---
+
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public et 1.4 Mes projets sans authentification.*

@@ -1,6 +1,9 @@
 """
 Presets conviviaux pour l'interface Cutterlab.
 Couche entre l'UI et les moteurs géométriques (cutter_engine, stamp_engine).
+
+Futurs moteurs profil : ``tools/rib_tool`` et ``tools/handle_form_tool``
+(deux outils UX distincts ; base technique partagée future : ``tools/profile_core``).
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ from stamp_engine import (
 )
 from stamp_engine import build_params_from_simple as _build_stamp_engine
 
-# ── Catalogue d'outils (UI) ──────────────────────────────────────────────────
+# ── Catalogue d'outils (UI — section Créer) ─────────────────────────────────
 
 
 @dataclass(frozen=True)
@@ -29,13 +32,17 @@ class ToolOption:
     available: bool
     icon: str = "✨"
     product_type: str | None = None
+    product_family: str | None = None
+    future_engine: str | None = None
 
 
 TOOL_OPTIONS: tuple[ToolOption, ...] = (
     ToolOption(
         id="cutter",
         label="Emporte-pièce",
-        short_description="Découper une forme dans la terre.",
+        short_description=(
+            "Transformez un dessin en outil de découpe pour plaque de terre."
+        ),
         why="Pour découper rapidement une forme dans une plaque de terre.",
         available=True,
         icon="✂️",
@@ -44,35 +51,60 @@ TOOL_OPTIONS: tuple[ToolOption, ...] = (
     ToolOption(
         id="stamp",
         label="Tampon",
-        short_description="Créer une empreinte dans la terre.",
+        short_description=(
+            "Créez une empreinte ou un motif en relief pour vos pièces."
+        ),
         why="Pour imprimer un motif en relief dans la terre.",
         available=True,
         icon="🪵",
         product_type="stamp",
     ),
     ToolOption(
-        id="cup_cutter",
-        label="Cutter tasse",
-        short_description="Forme adaptée aux tasses.",
-        why="Pour créer une forme adaptée aux tasses et anses.",
+        id="rib_tool",
+        label="Rib de tournage",
+        short_description=(
+            "Dessinez un profil sur mesure pour former vos pièces au tour."
+        ),
+        why="Pour concevoir un profil de rib adapté à vos pièces tournées.",
         available=False,
-        icon="☕",
+        icon="⌒",
+        product_family="profile_core",
+        future_engine="rib_tool",
+    ),
+    ToolOption(
+        id="handle_form_tool",
+        label="Forme de poignée",
+        short_description=(
+            "Créez une forme sur laquelle presser un colombin pour obtenir "
+            "des anses régulières."
+        ),
+        why="Pour fabriquer un profil qui aide à poser un colombin régulier.",
+        available=False,
+        icon="🤲",
+        product_family="profile_core",
+        future_engine="handle_form_tool",
+    ),
+    ToolOption(
+        id="footring",
+        label="Footring (pied de bol)",
+        short_description=(
+            "Paramétrez un pied régulier pour vos bols, tasses ou assiettes."
+        ),
+        why="Pour créer un pied régulier sous une pièce.",
+        available=False,
+        icon="⭕",
+        future_engine="footring",
     ),
     ToolOption(
         id="texture_roller",
         label="Rouleau à empreinte",
-        short_description="Répéter un motif sur une surface.",
+        short_description=(
+            "Répétez un motif sur une plaque ou une surface en terre."
+        ),
         why="Pour répéter un motif sur une grande surface.",
         available=False,
         icon="🌀",
-    ),
-    ToolOption(
-        id="footring",
-        label="Pied de coupe",
-        short_description="Pied régulier sous une pièce.",
-        why="Pour créer un pied régulier sous une pièce.",
-        available=False,
-        icon="⭕",
+        future_engine="texture_roller",
     ),
 )
 
@@ -89,6 +121,14 @@ def get_tool_by_product_type(product_type: str) -> ToolOption | None:
         if tool.product_type == product_type:
             return tool
     return None
+
+
+def available_create_tools() -> tuple[ToolOption, ...]:
+    return tuple(tool for tool in TOOL_OPTIONS if tool.available)
+
+
+def coming_soon_create_tools() -> tuple[ToolOption, ...]:
+    return tuple(tool for tool in TOOL_OPTIONS if not tool.available)
 
 
 def tool_radio_label(tool_id: str) -> str:

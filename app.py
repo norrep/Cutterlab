@@ -53,7 +53,6 @@ from order_system import (
     list_orders,
     load_order_config,
     persist_draft_order,
-    load_order_config,
     update_order_customer,
 )
 from preview_helpers import (
@@ -76,10 +75,12 @@ from presets import (
     ToolOption,
     build_cutter_preset,
     build_stamp_preset,
+    available_create_tools,
+    coming_soon_create_tools,
     get_tool_by_id,
     get_tool_by_product_type,
 )
-from stamp_engine import STAMP_MODE_FULL, StampParams
+from stamp_engine import STAMP_MODE_FULL, STAMP_MODE_OUTLINE, StampParams
 from ui_theme import (
     CONTOUR_STYLE_DEFAULT,
     CONTOUR_STYLE_DETAILED,
@@ -88,6 +89,10 @@ from ui_theme import (
     CUT_DEPTH_TO_DEPTH,
     LABEL_ADJUST_DRAWING,
     LABEL_ADJUST_DRAWING_PROMPT,
+    CONTOUR_DETECTED_TITLE,
+    CONTOUR_DETECTED_LEAD,
+    CONTOUR_DETECTED_ADJUST_LEAD,
+    CTA_VALIDATE_CONTOUR,
     LABEL_CONTOUR_SMOOTH,
     LABEL_CUT_DEPTH,
     HELP_CONTOUR_SMOOTH,
@@ -98,7 +103,7 @@ from ui_theme import (
     IMPORT_PHOTO_HINT_ITEMS,
     IMPORT_PHOTO_HINT_TITLE,
     HELP_RESISTANCE,
-    HELP_SIZE,
+    help_size_text,
     HELP_STAMP_HANDLE,
     HELP_STAMP_RELIEF,
     HELP_STAMP_TYPE,
@@ -108,6 +113,7 @@ from ui_theme import (
     LABEL_STAMP_HANDLE,
     LABEL_STAMP_RELIEF,
     LABEL_STAMP_TYPE,
+    LABEL_HIDE_STRUCTURE,
     LABEL_VIEW_STRUCTURE,
     RESISTANCE_OPTIONS,
     RESISTANCE_TO_SOLIDITY,
@@ -122,9 +128,33 @@ from ui_theme import (
     GALLERY_CTA_NEW,
     GALLERY_CTA_START,
     GALLERY_ACTION_EDIT,
+    GALLERY_ACTION_DOWNLOAD,
     GALLERY_READY_TO_PRINT,
     GALLERY_STATUS_ORDERED,
     GALLERY_STATUS_SAVED,
+    PROJECTS_DISABLED_MSG,
+    PROJECTS_DISABLED_CTA,
+    CREATE_PAGE_TITLE,
+    CREATE_PAGE_LEAD,
+    CREATE_MVP_BANNER_MSG,
+    CREATE_HOW_IT_WORKS_TITLE,
+    CREATE_HOW_IT_WORKS_STEPS,
+    CREATE_TOOLS_AVAILABLE_LABEL,
+    CREATE_TOOLS_SOON_LABEL,
+    TOOL_SOON_UNAVAILABLE_MSG,
+    CREATE_EXAMPLES_SECTION_LEAD,
+    EXAMPLE_CARD_CTA,
+    STEP_TITLES,
+    mvp_step_progress_html,
+    PREVIEW_STATUS_PREPARING,
+    PREVIEW_STATUS_GENERATING,
+    PREVIEW_STATUS_READY,
+    ORDER_CTA_LABEL,
+    ORDER_DIALOG_TITLE,
+    ORDER_CONFIRMED_MSG,
+    ORDER_CONFIRMED_EMAIL_FALLBACK,
+    ORDER_MVP_TRUST_MSG,
+    preview_status_ready_text,
     LABEL_DOWNLOAD_PRINT,
     modern_shell_css,
     theme_css,
@@ -144,6 +174,88 @@ CORRECTION_HINT = (
 PREVIEW_STAGE_HEIGHT_DESKTOP = 520
 PREVIEW_STAGE_HEIGHT_MOBILE = 340
 
+# Seuil MVP : tampon > 70 mm → poignée Large (sans choix utilisateur).
+_STAMP_HANDLE_LARGE_WIDTH_MM = 70.0
+
+
+def _internal_cutter_solidity() -> str:
+    return RESISTANCE_TO_SOLIDITY[RESISTANCE_OPTIONS[DEFAULT_SOLIDITY_INDEX]]
+
+
+def _cutter_solidity_ui_enabled() -> bool:
+    return not config.MVP_MODE
+
+
+def _sync_mvp_solidity_session() -> None:
+    if not config.MVP_MODE:
+        return
+    st.session_state.cutter_resistance_ui = RESISTANCE_OPTIONS[DEFAULT_SOLIDITY_INDEX]
+
+
+def _resolve_cutter_solidity() -> str:
+    if config.MVP_MODE:
+        _sync_mvp_solidity_session()
+        return _internal_cutter_solidity()
+    resistance = st.session_state.get(
+        "cutter_resistance_ui", RESISTANCE_OPTIONS[DEFAULT_SOLIDITY_INDEX]
+    )
+    return RESISTANCE_TO_SOLIDITY.get(resistance, _internal_cutter_solidity())
+
+
+def _auto_stamp_handle_size(width_mm: float) -> str:
+    if width_mm > _STAMP_HANDLE_LARGE_WIDTH_MM:
+        return "Large"
+    return "Standard"
+
+
+def _stamp_handle_ui_enabled() -> bool:
+    return not config.MVP_MODE
+
+
+def _sync_mvp_stamp_handle_session() -> None:
+    if not config.MVP_MODE:
+        return
+    width_mm = float(st.session_state.get("stamp_width_mm", config.STAMP_WIDTH_DEFAULT))
+    st.session_state.stamp_handle_size = _auto_stamp_handle_size(width_mm)
+
+
+def _resolve_stamp_handle_size(width_mm: float) -> str:
+    if config.MVP_MODE:
+        return _auto_stamp_handle_size(width_mm)
+    return st.session_state.get(
+        "stamp_handle_size", HANDLE_SIZE_OPTIONS[DEFAULT_HANDLE_INDEX]
+    )
+
+
+def _help_size() -> str:
+    return help_size_text(mvp_mode=config.MVP_MODE)
+
+
+def _render_cutter_resistance_select(*, show_reset: bool = True) -> None:
+    if not _cutter_solidity_ui_enabled():
+        return
+    _param_selectbox(
+        LABEL_RESISTANCE,
+        RESISTANCE_OPTIONS,
+        DEFAULT_SOLIDITY_INDEX,
+        key="cutter_resistance_ui",
+        help=HELP_RESISTANCE,
+        show_reset=show_reset,
+    )
+
+
+def _render_stamp_handle_select(*, show_reset: bool = True) -> None:
+    if not _stamp_handle_ui_enabled():
+        return
+    _param_selectbox(
+        LABEL_STAMP_HANDLE,
+        HANDLE_SIZE_OPTIONS,
+        DEFAULT_HANDLE_INDEX,
+        key="stamp_handle_size",
+        help=HELP_STAMP_HANDLE,
+        show_reset=show_reset,
+    )
+
 # ---------------------------------------------------------------------------
 # État de session Streamlit
 # ---------------------------------------------------------------------------
@@ -161,14 +273,16 @@ def _init_session() -> None:
         "motif_svg_bytes": None,
         "vector_polygons_wkt": None,
         "motif_product_type": None,
+        "motif_stamp_mode": None,
         "vector_fingerprint": None,
+        "vector_core_fingerprint": None,
         "vector_crop_box": None,
         "vector_crop_max_side": None,
         "config_fingerprint": None,
         "generated_fingerprint": None,
         "product_type": config.DEFAULT_PRODUCT_TYPE,
         "selected_tool_id": config.DEFAULT_TOOL_ID,
-        "app_view": "home",
+        "app_view": config.VIEW_CREATE,
         "contour_style": "detailed",
         "show_structure": False,
         "use_manual_crop": False,
@@ -207,6 +321,77 @@ def _get_preview() -> GenerationSummary | None:
     return st.session_state.get("preview") or st.session_state.get("generation")
 
 
+# ── Audit 1.3.1 / 1.3.2 — téléchargements publics (UI) ───────────────────────
+#
+# 1.3.2 : si ENABLE_PUBLIC_STL_DOWNLOAD = False, aucun widget download n'est créé
+# (pas de bouton Streamlit download, pas de bouton disabled « Télécharger », pas de badge print).
+#
+# Inventaire des points où l'utilisateur peut obtenir un STL / fichier de fab :
+#
+# 1. _render_stl_download()
+#    - Bouton Streamlit download (LABEL_DOWNLOAD_PRINT) — panneau bas après preview 3D
+#    - Source : _resolve_stl_bytes() (preview en mémoire)
+#    - Garde : public_stl_download_enabled() en tête de fonction
+#    - Entrée UI : _render_panel_actions() via show_stl
+#
+# 2. _render_gallery_card()
+#    - Bouton Streamlit download (GALLERY_ACTION_DOWNLOAD) — model.stl du dossier commande
+#    - Variante disabled si model.stl absent (même libellé, non cliquable)
+#    - Garde : show_download = public_stl_download_enabled()
+#    - Page : render_projects_view / Mes projets (masquée en MVP)
+#
+# 3. _gallery_card_html()
+#    - Badge GALLERY_READY_TO_PRINT (« Prêt à imprimer ») — indice visuel, pas un bouton
+#    - Garde : affiché seulement si public_stl_download_enabled()
+#
+# Hors périmètre public (pas de bouton download utilisateur) :
+# - _resolve_stl_bytes() — helper interne pour (1) uniquement
+# - order_system / email_notify — model.stl sauvegardé et envoyé à l'équipe
+# - _load_example_file, _gallery_preview_visual — import exemple ou aperçu PNG inline
+#
+# Libellés : ui_theme.LABEL_DOWNLOAD_PRINT, GALLERY_ACTION_DOWNLOAD
+# Contrôle central : config.public_stl_download_enabled() → ENABLE_PUBLIC_STL_DOWNLOAD
+# MVP : ENABLE_PUBLIC_STL_DOWNLOAD = False → aucun (1)(2)(3) visible.
+#
+# 1.3.3 : la production interne (preview.stl_bytes, persist_draft_order,
+# create_tool_order, send_order_email) ignore ce flag — voir _submit_order.
+#
+# ── Audit 1.4 — Mes projets (accès public) ───────────────────────────────────
+# 1.4 : sans authentification, la galerie globale est masquée en MVP.
+#
+# Points UI contrôlés :
+# - _visible_nav_items / _nav_item_enabled — lien « Mes projets » absent si désactivé (1.4.1)
+# - _is_app_view_allowed / _resolve_app_view — vue projects → Créer si désactivée (1.4.2)
+# - render_projects_view — garde + fallback sans list_orders (1.4.2 / 1.4.4)
+# - _render_gallery_card — Rééditer / Télécharger omis si flags désactivés (1.4.3)
+# - Constantes GALLERY_* (ui_theme) — affichées seulement si projects_public_enabled()
+#   ou public_stl_download_enabled() pour le badge/bouton Télécharger (1.4.3)
+#
+# Contrôle central : config.projects_public_enabled() → ENABLE_PROJECTS and not MVP_MODE
+# Code galerie conservé (list_orders, OrderHistoryItem) pour réactivation post-MVP.
+#
+# 1.4.5 : persist_draft_order, create_tool_order, send_order_email et _submit_order
+# ignorent projects_public_enabled() — la sauvegarde interne continue en MVP.
+
+
+
+
+
+
+
+
+def _contour_needs_validation() -> bool:
+    """Contour détecté — en attente de validation explicite (photos uniquement)."""
+    return (
+        _has_uploaded_motif()
+        and st.session_state.get("source_type") != "svg"
+        and st.session_state.get("contour_ready")
+        and not st.session_state.get("motif_unlocked")
+    )
+
+
+
+
 def _resolve_stl_bytes() -> bytes | None:
     """Bytes STL — depuis le résumé ou regénérés depuis le mesh en cache."""
     summary = _get_preview()
@@ -224,7 +409,7 @@ def _resolve_stl_bytes() -> bytes | None:
 
 
 def _configurator_ready() -> bool:
-    """Motif ou preview prêt — affiche les réglages du panneau gauche."""
+    """Motif validé ou preview prêt — affiche les réglages du panneau bas."""
     return bool(
         _get_preview() or st.session_state.get("motif_unlocked")
     )
@@ -274,7 +459,9 @@ def _reset_motif() -> None:
     st.session_state.vector_polygons_wkt = None
     st.session_state.pop("vector_polygons", None)
     st.session_state.motif_product_type = None
+    st.session_state.motif_stamp_mode = None
     st.session_state.vector_fingerprint = None
+    st.session_state.vector_core_fingerprint = None
     st.session_state.vector_crop_box = None
     st.session_state.pop("vector_crop_max_side", None)
     st.session_state.pop("motif_preview_png", None)
@@ -289,6 +476,8 @@ def _sync_raster_motif(
     polygons: list[Polygon],
     crop_box: dict | None,
     settings_fp: str,
+    *,
+    core_fp: str | None = None,
 ) -> None:
     """Met à jour le motif raster — déclenche une regénération automatique."""
     if not polygons:
@@ -300,20 +489,32 @@ def _sync_raster_motif(
             _clear_generation()
         return
     prev_fp = st.session_state.get("vector_fingerprint")
+    prev_core = st.session_state.get("vector_core_fingerprint")
     prev_wkt = st.session_state.get("vector_polygons_wkt")
     prev_crop = st.session_state.get("vector_crop_box")
     prev_svg = st.session_state.get("motif_svg_bytes")
     st.session_state.vector_polygons_wkt = _polygons_to_wkt(polygons)
     st.session_state.vector_crop_box = crop_box
     st.session_state.vector_fingerprint = settings_fp
+    new_core = core_fp if core_fp is not None else settings_fp
+    if core_fp is not None:
+        st.session_state.vector_core_fingerprint = core_fp
     st.session_state.contour_ready = True
-    st.session_state.motif_unlocked = True
     _sync_motif_svg_from_polygons()
+    new_wkt = st.session_state.get("vector_polygons_wkt")
+    new_svg = st.session_state.get("motif_svg_bytes")
+    core_geometry_changed = prev_core != new_core or prev_crop != crop_box
+    settings_changed = prev_fp != settings_fp
+    if core_geometry_changed:
+        st.session_state.motif_unlocked = False
+    elif settings_changed and st.session_state.get("motif_unlocked"):
+        # Petits détails uniquement — ne pas demander une revalidation du contour.
+        pass
     if (
-        prev_fp != settings_fp
-        or prev_wkt != st.session_state.get("vector_polygons_wkt")
-        or prev_crop != crop_box
-        or prev_svg != st.session_state.get("motif_svg_bytes")
+        settings_changed
+        or core_geometry_changed
+        or prev_wkt != new_wkt
+        or prev_svg != new_svg
     ):
         _clear_preview()
         st.session_state["_pending_preview_refresh"] = True
@@ -325,18 +526,30 @@ def _ensure_svg_motif(file_bytes: bytes) -> None:
     st.session_state.motif_unlocked = True
 
 
-def _stamp_mode_from_session() -> str:
+def _resolve_stamp_mode_from_session() -> str:
     """Mode d'empreinte tampon lu depuis la session (défaut : motif plein)."""
     if st.session_state.product_type != "stamp":
         return STAMP_MODE_FULL
+    raw = st.session_state.get("stamp_type")
+    if raw in STAMP_TYPE_OPTIONS.values():
+        return str(raw)
+    if isinstance(raw, str):
+        mode = STAMP_TYPE_OPTIONS.get(raw)
+        if mode:
+            return mode
     stamp_type_keys = list(STAMP_TYPE_OPTIONS.keys())
-    stamp_type_label = st.session_state.get("stamp_type", stamp_type_keys[0])
-    return STAMP_TYPE_OPTIONS.get(stamp_type_label, STAMP_MODE_FULL)
+    return STAMP_TYPE_OPTIONS.get(stamp_type_keys[0], STAMP_MODE_FULL)
+
+
+def _stamp_mode_from_session() -> str:
+    return _resolve_stamp_mode_from_session()
 
 
 def _ensure_motif_svg_matches_product() -> None:
     """Resynchronise le SVG si l'outil ou l'empreinte tampon ne correspond plus."""
-    if not st.session_state.get("vector_polygons_wkt"):
+    has_polygons = bool(st.session_state.get("vector_polygons_wkt"))
+    has_svg = bool(st.session_state.get("motif_svg_bytes"))
+    if not has_polygons and not has_svg:
         return
     product = st.session_state.product_type
     motif_product = st.session_state.get("motif_product_type")
@@ -345,9 +558,14 @@ def _ensure_motif_svg_matches_product() -> None:
     needs_sync = motif_product != product or (
         product == "stamp" and prev_stamp_mode != stamp_mode
     )
-    if needs_sync:
+    if not needs_sync:
+        return
+    if has_polygons:
         _sync_motif_svg_from_polygons()
-        st.session_state.motif_stamp_mode = stamp_mode
+    st.session_state.motif_product_type = product
+    st.session_state.motif_stamp_mode = stamp_mode
+    _clear_generation()
+    st.session_state["_pending_preview_refresh"] = True
 
 
 def _sync_motif_svg_from_polygons() -> None:
@@ -376,245 +594,70 @@ def _reset_all() -> None:
     st.session_state.last_gen_error = None
 
 
-def _safe_exif_transpose(pil: Image.Image) -> Image.Image:
-    try:
-        return ImageOps.exif_transpose(pil)
-    except Exception:
-        return pil
 
 
-def _normalize_photo_bytes(data: bytes) -> bytes:
-    """Valide et normalise une photo mobile (JPEG stable pour la session)."""
-    if len(data) < 64:
-        raise ValueError("Fichier photo vide ou trop petit.")
-    try:
-        pil = _safe_exif_transpose(Image.open(BytesIO(data))).convert("RGB")
-    except Exception as exc:
-        raise ValueError("Impossible de lire la photo.") from exc
-    out = BytesIO()
-    pil.save(out, format="JPEG", quality=92)
-    return out.getvalue()
 
 
-def _load_pil_raster(file_bytes: bytes, *, max_side: int | None = None) -> Image.Image:
-    """Charge une photo raster en corrigeant l'orientation EXIF (appareil mobile)."""
-    pil = _safe_exif_transpose(Image.open(BytesIO(file_bytes))).convert("RGB")
-    if max_side and max(pil.size) > max_side:
-        ratio = max_side / max(pil.size)
-        pil = pil.resize(
-            (max(1, int(pil.width * ratio)), max(1, int(pil.height * ratio))),
-            Image.Resampling.LANCZOS,
-        )
-    return pil
 
 
-def _display_crop_image(
-    pil_full: Image.Image, max_side: int
-) -> tuple[Image.Image, float, float]:
-    """Image affichée dans le cropper + facteurs d'échelle vers l'original."""
-    width, height = pil_full.size
-    if max(width, height) <= max_side:
-        return pil_full, 1.0, 1.0
-    ratio = max_side / max(width, height)
-    display = pil_full.resize(
-        (max(1, int(width * ratio)), max(1, int(height * ratio))),
-        Image.Resampling.LANCZOS,
-    )
-    return display, width / display.width, height / display.height
 
 
-def _clamp_box_to_frame(box: dict, width: int, height: int) -> dict:
-    """Garde le cadre entièrement dans l'image."""
-    left = max(0, min(int(box["left"]), max(0, width - 1)))
-    top = max(0, min(int(box["top"]), max(0, height - 1)))
-    box_w = max(16, min(int(box["width"]), width - left))
-    box_h = max(16, min(int(box["height"]), height - top))
-    return {"left": left, "top": top, "width": box_w, "height": box_h}
 
 
-def _default_centered_box(img: Image.Image, *, coverage: float = 0.55) -> dict:
-    """Cadre centré par défaut (~55 % de l'image) si la détection échoue."""
-    width, height = img.width, img.height
-    box_w = max(32, int(width * coverage))
-    box_h = max(32, int(height * coverage))
-    return _clamp_box_to_frame(
-        {
-            "left": (width - box_w) // 2,
-            "top": (height - box_h) // 2,
-            "width": box_w,
-            "height": box_h,
-        },
-        width,
-        height,
-    )
 
 
-def _bounds_from_mask(mask: np.ndarray, padding_pct: float = 8.0) -> dict | None:
-    """Boîte englobante d'un masque booléen, avec marge en %."""
-    if not np.any(mask):
-        return None
-    ys, xs = np.where(mask)
-    x0, x1 = int(xs.min()), int(xs.max())
-    y0, y1 = int(ys.min()), int(ys.max())
-    height, width = mask.shape
-    pad_x = max(10, int((x1 - x0) * padding_pct / 100.0))
-    pad_y = max(10, int((y1 - y0) * padding_pct / 100.0))
-    x0 = max(0, x0 - pad_x)
-    y0 = max(0, y0 - pad_y)
-    x1 = min(width - 1, x1 + pad_x)
-    y1 = min(height - 1, y1 + pad_y)
-    box_w = x1 - x0
-    box_h = y1 - y0
-    if box_w < 16 or box_h < 16:
-        return None
-    return _clamp_box_to_frame(
-        {"left": x0, "top": y0, "width": box_w, "height": box_h},
-        width,
-        height,
-    )
 
 
-def _trim_bounding_box(bgr: np.ndarray, *, white_threshold: int | None = None) -> dict | None:
-    """Boîte englobante du dessin (pixels sombres), sans recadrer l'image."""
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    if white_threshold is None:
-        white_threshold = adaptive_white_threshold(gray)
-    mask = gray < white_threshold
-    return _bounds_from_mask(mask, padding_pct=10.0)
 
 
-def _box_coverage(box: dict, img_area: int) -> float:
-    return (box["width"] * box["height"]) / img_area
 
 
-def _pick_best_box(candidates: list[dict], img_area: int) -> dict | None:
-    """Choisit la meilleure boîte — évite les micro-zones parasites."""
-    valid: list[tuple[float, dict]] = []
-    for box in candidates:
-        if box is None:
-            continue
-        coverage = _box_coverage(box, img_area)
-        if 0.05 <= coverage <= 0.92:
-            valid.append((coverage, box))
-    if not valid:
-        return None
-
-    def _box_score(coverage: float) -> float:
-        if coverage < 0.08:
-            return coverage - 1.0
-        ideal = 0.38
-        return -abs(coverage - ideal)
-
-    valid.sort(key=lambda item: _box_score(item[0]), reverse=True)
-    return valid[0][1]
 
 
-def _union_contour_box(
-    contours: list[np.ndarray], width: int, height: int
-) -> dict | None:
-    """Boîte englobante de tous les contours détectés."""
-    if not contours:
-        return None
-    xs = np.hstack([c.reshape(-1, 2)[:, 0] for c in contours])
-    ys = np.hstack([c.reshape(-1, 2)[:, 1] for c in contours])
-    bw = int(xs.max() - xs.min())
-    bh = int(ys.max() - ys.min())
-    pad = max(12, int(max(bw, bh) * 0.10))
-    return _clamp_box_to_frame(
-        {
-            "left": int(xs.min()) - pad,
-            "top": int(ys.min()) - pad,
-            "width": bw + 2 * pad,
-            "height": bh + 2 * pad,
-        },
-        width,
-        height,
-    )
 
 
-def _contour_bounding_box(
-    bgr: np.ndarray,
-    *,
-    denoise: int = 0,
-) -> dict | None:
-    """Boîte autour de tous les éléments du dessin détectés."""
-    height, width = bgr.shape[:2]
-    img_area = width * height
-    min_area = max(60, int(img_area * 0.0008))
-    binary, _ = preprocess_image_auto(
-        bgr, denoise=denoise, min_area_px=min_area
-    )
-    contours = extract_all_drawing_contours_from_binary(binary, min_area, 8)
-    if not contours:
-        return None
-    box = _union_contour_box(contours, width, height)
-    if box is None:
-        return None
-    coverage = _box_coverage(box, img_area)
-    if 0.03 <= coverage <= 0.92:
-        return box
-    return None
 
 
-def _detect_drawing_box(img: Image.Image, aspect_ratio=None) -> dict:
-    """
-    Pré-positionne le cadre sur le dessin (analyse en pleine résolution).
-    """
-    del aspect_ratio
-    bgr = pil_to_bgr(img)
-    height, width = bgr.shape[:2]
-    img_area = width * height
-
-    detection = detect_crop_box_with_fallback(bgr)
-    if detection.box is not None and is_plausible_crop_box(
-        detection.box, width, height
-    ):
-        return detection.box
-
-    candidates = [
-        _contour_bounding_box(bgr, denoise=0),
-        _contour_bounding_box(bgr, denoise=1),
-        _trim_bounding_box(bgr),
-        _trim_bounding_box(bgr, white_threshold=235),
-    ]
-    best = _pick_best_box(candidates, img_area)
-    if best is not None and is_plausible_crop_box(best, width, height):
-        return best
-
-    return _default_centered_box(img, coverage=0.72)
 
 
-def _scale_box_to_display(
-    box: dict,
-    scale_x: float,
-    scale_y: float,
-    display_w: int,
-    display_h: int,
-) -> dict:
-    return _clamp_box_to_frame(
-        {
-            "left": int(box["left"] / scale_x),
-            "top": int(box["top"] / scale_y),
-            "width": int(box["width"] / scale_x),
-            "height": int(box["height"] / scale_y),
-        },
-        display_w,
-        display_h,
-    )
 
 
-def _fixed_box_algorithm(box: dict):
-    def _algo(img: Image.Image, aspect_ratio=None) -> dict:
-        del aspect_ratio
-        return _clamp_box_to_frame(box, img.width, img.height)
-
-    return _algo
 
 
-def _default_denoise(source_type: str | None, is_mobile: bool) -> int:
-    """Valeur par défaut du débruitage (photos mobile et desktop)."""
-    del source_type, is_mobile
-    return config.VECTORIZE_DENOISE_DEFAULT
+
+
+
+
+
+
+
+
+_PARAM_WIDGET_COLS = [11, 1]
+_PARAM_RESETS_KEY = "cutterlab_param_resets"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 def _crop_box_fingerprint(crop_box: dict | None) -> str:
@@ -626,6 +669,21 @@ def _crop_box_fingerprint(crop_box: dict | None) -> str:
         f"{int(crop_box.get('top', 0))}:"
         f"{int(crop_box.get('width', 0))}:"
         f"{int(crop_box.get('height', 0))}"
+    )
+
+
+def _vector_core_fingerprint(
+    file_key: str,
+    settings: VectorizeSettings,
+    *,
+    crop_box: dict | None = None,
+) -> str:
+    """Empreinte vectorisation hors « petits détails » (recadrage / détection)."""
+    return (
+        f"{file_key}:"
+        f"{settings.threshold}:{settings.use_otsu}:{settings.invert}:"
+        f"{settings.denoise}:{settings.contour_cleanup}:{settings.auto_trim}:"
+        f"crop={_crop_box_fingerprint(crop_box)}"
     )
 
 
@@ -905,13 +963,14 @@ def _param_selectbox(
     show_reset: bool = True,
 ) -> str:
     default = options[default_index]
+    if key not in st.session_state:
+        st.session_state[key] = default
     if show_reset:
         col_widget, col_reset = st.columns(_PARAM_WIDGET_COLS)
         with col_widget:
             st.selectbox(
                 label,
                 options,
-                index=default_index,
                 help=help,
                 key=key,
             )
@@ -921,7 +980,6 @@ def _param_selectbox(
         st.selectbox(
             label,
             options,
-            index=default_index,
             help=help,
             key=key,
         )
@@ -1003,28 +1061,8 @@ def _param_radio(
     return str(st.session_state[key])
 
 
-def _crop_full_from_box(
-    pil_full: Image.Image,
-    box: dict,
-    scale_x: float,
-    scale_y: float,
-) -> Image.Image:
-    display_w = max(1, int(round(pil_full.width / scale_x)))
-    display_h = max(1, int(round(pil_full.height / scale_y)))
-    clamped = _clamp_box_to_frame(box, display_w, display_h)
-    left = max(0, int(clamped["left"] * scale_x))
-    top = max(0, int(clamped["top"] * scale_y))
-    right = min(
-        pil_full.width,
-        int((clamped["left"] + clamped["width"]) * scale_x),
-    )
-    bottom = min(
-        pil_full.height,
-        int((clamped["top"] + clamped["height"]) * scale_y),
-    )
-    if right - left < 2 or bottom - top < 2:
-        return pil_full
-    return pil_full.crop((left, top, right, bottom))
+
+
 
 
 def _correction_crop_max_side(is_mobile: bool) -> int:
@@ -1033,48 +1071,6 @@ def _correction_crop_max_side(is_mobile: bool) -> int:
     return CORRECTION_CROP_MAX_SIDE_DESKTOP
 
 
-def _crop_display_max_side(is_mobile: bool) -> int:
-    if is_mobile:
-        return CROP_DISPLAY_MAX_SIDE_MOBILE
-    return CROP_DISPLAY_MAX_SIDE_DESKTOP
-
-
-def _visual_crop(
-    pil_full: Image.Image,
-    session_key: str,
-    *,
-    max_side: int,
-) -> tuple[Image.Image, dict]:
-    """Recadrage visuel (cadre vert) — retourne l'image recadrée et la boîte de crop."""
-    pil_display, scale_x, scale_y = _display_crop_image(pil_full, max_side)
-    full_box = _detect_drawing_box(pil_full)
-    display_box = _scale_box_to_display(
-        full_box,
-        scale_x,
-        scale_y,
-        pil_display.width,
-        pil_display.height,
-    )
-    st.markdown(
-        '<span class="cutterlab-crop-focus" aria-hidden="true"></span>',
-        unsafe_allow_html=True,
-    )
-    crop_result = st_cropper(
-        pil_display,
-        realtime_update=True,
-        aspect_ratio=None,
-        box_color="#00C853",
-        return_type="both",
-        box_algorithm=_fixed_box_algorithm(display_box),
-        should_resize_image=False,
-        key=f"crop_{session_key}",
-    )
-    if isinstance(crop_result, tuple):
-        _, crop_box = crop_result
-    else:
-        crop_box = display_box
-    st.session_state.vector_crop_max_side = max_side
-    return _crop_full_from_box(pil_full, crop_box, scale_x, scale_y), crop_box
 
 
 def _auto_crop_raster(pil_full: Image.Image) -> tuple[Image.Image, dict]:
@@ -1181,13 +1177,14 @@ def _process_motif_automatic(is_mobile: bool) -> None:
     settings_fp = _vector_settings_fingerprint(
         file_key, settings, fine_details, crop_box=crop_box
     )
+    core_fp = _vector_core_fingerprint(file_key, settings, crop_box=crop_box)
 
     try:
         result = vectorize_cropped_image(pil_to_bgr(cropped_pil), settings)
     except Exception:
         return
 
-    _sync_raster_motif(result.polygons, crop_box, settings_fp)
+    _sync_raster_motif(result.polygons, crop_box, settings_fp, core_fp=core_fp)
 
 
 def _full_generation_fingerprint(config_fp: str) -> str:
@@ -1202,6 +1199,10 @@ def _auto_preview() -> None:
     if not st.session_state.get("motif_unlocked"):
         return
     if not st.session_state.get("motif_svg_bytes"):
+        return
+    if not _is_create_tool_selectable_id(
+        st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
+    ):
         return
 
     (
@@ -1273,31 +1274,18 @@ def _auto_preview() -> None:
         st.session_state.last_gen_error = str(err)
 
 
-def _is_mobile_client() -> bool:
-    """Détecte un téléphone/tablette via l'en-tête User-Agent (sans redirection)."""
-    try:
-        user_agent = (st.context.headers.get("User-Agent") or "").lower()
-    except Exception:
-        return False
-    return any(
-        token in user_agent
-        for token in ("iphone", "ipad", "ipod", "android", "mobile")
-    )
 
 
-def _pil_for_display(pil: Image.Image, max_side: int = PHOTO_PREVIEW_MAX_SIDE) -> Image.Image:
-    """Miniature pour l'aperçu Streamlit sans déborder de l'écran."""
-    if max(pil.size) <= max_side:
-        return pil
-    copy = pil.copy()
-    copy.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
-    return copy
 
 
-def _bgr_for_display(bgr, max_side: int = PHOTO_PREVIEW_MAX_SIDE):
-    """Image OpenCV BGR redimensionnée pour l'affichage mobile."""
-    pil = Image.fromarray(bgr_to_rgb(bgr))
-    return _pil_for_display(pil, max_side)
+
+
+
+
+
+
+
+
 
 
 def _raster_contour_preview_size(
@@ -1363,6 +1351,354 @@ def _render_detected_shape_preview(
     st.image(pil, width=min(pil.width, max_side))
 
 
+def _safe_exif_transpose(pil: Image.Image) -> Image.Image:
+    try:
+        return ImageOps.exif_transpose(pil)
+    except Exception:
+        return pil
+
+
+def _normalize_photo_bytes(data: bytes) -> bytes:
+    """Valide et normalise une photo mobile (JPEG stable pour la session)."""
+    if len(data) < 64:
+        raise ValueError("Fichier photo vide ou trop petit.")
+    try:
+        pil = _safe_exif_transpose(Image.open(BytesIO(data))).convert("RGB")
+    except Exception as exc:
+        raise ValueError("Impossible de lire la photo.") from exc
+    out = BytesIO()
+    pil.save(out, format="JPEG", quality=92)
+    return out.getvalue()
+
+
+def _load_pil_raster(file_bytes: bytes, *, max_side: int | None = None) -> Image.Image:
+    """Charge une photo raster en corrigeant l'orientation EXIF (appareil mobile)."""
+    pil = _safe_exif_transpose(Image.open(BytesIO(file_bytes))).convert("RGB")
+    if max_side and max(pil.size) > max_side:
+        ratio = max_side / max(pil.size)
+        pil = pil.resize(
+            (max(1, int(pil.width * ratio)), max(1, int(pil.height * ratio))),
+            Image.Resampling.LANCZOS,
+        )
+    return pil
+
+
+def _display_crop_image(
+    pil_full: Image.Image, max_side: int
+) -> tuple[Image.Image, float, float]:
+    """Image affichée dans le cropper + facteurs d'échelle vers l'original."""
+    width, height = pil_full.size
+    if max(width, height) <= max_side:
+        return pil_full, 1.0, 1.0
+    ratio = max_side / max(width, height)
+    display = pil_full.resize(
+        (max(1, int(width * ratio)), max(1, int(height * ratio))),
+        Image.Resampling.LANCZOS,
+    )
+    return display, width / display.width, height / display.height
+
+
+def _clamp_box_to_frame(box: dict, width: int, height: int) -> dict:
+    """Garde le cadre entièrement dans l'image."""
+    left = max(0, min(int(box["left"]), max(0, width - 1)))
+    top = max(0, min(int(box["top"]), max(0, height - 1)))
+    box_w = max(16, min(int(box["width"]), width - left))
+    box_h = max(16, min(int(box["height"]), height - top))
+    return {"left": left, "top": top, "width": box_w, "height": box_h}
+
+
+def _default_centered_box(img: Image.Image, *, coverage: float = 0.55) -> dict:
+    """Cadre centré par défaut (~55 % de l'image) si la détection échoue."""
+    width, height = img.width, img.height
+    box_w = max(32, int(width * coverage))
+    box_h = max(32, int(height * coverage))
+    return _clamp_box_to_frame(
+        {
+            "left": (width - box_w) // 2,
+            "top": (height - box_h) // 2,
+            "width": box_w,
+            "height": box_h,
+        },
+        width,
+        height,
+    )
+
+
+def _bounds_from_mask(mask: np.ndarray, padding_pct: float = 8.0) -> dict | None:
+    """Boîte englobante d'un masque booléen, avec marge en %."""
+    if not np.any(mask):
+        return None
+    ys, xs = np.where(mask)
+    x0, x1 = int(xs.min()), int(xs.max())
+    y0, y1 = int(ys.min()), int(ys.max())
+    height, width = mask.shape
+    pad_x = max(10, int((x1 - x0) * padding_pct / 100.0))
+    pad_y = max(10, int((y1 - y0) * padding_pct / 100.0))
+    x0 = max(0, x0 - pad_x)
+    y0 = max(0, y0 - pad_y)
+    x1 = min(width - 1, x1 + pad_x)
+    y1 = min(height - 1, y1 + pad_y)
+    box_w = x1 - x0
+    box_h = y1 - y0
+    if box_w < 16 or box_h < 16:
+        return None
+    return _clamp_box_to_frame(
+        {"left": x0, "top": y0, "width": box_w, "height": box_h},
+        width,
+        height,
+    )
+
+
+def _trim_bounding_box(bgr: np.ndarray, *, white_threshold: int | None = None) -> dict | None:
+    """Boîte englobante du dessin (pixels sombres), sans recadrer l'image."""
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    if white_threshold is None:
+        white_threshold = adaptive_white_threshold(gray)
+    mask = gray < white_threshold
+    return _bounds_from_mask(mask, padding_pct=10.0)
+
+
+def _box_coverage(box: dict, img_area: int) -> float:
+    return (box["width"] * box["height"]) / img_area
+
+
+def _pick_best_box(candidates: list[dict], img_area: int) -> dict | None:
+    """Choisit la meilleure boîte — évite les micro-zones parasites."""
+    valid: list[tuple[float, dict]] = []
+    for box in candidates:
+        if box is None:
+            continue
+        coverage = _box_coverage(box, img_area)
+        if 0.05 <= coverage <= 0.92:
+            valid.append((coverage, box))
+    if not valid:
+        return None
+
+    def _box_score(coverage: float) -> float:
+        if coverage < 0.08:
+            return coverage - 1.0
+        ideal = 0.38
+        return -abs(coverage - ideal)
+
+    valid.sort(key=lambda item: _box_score(item[0]), reverse=True)
+    return valid[0][1]
+
+
+def _union_contour_box(
+    contours: list[np.ndarray], width: int, height: int
+) -> dict | None:
+    """Boîte englobante de tous les contours détectés."""
+    if not contours:
+        return None
+    xs = np.hstack([c.reshape(-1, 2)[:, 0] for c in contours])
+    ys = np.hstack([c.reshape(-1, 2)[:, 1] for c in contours])
+    bw = int(xs.max() - xs.min())
+    bh = int(ys.max() - ys.min())
+    pad = max(12, int(max(bw, bh) * 0.10))
+    return _clamp_box_to_frame(
+        {
+            "left": int(xs.min()) - pad,
+            "top": int(ys.min()) - pad,
+            "width": bw + 2 * pad,
+            "height": bh + 2 * pad,
+        },
+        width,
+        height,
+    )
+
+
+def _contour_bounding_box(
+    bgr: np.ndarray,
+    *,
+    denoise: int = 0,
+) -> dict | None:
+    """Boîte autour de tous les éléments du dessin détectés."""
+    height, width = bgr.shape[:2]
+    img_area = width * height
+    min_area = max(60, int(img_area * 0.0008))
+    binary, _ = preprocess_image_auto(
+        bgr, denoise=denoise, min_area_px=min_area
+    )
+    contours = extract_all_drawing_contours_from_binary(binary, min_area, 8)
+    if not contours:
+        return None
+    box = _union_contour_box(contours, width, height)
+    if box is None:
+        return None
+    coverage = _box_coverage(box, img_area)
+    if 0.03 <= coverage <= 0.92:
+        return box
+    return None
+
+
+def _detect_drawing_box(img: Image.Image, aspect_ratio=None) -> dict:
+    """
+    Pré-positionne le cadre sur le dessin (analyse en pleine résolution).
+    """
+    del aspect_ratio
+    bgr = pil_to_bgr(img)
+    height, width = bgr.shape[:2]
+    img_area = width * height
+
+    detection = detect_crop_box_with_fallback(bgr)
+    if detection.box is not None and is_plausible_crop_box(
+        detection.box, width, height
+    ):
+        return detection.box
+
+    candidates = [
+        _contour_bounding_box(bgr, denoise=0),
+        _contour_bounding_box(bgr, denoise=1),
+        _trim_bounding_box(bgr),
+        _trim_bounding_box(bgr, white_threshold=235),
+    ]
+    best = _pick_best_box(candidates, img_area)
+    if best is not None and is_plausible_crop_box(best, width, height):
+        return best
+
+    return _default_centered_box(img, coverage=0.72)
+
+
+def _scale_box_to_display(
+    box: dict,
+    scale_x: float,
+    scale_y: float,
+    display_w: int,
+    display_h: int,
+) -> dict:
+    return _clamp_box_to_frame(
+        {
+            "left": int(box["left"] / scale_x),
+            "top": int(box["top"] / scale_y),
+            "width": int(box["width"] / scale_x),
+            "height": int(box["height"] / scale_y),
+        },
+        display_w,
+        display_h,
+    )
+
+
+def _fixed_box_algorithm(box: dict):
+    def _algo(img: Image.Image, aspect_ratio=None) -> dict:
+        del aspect_ratio
+        return _clamp_box_to_frame(box, img.width, img.height)
+
+    return _algo
+
+
+def _default_denoise(source_type: str | None, is_mobile: bool) -> int:
+    """Valeur par défaut du débruitage (photos mobile et desktop)."""
+    del source_type, is_mobile
+    return config.VECTORIZE_DENOISE_DEFAULT
+
+
+def _crop_full_from_box(
+    pil_full: Image.Image,
+    box: dict,
+    scale_x: float,
+    scale_y: float,
+) -> Image.Image:
+    display_w = max(1, int(round(pil_full.width / scale_x)))
+    display_h = max(1, int(round(pil_full.height / scale_y)))
+    clamped = _clamp_box_to_frame(box, display_w, display_h)
+    left = max(0, int(clamped["left"] * scale_x))
+    top = max(0, int(clamped["top"] * scale_y))
+    right = min(
+        pil_full.width,
+        int((clamped["left"] + clamped["width"]) * scale_x),
+    )
+    bottom = min(
+        pil_full.height,
+        int((clamped["top"] + clamped["height"]) * scale_y),
+    )
+    if right - left < 2 or bottom - top < 2:
+        return pil_full
+    return pil_full.crop((left, top, right, bottom))
+
+
+def _crop_display_max_side(is_mobile: bool) -> int:
+    if is_mobile:
+        return CROP_DISPLAY_MAX_SIDE_MOBILE
+    return CROP_DISPLAY_MAX_SIDE_DESKTOP
+
+
+def _visual_crop(
+    pil_full: Image.Image,
+    session_key: str,
+    *,
+    max_side: int,
+) -> tuple[Image.Image, dict]:
+    """Recadrage visuel (cadre vert) — retourne l'image recadrée et la boîte de crop."""
+    pil_display, scale_x, scale_y = _display_crop_image(pil_full, max_side)
+    full_box = _detect_drawing_box(pil_full)
+    display_box = _scale_box_to_display(
+        full_box,
+        scale_x,
+        scale_y,
+        pil_display.width,
+        pil_display.height,
+    )
+    st.markdown(
+        '<span class="cutterlab-crop-focus" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+    crop_result = st_cropper(
+        pil_display,
+        realtime_update=True,
+        aspect_ratio=None,
+        box_color="#00C853",
+        return_type="both",
+        box_algorithm=_fixed_box_algorithm(display_box),
+        should_resize_image=False,
+        key=f"crop_{session_key}",
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
+    if isinstance(crop_result, tuple):
+        _, crop_box = crop_result
+    else:
+        crop_box = display_box
+    st.session_state.vector_crop_max_side = max_side
+    return _crop_full_from_box(pil_full, crop_box, scale_x, scale_y), crop_box
+
+
+def _is_mobile_client() -> bool:
+    """Détecte un téléphone/tablette via l'en-tête User-Agent (sans redirection)."""
+    try:
+        user_agent = (st.context.headers.get("User-Agent") or "").lower()
+    except Exception:
+        return False
+    return any(
+        token in user_agent
+        for token in ("iphone", "ipad", "ipod", "android", "mobile")
+    )
+
+
+def _pil_for_display(pil: Image.Image, max_side: int = PHOTO_PREVIEW_MAX_SIDE) -> Image.Image:
+    """Miniature pour l'aperçu Streamlit sans déborder de l'écran."""
+    if max(pil.size) <= max_side:
+        return pil
+    copy = pil.copy()
+    copy.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+    return copy
+
+
+def _bgr_for_display(bgr, max_side: int = PHOTO_PREVIEW_MAX_SIDE):
+    """Image OpenCV BGR redimensionnée pour l'affichage mobile."""
+    pil = Image.fromarray(bgr_to_rgb(bgr))
+    return _pil_for_display(pil, max_side)
+
+
+
+
+
+
+def _is_raster_source(source_type: str | None) -> bool:
+    """Image fichier ou photo caméra — même pipeline raster."""
+    return source_type in ("image", "camera")
+
+
+
+
 def detect_uploaded_file_type(uploaded_file) -> str:
     """
     Détecte le type de fichier uploadé.
@@ -1382,11 +1718,6 @@ def detect_uploaded_file_type(uploaded_file) -> str:
         return "image"
 
     return "unknown"
-
-
-def _is_raster_source(source_type: str | None) -> bool:
-    """Image fichier ou photo caméra — même pipeline raster."""
-    return source_type in ("image", "camera")
 
 
 def _infer_source_type_from_name(file_name: str | None) -> str | None:
@@ -1496,6 +1827,8 @@ def _render_footer() -> None:
 
 def _apply_tool_selection(selected_id: str) -> None:
     """Met à jour l'outil choisi et invalide la génération si besoin."""
+    if not _is_create_tool_selectable_id(selected_id):
+        return
     if st.session_state.get("selected_tool_id") == selected_id:
         return
     previous = get_tool_by_id(st.session_state.selected_tool_id)
@@ -1511,6 +1844,7 @@ def _apply_tool_selection(selected_id: str) -> None:
     ):
         _sync_motif_svg_from_polygons()
     _clear_generation()
+
 
 
 
@@ -1584,6 +1918,19 @@ def _stage_upload_lead() -> str:
     return f"Votre {tool_label} apparaîtra ici."
 
 
+def _preview_status_message(
+    phase: str, *, for_html: bool = False
+) -> str:
+    """Message d'état preview — preparing | generating | ready."""
+    texts = {
+        "preparing": PREVIEW_STATUS_PREPARING,
+        "generating": PREVIEW_STATUS_GENERATING,
+        "ready": PREVIEW_STATUS_READY,
+    }
+    text = texts.get(phase, PREVIEW_STATUS_GENERATING)
+    return html.escape(text) if for_html else text
+
+
 def _preparation_message(*, for_html: bool = False) -> str:
     """Message de chargement contextualisé selon l'outil."""
     tool = get_tool_by_id(st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID))
@@ -1605,7 +1952,7 @@ def _render_stage_loading() -> None:
 
 def _render_stage_upload() -> None:
     """Import du dessin — carte unique centrée dans la scène."""
-    with st.container(border=True):
+    with st.container(border=False):
         st.markdown(
             '<span class="sa-stage-upload" aria-hidden="true"></span>',
             unsafe_allow_html=True,
@@ -1630,12 +1977,8 @@ def _render_stage_upload() -> None:
 
 
 def _render_fine_details_toggle(*, compact: bool = False) -> bool:
-    """Toggle « Petits détails » — ligne dédiée en mode compact dock bas."""
-    if compact:
-        st.markdown(
-            '<span class="cutterlab-fine-details-toggle" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
+    """Toggle « Petits détails » — ligne dédiée dans le panneau bas."""
+    del compact
     return _param_toggle(
         LABEL_FINE_DETAILS,
         FINE_DETAILS_DEFAULT,
@@ -1646,6 +1989,8 @@ def _render_fine_details_toggle(*, compact: bool = False) -> bool:
 
 
 def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> None:
+    if st.session_state.product_type == "cutter":
+        _sync_mvp_solidity_session()
     if stacked:
         st.markdown(
             '<span class="cutterlab-panel-settings-stacked" aria-hidden="true"></span>',
@@ -1660,7 +2005,7 @@ def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> N
                 config.CUTTER_WIDTH_DEFAULT,
                 1.0,
                 key="cutter_width_mm",
-                help=HELP_SIZE,
+                help=_help_size(),
             )
             _param_selectbox(
                 LABEL_CUT_DEPTH,
@@ -1670,49 +2015,60 @@ def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> N
                 help=HELP_CUT_DEPTH,
                 show_reset=False,
             )
-            _param_selectbox(
-                LABEL_RESISTANCE,
-                RESISTANCE_OPTIONS,
-                DEFAULT_SOLIDITY_INDEX,
-                key="cutter_resistance_ui",
-                help=HELP_RESISTANCE,
-                show_reset=False,
-            )
-            _render_fine_details_toggle(compact=compact)
+            _render_cutter_resistance_select(show_reset=False)
+            _render_fine_details_toggle(compact=False)
             return
-        c1, c2, c3 = st.columns(3, gap="small")
-        with c1:
-            _param_size_input(
-                LABEL_SIZE,
-                config.CUTTER_WIDTH_MIN,
-                config.CUTTER_WIDTH_MAX,
-                config.CUTTER_WIDTH_DEFAULT,
-                1.0,
-                key="cutter_width_mm",
-                help=HELP_SIZE,
-            )
-        with c2:
-            _param_selectbox(
-                LABEL_CUT_DEPTH,
-                CUT_DEPTH_OPTIONS,
-                DEFAULT_DEPTH_INDEX,
-                key="cutter_depth_ui",
-                help=HELP_CUT_DEPTH,
-                show_reset=False,
-            )
-        with c3:
-            _param_selectbox(
-                LABEL_RESISTANCE,
-                RESISTANCE_OPTIONS,
-                DEFAULT_SOLIDITY_INDEX,
-                key="cutter_resistance_ui",
-                help=HELP_RESISTANCE,
-                show_reset=False,
-            )
-        if compact:
-            _render_fine_details_toggle(compact=True)
+        if config.MVP_MODE:
+            c1, c2 = st.columns(2, gap="small")
+            with c1:
+                _param_size_input(
+                    LABEL_SIZE,
+                    config.CUTTER_WIDTH_MIN,
+                    config.CUTTER_WIDTH_MAX,
+                    config.CUTTER_WIDTH_DEFAULT,
+                    1.0,
+                    key="cutter_width_mm",
+                    help=_help_size(),
+                )
+            with c2:
+                _param_selectbox(
+                    LABEL_CUT_DEPTH,
+                    CUT_DEPTH_OPTIONS,
+                    DEFAULT_DEPTH_INDEX,
+                    key="cutter_depth_ui",
+                    help=HELP_CUT_DEPTH,
+                    show_reset=False,
+                )
+            _render_fine_details_toggle(compact=False)
+            return
+        if _cutter_solidity_ui_enabled():
+            c1, c2, c3 = st.columns(3, gap="small")
+            with c1:
+                _param_size_input(
+                    LABEL_SIZE,
+                    config.CUTTER_WIDTH_MIN,
+                    config.CUTTER_WIDTH_MAX,
+                    config.CUTTER_WIDTH_DEFAULT,
+                    1.0,
+                    key="cutter_width_mm",
+                    help=_help_size(),
+                )
+            with c2:
+                _param_selectbox(
+                    LABEL_CUT_DEPTH,
+                    CUT_DEPTH_OPTIONS,
+                    DEFAULT_DEPTH_INDEX,
+                    key="cutter_depth_ui",
+                    help=HELP_CUT_DEPTH,
+                    show_reset=False,
+                )
+            with c3:
+                _render_cutter_resistance_select(show_reset=False)
+            if compact:
+                _render_fine_details_toggle(compact=True)
             return
     else:
+        _sync_mvp_stamp_handle_session()
         stamp_type_options = list(STAMP_TYPE_OPTIONS.keys())
         if stacked:
             _param_size_input(
@@ -1722,7 +2078,7 @@ def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> N
                 config.STAMP_WIDTH_DEFAULT,
                 1.0,
                 key="stamp_width_mm",
-                help=HELP_SIZE,
+                help=_help_size(),
             )
             _param_selectbox(
                 LABEL_STAMP_TYPE,
@@ -1740,18 +2096,14 @@ def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> N
                 help=HELP_STAMP_RELIEF,
                 show_reset=False,
             )
-            _param_selectbox(
-                LABEL_STAMP_HANDLE,
-                HANDLE_SIZE_OPTIONS,
-                DEFAULT_HANDLE_INDEX,
-                key="stamp_handle_size",
-                help=HELP_STAMP_HANDLE,
-                show_reset=False,
-            )
-            _render_fine_details_toggle(compact=compact)
+            _render_stamp_handle_select(show_reset=False)
+            _render_fine_details_toggle(compact=False)
             return
         if compact:
             r1c1, r1c2 = st.columns(2, gap="small")
+        elif config.MVP_MODE:
+            c1, c2, c3 = st.columns(3, gap="small")
+            r1c1, r1c2 = c1, c2
         else:
             c1, c2, c3, c4 = st.columns(4)
             r1c1, r1c2 = c1, c2
@@ -1763,7 +2115,7 @@ def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> N
                 config.STAMP_WIDTH_DEFAULT,
                 1.0,
                 key="stamp_width_mm",
-                help=HELP_SIZE,
+                help=_help_size(),
             )
         with r1c2:
             _param_selectbox(
@@ -1775,30 +2127,53 @@ def _render_quick_settings(*, compact: bool = False, stacked: bool = False) -> N
                 show_reset=False,
             )
         if compact:
-            r2c1, r2c2 = st.columns(2, gap="small")
-        else:
-            r2c1, r2c2 = c3, c4
-        with r2c1:
-            _param_selectbox(
-                LABEL_STAMP_RELIEF,
-                RELIEF_OPTIONS,
-                DEFAULT_RELIEF_INDEX,
-                key="stamp_relief",
-                help=HELP_STAMP_RELIEF,
-                show_reset=False,
-            )
-        with r2c2:
-            _param_selectbox(
-                LABEL_STAMP_HANDLE,
-                HANDLE_SIZE_OPTIONS,
-                DEFAULT_HANDLE_INDEX,
-                key="stamp_handle_size",
-                help=HELP_STAMP_HANDLE,
-                show_reset=False,
-            )
-        if compact:
-            _render_fine_details_toggle(compact=True)
+            if config.MVP_MODE:
+                _param_selectbox(
+                    LABEL_STAMP_RELIEF,
+                    RELIEF_OPTIONS,
+                    DEFAULT_RELIEF_INDEX,
+                    key="stamp_relief",
+                    help=HELP_STAMP_RELIEF,
+                    show_reset=False,
+                )
+            elif _stamp_handle_ui_enabled():
+                r2c1, r2c2 = st.columns(2, gap="small")
+                with r2c1:
+                    _param_selectbox(
+                        LABEL_STAMP_RELIEF,
+                        RELIEF_OPTIONS,
+                        DEFAULT_RELIEF_INDEX,
+                        key="stamp_relief",
+                        help=HELP_STAMP_RELIEF,
+                        show_reset=False,
+                    )
+                with r2c2:
+                    _render_stamp_handle_select(show_reset=False)
+            _render_fine_details_toggle(compact=False)
             return
+        if config.MVP_MODE:
+            with c3:
+                _param_selectbox(
+                    LABEL_STAMP_RELIEF,
+                    RELIEF_OPTIONS,
+                    DEFAULT_RELIEF_INDEX,
+                    key="stamp_relief",
+                    help=HELP_STAMP_RELIEF,
+                    show_reset=False,
+                )
+        elif _stamp_handle_ui_enabled():
+            r2c1, r2c2 = c3, c4
+            with r2c1:
+                _param_selectbox(
+                    LABEL_STAMP_RELIEF,
+                    RELIEF_OPTIONS,
+                    DEFAULT_RELIEF_INDEX,
+                    key="stamp_relief",
+                    help=HELP_STAMP_RELIEF,
+                    show_reset=False,
+                )
+            with r2c2:
+                _render_stamp_handle_select(show_reset=False)
 
     _render_fine_details_toggle()
 
@@ -1807,6 +2182,13 @@ def _open_adjust_drawing() -> None:
     st.session_state.adjust_drawing_open = True
     st.session_state.correction_mode = True
     st.session_state.use_manual_crop = True
+
+
+def _validate_contour() -> None:
+    """Confirme le contour détecté — débloque preview et personnalisation."""
+    if not st.session_state.get("contour_ready"):
+        return
+    st.session_state.motif_unlocked = True
 
 
 def _close_adjust_drawing() -> None:
@@ -1848,6 +2230,45 @@ def _render_adjust_drawing_prompt(*, key: str = "open_adjust_drawing") -> None:
     )
 
 
+def _contour_stage_preview_data() -> tuple[np.ndarray, list[Polygon]] | None:
+    """Image recadrée + polygones pour l'aperçu contour en scène."""
+    polygons = _get_stored_polygons()
+    if not polygons or not st.session_state.get("file_bytes"):
+        return None
+    cleanup = int(st.session_state.get("vector_contour_cleanup", 0))
+    display_polys = _preview_polygons_for_session(polygons, cleanup) or polygons
+    if not display_polys:
+        return None
+    try:
+        pil_full = _load_pil_raster(
+            st.session_state.file_bytes, max_side=VECTORIZE_MAX_SIDE
+        )
+    except Exception:
+        return None
+    crop_box = st.session_state.get("vector_crop_box")
+    if not crop_box:
+        cropped_pil, _ = _auto_crop_raster(pil_full)
+    else:
+        max_side = st.session_state.get("vector_crop_max_side")
+        if max_side:
+            _, scale_x, scale_y = _display_crop_image(pil_full, int(max_side))
+            cropped_pil = _crop_full_from_box(
+                pil_full, crop_box, scale_x, scale_y
+            )
+        else:
+            left = int(crop_box["left"])
+            top = int(crop_box["top"])
+            cropped_pil = pil_full.crop(
+                (
+                    left,
+                    top,
+                    left + int(crop_box["width"]),
+                    top + int(crop_box["height"]),
+                )
+            )
+    return pil_to_bgr(cropped_pil), display_polys
+
+
 def _render_stage_adjust_cta(*, primary: bool = False) -> None:
     st.markdown(
         '<span class="cutterlab-stage-adjust-cta" aria-hidden="true"></span>',
@@ -1872,6 +2293,74 @@ def _render_stage_shape_detection_issue() -> None:
         unsafe_allow_html=True,
     )
     _render_stage_adjust_cta(primary=True)
+
+
+def _render_stage_contour_validation(
+    is_mobile: bool, *, compact: bool = False
+) -> None:
+    """Contour détecté — aperçu + validation avant preview 3D."""
+    lead = CONTOUR_DETECTED_ADJUST_LEAD if compact else CONTOUR_DETECTED_LEAD
+    st.markdown(
+        '<div class="cl-stage-contour-validation">'
+        f'<p class="cl-stage-contour-validation-title">'
+        f"{html.escape(CONTOUR_DETECTED_TITLE)}</p>"
+        f'<p class="cl-stage-contour-validation-lead">'
+        f"{html.escape(lead)}</p>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    if compact:
+        return
+    preview_data = _contour_stage_preview_data()
+    if preview_data:
+        cropped_bgr, display_polys = preview_data
+        preview_max = (
+            CROP_DISPLAY_MAX_SIDE_MOBILE if is_mobile else CROP_DISPLAY_MAX_SIDE_DESKTOP
+        )
+        st.markdown(
+            '<span class="cl-stage-contour-preview" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        _render_detected_shape_preview(
+            cropped_bgr, display_polys, max_side=min(preview_max, 320)
+        )
+    st.markdown(
+        '<span class="cl-stage-contour-validation-actions" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+    if is_mobile:
+        st.button(
+            CTA_VALIDATE_CONTOUR,
+            key="validate_contour",
+            type="primary",
+            use_container_width=True,
+            on_click=_validate_contour,
+        )
+        st.button(
+            LABEL_ADJUST_DRAWING,
+            key="adjust_contour_before_validate",
+            type="secondary",
+            use_container_width=True,
+            on_click=_open_adjust_drawing,
+        )
+    else:
+        validate_col, adjust_col = st.columns(2, gap="medium")
+        with validate_col:
+            st.button(
+                CTA_VALIDATE_CONTOUR,
+                key="validate_contour",
+                type="primary",
+                use_container_width=True,
+                on_click=_validate_contour,
+            )
+        with adjust_col:
+            st.button(
+                LABEL_ADJUST_DRAWING,
+                key="adjust_contour_before_validate",
+                type="secondary",
+                use_container_width=True,
+                on_click=_open_adjust_drawing,
+            )
 
 
 def _render_stage_generation_issue() -> None:
@@ -1950,6 +2439,7 @@ def _render_advanced_settings(is_mobile: bool) -> None:
             _render_svg_shape_preview(svg_bytes)
         return
 
+    _render_mvp_order_funnel_lead()
     st.markdown(
         '<span class="cutterlab-advanced-panel" aria-hidden="true"></span>'
         '<span class="cutterlab-correction-layout" aria-hidden="true"></span>',
@@ -2002,6 +2492,9 @@ def _render_correction_controls(is_mobile: bool) -> None:
             settings_fp = _vector_settings_fingerprint(
                 vector_key, settings, _fine, crop_box=crop_box
             )
+            core_fp = _vector_core_fingerprint(
+                vector_key, settings, crop_box=crop_box
+            )
             st.caption("Forme détectée")
             try:
                 result = vectorize_cropped_image(pil_to_bgr(cropped_pil), settings)
@@ -2029,11 +2522,15 @@ def _render_correction_controls(is_mobile: bool) -> None:
 
             st.session_state.vector_contour_cleanup = contour_cleanup
             try:
-                _sync_raster_motif(result.polygons, crop_box, settings_fp)
+                _sync_raster_motif(
+                    result.polygons, crop_box, settings_fp, core_fp=core_fp
+                )
             except Exception:
                 if preview_polys:
                     try:
-                        _sync_raster_motif(preview_polys, crop_box, settings_fp)
+                        _sync_raster_motif(
+                            preview_polys, crop_box, settings_fp, core_fp=core_fp
+                        )
                     except Exception:
                         pass
             return True
@@ -2101,13 +2598,7 @@ def _build_params_from_session() -> tuple[Any, float, str | None, str | None, st
             depth_label,
             CUT_DEPTH_TO_DEPTH[CUT_DEPTH_OPTIONS[DEFAULT_DEPTH_INDEX]],
         )
-        resistance = st.session_state.get(
-            "cutter_resistance_ui", RESISTANCE_OPTIONS[DEFAULT_SOLIDITY_INDEX]
-        )
-        solidity = RESISTANCE_TO_SOLIDITY.get(
-            resistance,
-            RESISTANCE_TO_SOLIDITY[RESISTANCE_OPTIONS[DEFAULT_SOLIDITY_INDEX]],
-        )
+        solidity = _resolve_cutter_solidity()
         preset = build_cutter_preset(depth, solidity, fine_details)
         params = CutterParams(
             blade_thickness=preset.blade_thickness,
@@ -2137,12 +2628,8 @@ def _build_params_from_session() -> tuple[Any, float, str | None, str | None, st
     relief = st.session_state.get(
         "stamp_relief", RELIEF_OPTIONS[DEFAULT_RELIEF_INDEX]
     )
-    stamp_type_keys = list(STAMP_TYPE_OPTIONS.keys())
-    stamp_type_label = st.session_state.get("stamp_type", stamp_type_keys[0])
-    stamp_mode = STAMP_TYPE_OPTIONS.get(stamp_type_label, STAMP_MODE_FULL)
-    handle_size = st.session_state.get(
-        "stamp_handle_size", HANDLE_SIZE_OPTIONS[DEFAULT_HANDLE_INDEX]
-    )
+    stamp_mode = _stamp_mode_from_session()
+    handle_size = _resolve_stamp_handle_size(width_mm)
     preset = build_stamp_preset(stamp_mode, relief, handle_size, fine_details)
     params = StampParams(
         stamp_mode=stamp_mode,
@@ -2199,7 +2686,12 @@ def _render_price_strip() -> None:
 
 
 def _submit_order(prenom: str, email: str) -> None:
-    """Finalise une commande — réutilise le brouillon enregistré si possible."""
+    """Finalise une commande — réutilise le brouillon enregistré si possible.
+
+    1.3.3 / 1.4.5 : indépendant de ENABLE_PUBLIC_STL_DOWNLOAD et ENABLE_PROJECTS —
+    model.stl, source.svg, preview.png et config.json restent produits via
+    create_tool_order / persist_draft_order ; l'e-mail admin joint les fichiers.
+    """
     saved_dir = st.session_state.get("saved_order_dir")
     order_dir: Path | None = None
     if saved_dir:
@@ -2245,18 +2737,18 @@ def _submit_order(prenom: str, email: str) -> None:
     st.session_state.order_email_msg = email_msg
 
 
-@st.dialog("Commander cet outil")
+@st.dialog(ORDER_DIALOG_TITLE)
 def _order_dialog() -> None:
     """Pop-up prénom + e-mail avant enregistrement dans data/orders."""
     st.markdown(
-        "Indiquez vos coordonnées pour finaliser la commande. "
-        "Nous vous recontacterons très bientôt."
+        "Indiquez vos coordonnées pour envoyer votre demande. "
+        "Nous vérifions chaque fichier avant de vous recontacter."
     )
     with st.form("order_dialog_form"):
         prenom = st.text_input("Prénom")
         email = st.text_input("E-mail")
         submitted = st.form_submit_button(
-            "Confirmer la commande",
+            ORDER_CTA_LABEL,
             type="primary",
             use_container_width=True,
         )
@@ -2267,8 +2759,9 @@ def _order_dialog() -> None:
     if submitted:
         prenom_clean = prenom.strip()
         email_clean = email.strip()
-        if not prenom_clean or not email_clean or "@" not in email_clean:
-            st.error("Indiquez votre prénom et une adresse e-mail valide.")
+        ok, err = validate_customer_contact(prenom_clean, email_clean)
+        if not ok:
+            st.error(err or "Indiquez votre prénom et une adresse e-mail valide.")
             return
         try:
             _submit_order(prenom_clean, email_clean)
@@ -2277,25 +2770,35 @@ def _order_dialog() -> None:
             st.error(f"Impossible d'enregistrer la commande : {err}")
 
 
+def _render_mvp_order_funnel_lead() -> None:
+    """Message de confiance MVP — près du CTA demande de commande."""
+    if not config.MVP_MODE:
+        return
+    st.markdown(
+        '<div class="cl-mvp-order-trust">'
+        f"<p>{html.escape(ORDER_MVP_TRUST_MSG)}</p>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
 def _render_order_block() -> None:
+    if not config.ENABLE_MANUAL_ORDER_REQUEST:
+        return
     summary = _get_preview()
     if st.session_state.get("order_confirmed"):
-        st.success(
-            f"Merci {st.session_state.get('customer_prenom', '')} ! "
-            "Nous vous recontactons très bientôt."
-        )
+        st.success(ORDER_CONFIRMED_MSG)
         if st.session_state.get("order_email_sent") is False:
-            st.caption(
-                "Votre commande est enregistrée — nous vous recontactons très bientôt."
-            )
+            st.caption(ORDER_CONFIRMED_EMAIL_FALLBACK)
         return
 
+    _render_mvp_order_funnel_lead()
     st.markdown(
         '<span class="cutterlab-order-action" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
     if st.button(
-        "Commander cet outil",
+        ORDER_CTA_LABEL,
         type="primary",
         use_container_width=True,
         key="open_order_dialog",
@@ -2329,7 +2832,20 @@ def _render_structure_toggle() -> bool:
 
 
 def _run_pipeline(is_mobile: bool) -> None:
-    _process_motif_automatic(is_mobile)
+    if st.session_state.get("file_bytes"):
+        prep_spinner = (
+            st.session_state.get("source_type") != "svg"
+            and not st.session_state.get("contour_ready")
+            and not (
+                st.session_state.get("adjust_drawing_open")
+                and st.session_state.get("correction_mode")
+            )
+        )
+        if prep_spinner:
+            with st.spinner(_preview_status_message("preparing")):
+                _process_motif_automatic(is_mobile)
+        else:
+            _process_motif_automatic(is_mobile)
     _ensure_motif_svg_matches_product()
     (
         _params,
@@ -2349,10 +2865,18 @@ def _run_pipeline(is_mobile: bool) -> None:
         and full_fp != st.session_state.get("generated_fingerprint")
     )
     if needs_preview:
-        with st.spinner(_preparation_message()):
+        with st.spinner(_preview_status_message("generating")):
             _auto_preview()
     else:
         _auto_preview()
+
+
+def _render_stage_preview_ready_notice() -> None:
+    st.markdown(
+        f'<p class="cl-stage-preview-ready" role="status">'
+        f"{html.escape(preview_status_ready_text(mvp_mode=config.MVP_MODE))}</p>",
+        unsafe_allow_html=True,
+    )
 
 
 def _build_tool_preview(
@@ -2367,12 +2891,16 @@ def _build_tool_preview(
         from cutter_engine import prepare_mesh_for_preview
 
         frame_origin = info.cutting_frame_origin
+        frame_size = info.cutting_size_mm
         flip_y = True
     else:
         from stamp_engine import prepare_mesh_for_preview
 
         frame_origin = info.imprint_frame_origin
+        frame_size = info.imprint_size_mm
         flip_y = False
+
+    size_guide = dict(frame_size=frame_size, width_mm=summary.width_mm)
 
     if show_internal:
         overlays = None
@@ -2391,7 +2919,32 @@ def _build_tool_preview(
             overlay_polygons=overlays,
             flip_y=flip_y,
             height=height,
+            **size_guide,
         )
+
+    if summary.product_type == "cutter":
+        svg_bytes = st.session_state.get("motif_svg_bytes")
+        if svg_bytes:
+            try:
+                params, *_ = _build_params_from_session()
+                _fd = bool(st.session_state.get("fine_details", FINE_DETAILS_DEFAULT))
+                polygons = load_scaled_polygons_from_bytes(
+                    svg_bytes,
+                    summary.width_mm,
+                    summary.product_type,
+                    samples=SAMPLES_FINE if _fd else SAMPLES_DEFAULT,
+                )
+                visual = build_cutter_visual_preview_mesh(polygons, params)
+                return build_clean_preview_figure(
+                    mesh,
+                    frame_origin,
+                    prepare_mesh_for_preview,
+                    height=height,
+                    visual_mesh=visual,
+                    **size_guide,
+                )
+            except Exception:
+                pass
 
     if summary.product_type == "cutter":
         svg_bytes = st.session_state.get("motif_svg_bytes")
@@ -2421,6 +2974,7 @@ def _build_tool_preview(
         frame_origin,
         prepare_mesh_for_preview,
         height=height,
+        **size_guide,
     )
 
 
@@ -2438,6 +2992,7 @@ def _render_product_preview(
     if not preview_fig:
         return
 
+    _render_stage_preview_ready_notice()
     preview_key = st.session_state.get("generated_fingerprint", "preview")
     st.plotly_chart(
         preview_fig,
@@ -2447,7 +3002,9 @@ def _render_product_preview(
 
 
 def _render_stl_download() -> None:
-    """Téléchargement STL — action secondaire, depuis la preview en mémoire."""
+    """Téléchargement STL public — panneau bas (1.3.2 : no-op si flag désactivé)."""
+    if not config.public_stl_download_enabled():
+        return
     stl_bytes = _resolve_stl_bytes()
     if not stl_bytes:
         return
@@ -2492,11 +3049,59 @@ is_mobile = _is_mobile_client()
 # l'interface. Tous les widgets gardent leurs clés de session existantes.
 # ---------------------------------------------------------------------------
 
-_VIEW_HOME = "home"
-_VIEW_CREATION = "creation"
-_VIEW_GALLERY = "gallery"
+_VIEW_CREATE = config.VIEW_CREATE
+_VIEW_CREATION = config.VIEW_CREATION
+_VIEW_SHOP = config.VIEW_SHOP
+_VIEW_PROJECTS = config.VIEW_PROJECTS
 
 _CONTACT_EMAIL = config.FEEDBACK_EMAIL
+
+
+def _nav_item_enabled(item: config.NavItem) -> bool:
+    """Entrée de navigation autorisée selon les feature flags (1.4.1)."""
+    if item.id == "shop":
+        return config.ENABLE_SHOP and not config.MVP_MODE
+    if item.id == "projects":
+        return config.projects_public_enabled()
+    return True
+
+
+def _visible_nav_items() -> tuple[config.NavItem, ...]:
+    """Navigation filtrée — Mes projets masqué si MVP ou ENABLE_PROJECTS=False."""
+    return tuple(item for item in config.NAV_ITEMS if _nav_item_enabled(item))
+
+
+def _is_app_view_allowed(view: str) -> bool:
+    """Vue accessible dans la configuration courante (1.4.2)."""
+    if view == _VIEW_SHOP and (config.MVP_MODE or not config.ENABLE_SHOP):
+        return False
+    if view == _VIEW_PROJECTS and not config.projects_public_enabled():
+        return False
+    return True
+
+
+def _resolve_app_view() -> str:
+    """Vue courante — normalise, puis redirige vers Créer si vue interdite (1.4.2).
+
+    Si app_view vaut VIEW_PROJECTS (ou legacy « gallery ») alors que
+    MVP_MODE=True ou ENABLE_PROJECTS=False, retourne VIEW_CREATE et
+    programme un message discret sur la page Créer (1.4.4).
+    Le dispatch réécrit st.session_state.app_view avec cette valeur.
+    """
+    view = config.normalize_app_view(st.session_state.get("app_view"))
+    if not _is_app_view_allowed(view):
+        if view == _VIEW_PROJECTS:
+            st.session_state["_show_projects_disabled_notice"] = True
+        return _VIEW_CREATE
+    return view
+
+
+def _active_nav_view() -> str:
+    """Section surlignée dans la barre de navigation."""
+    view = _resolve_app_view()
+    if view == _VIEW_CREATION:
+        return _VIEW_CREATE
+    return view
 
 class _HomeInspiration(NamedTuple):
     id: str
@@ -2539,6 +3144,11 @@ def _example_svg_preview_uri(filename: str | None) -> str | None:
 
 
 def _set_view(view: str) -> None:
+    view = config.normalize_app_view(view)
+    if not _is_app_view_allowed(view):
+        if view == _VIEW_PROJECTS:
+            st.session_state["_show_projects_disabled_notice"] = True
+        view = _VIEW_CREATE
     st.session_state.app_view = view
 
 
@@ -2546,8 +3156,39 @@ def _start_creation(tool_id: str | None = None) -> None:
     """Bascule en mode création, en pré-sélectionnant un outil au besoin."""
     st.session_state.order_confirmed = False
     if tool_id:
+        if not _is_create_tool_selectable_id(tool_id):
+            return
         _apply_tool_selection(tool_id)
+    elif not _is_create_tool_selectable_id(
+        st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
+    ):
+        _ensure_mvp_tool_selection()
     st.session_state.app_view = _VIEW_CREATION
+
+
+def _is_create_tool_selectable(tool: ToolOption | None) -> bool:
+    """Outil autorisé à démarrer une création dans la configuration courante."""
+    if tool is None or not tool.available:
+        return False
+    if config.MVP_MODE:
+        return tool.product_type in ("cutter", "stamp")
+    return True
+
+
+def _is_create_tool_selectable_id(tool_id: str) -> bool:
+    return _is_create_tool_selectable(get_tool_by_id(tool_id))
+
+
+def _ensure_mvp_tool_selection() -> None:
+    """Ramène la session sur un outil MVP si la sélection courante est invalide."""
+    tool_id = st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
+    if not _is_create_tool_selectable_id(tool_id):
+        st.session_state.selected_tool_id = config.DEFAULT_TOOL_ID
+        st.session_state.product_type = config.DEFAULT_PRODUCT_TYPE
+        return
+    tool = get_tool_by_id(tool_id)
+    if tool and tool.product_type:
+        st.session_state.product_type = tool.product_type
 
 
 def _start_new_tool() -> None:
@@ -2624,6 +3265,7 @@ def _load_order_for_reedit(order_dir: Path) -> bool:
         st.session_state.cutter_resistance_ui = _engine_solidity_to_ui(
             tool_settings.get("solidity", "Standard")
         )
+        _sync_mvp_solidity_session()
     else:
         st.session_state.stamp_width_mm = width_mm
         st.session_state.stamp_relief = tool_settings.get(
@@ -2632,6 +3274,7 @@ def _load_order_for_reedit(order_dir: Path) -> bool:
         st.session_state.stamp_handle_size = tool_settings.get(
             "handle_size", HANDLE_SIZE_OPTIONS[DEFAULT_HANDLE_INDEX]
         )
+        _sync_mvp_stamp_handle_session()
         stamp_mode = tool_settings.get("stamp_mode", STAMP_MODE_FULL)
         st.session_state.stamp_type = _stamp_mode_to_ui(stamp_mode)
         st.session_state.motif_stamp_mode = stamp_mode
@@ -2675,16 +3318,62 @@ def _reedit_order(order_dir: Path) -> None:
 
 
 @st.dialog("Contact")
-def _contact_dialog() -> None:
+def render_contact_view() -> None:
+    """Contact — pop-up depuis la navigation principale."""
     st.markdown(
         '<span class="sa-contact-dialog" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
-    subject = urllib.parse.quote("Avis Cutterlab")
-    feedback_mail = f"mailto:{config.FEEDBACK_EMAIL}?subject={subject}"
-    st.write("Une question, une remarque, un retour sur l'app ? On vous répond vite.")
-    st.markdown(f"**E-mail :** [{_CONTACT_EMAIL}](mailto:{_CONTACT_EMAIL})")
-    st.markdown(f"[Signaler un bug ou proposer une idée]({feedback_mail})")
+    st.markdown(f"### {config.CONTACT_TITLE}")
+    st.markdown(config.CONTACT_LEAD)
+    st.link_button(
+        config.CONTACT_EMAIL_CTA,
+        _feedback_mailto(subject="Avis Cutterlab"),
+        type="primary",
+        use_container_width=True,
+    )
+    if config.FEEDBACK_FORM_URL:
+        st.link_button(
+            config.CONTACT_FORM_CTA,
+            config.FEEDBACK_FORM_URL,
+            type="secondary",
+            use_container_width=True,
+        )
+
+
+
+
+
+
+def _request_contact() -> None:
+    st.session_state["_open_contact_dialog"] = True
+
+
+def _feedback_mailto(*, subject: str, body: str = "") -> str:
+    params = f"subject={urllib.parse.quote(subject)}"
+    if body:
+        params += f"&body={urllib.parse.quote(body)}"
+    return f"mailto:{config.FEEDBACK_EMAIL}?{params}"
+
+
+def _tool_notify_mailto(tool: ToolOption) -> str:
+    subject = f"Cutterlab — intérêt pour {tool.label}"
+    body = (
+        "Bonjour,\n\n"
+        f"Je souhaite être prévenu(e) lorsque l'outil « {tool.label} » "
+        "sera disponible.\n\nMerci !"
+    )
+    return _feedback_mailto(subject=subject, body=body)
+
+
+def _shop_notify_mailto(product: config.ShopProduct) -> str:
+    subject = f"Cutterlab — intérêt boutique : {product.name}"
+    body = (
+        "Bonjour,\n\n"
+        f"Je souhaite être prévenu(e) lorsque « {product.name} » "
+        "sera disponible en boutique.\n\nMerci !"
+    )
+    return _feedback_mailto(subject=subject, body=body)
 
 
 def _upload_session_key(uploaded) -> str | None:
@@ -2718,21 +3407,20 @@ def _sync_upload_from_session() -> None:
     _handle_file_upload(uploaded)
 
 
-def _request_contact() -> None:
-    st.session_state["_open_contact_dialog"] = True
-
-
 def _render_topnav() -> None:
-    """Header minimal — logo + menu texte sur une seule ligne."""
-    view = st.session_state.get("app_view", _VIEW_HOME)
+    """Header plateforme — logo + Créer / Boutique / Mes projets / Contact."""
+    view = _resolve_app_view()
+    nav_view = _active_nav_view()
     bar = st.container(border=False)
     with bar:
-        topnav_cls = "cl-topnav cl-topnav--creation" if view == _VIEW_CREATION else "cl-topnav"
+        topnav_cls = (
+            "cl-topnav cl-topnav--creation" if view == _VIEW_CREATION else "cl-topnav"
+        )
         st.markdown(
             f'<span class="{topnav_cls}" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
-        c_logo, c_nav = st.columns([1, 1], gap="medium")
+        c_logo, c_nav = st.columns([1.1, 2], gap="medium", vertical_alignment="center")
         with c_logo:
             if view == _VIEW_CREATION:
                 tool = get_tool_by_id(
@@ -2743,8 +3431,7 @@ def _render_topnav() -> None:
                     '<span class="cl-brand-wrap sa-topnav-creation-marker" '
                     'aria-hidden="true"></span>'
                     '<div class="sa-topnav-creation">'
-                    '<span class="sa-topnav-back-hint" aria-hidden="true">'
-                    "← Tous les outils</span>"
+                    f'<div class="sa-logo">{html.escape(config.APP_TITLE)}</div>'
                     '<span class="sa-topnav-tool-sep" aria-hidden="true">·</span>'
                     f'<span class="sa-topnav-tool-title">{tool_label}</span>'
                     "</div>",
@@ -2755,8 +3442,8 @@ def _render_topnav() -> None:
                     key="creation_back",
                     type="tertiary",
                     on_click=_set_view,
-                    args=(_VIEW_HOME,),
-                    help="Tous les outils",
+                    args=(_VIEW_CREATE,),
+                    help="Retour à Créer",
                 )
             else:
                 st.markdown(
@@ -2769,48 +3456,81 @@ def _render_topnav() -> None:
                     key="nav_brand",
                     type="tertiary",
                     on_click=_set_view,
-                    args=(_VIEW_HOME,),
+                    args=(_VIEW_CREATE,),
+                    help=config.APP_TITLE,
                 )
         with c_nav:
             st.markdown(
                 '<span class="sa-nav-actions" aria-hidden="true"></span>',
                 unsafe_allow_html=True,
             )
-            c_sp, c_gallery, c_contact = st.columns([4, 1, 1], gap="medium")
-            with c_sp:
-                st.empty()
-            with c_gallery:
-                st.markdown(
-                    '<span class="sa-nav-gallery" aria-hidden="true"></span>',
-                    unsafe_allow_html=True,
-                )
-                if view == _VIEW_GALLERY:
+            nav_items = _visible_nav_items()
+            nav_cols = st.columns(len(nav_items), gap="small", vertical_alignment="center")
+            for col, item in zip(nav_cols, nav_items):
+                with col:
                     st.markdown(
-                        '<span class="sa-nav-item is-active">Mes projets</span>',
+                        f'<span class="sa-nav-item-wrap sa-nav-{item.id}" '
+                        f'aria-hidden="true"></span>',
                         unsafe_allow_html=True,
                     )
-                else:
-                    st.button(
-                        "Mes projets",
-                        key="nav_gallery",
-                        type="tertiary",
-                        on_click=_set_view,
-                        args=(_VIEW_GALLERY,),
-                    )
-            with c_contact:
-                st.markdown(
-                    '<span class="sa-nav-contact" aria-hidden="true"></span>',
-                    unsafe_allow_html=True,
-                )
-                st.button(
-                    "Contact",
-                    key="nav_contact",
-                    type="tertiary",
-                    on_click=_request_contact,
-                )
+                    if item.kind == "dialog":
+                        st.button(
+                            item.label,
+                            key=f"nav_{item.id}",
+                            type="tertiary",
+                            on_click=_request_contact,
+                        )
+                    elif nav_view == item.view:
+                        st.markdown(
+                            f'<span class="sa-nav-item is-active">{item.label}</span>',
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.button(
+                            item.label,
+                            key=f"nav_{item.id}",
+                            type="tertiary",
+                            on_click=_set_view,
+                            args=(item.view,),
+                        )
 
     if st.session_state.pop("_open_contact_dialog", False):
-        _contact_dialog()
+        render_contact_view()
+
+
+def _platform_card_html(
+    *,
+    icon: str,
+    title: str,
+    description: str,
+    soon: bool = False,
+    preview_uri: str | None = None,
+    preview_alt: str = "",
+) -> str:
+    """Carte plateforme — corps visuel uniforme, action en dehors du HTML."""
+    soon_cls = " sa-platform-card--soon" if soon else ""
+    soon_badge = (
+        '<span class="sa-product-soon-badge">Bientôt</span>' if soon else ""
+    )
+    if preview_uri:
+        visual = (
+            '<div class="sa-product-visual sa-product-visual--media">'
+            f'<img src="{preview_uri}" alt="{html.escape(preview_alt)}" '
+            'loading="lazy" decoding="async" />'
+            "</div>"
+        )
+    else:
+        visual = f'<div class="sa-product-visual">{icon}</div>'
+    return (
+        f'<div class="sa-platform-card sa-product-card{soon_cls}">'
+        f"{soon_badge}"
+        f"{visual}"
+        f'<p class="sa-product-title">{html.escape(title)}</p>'
+        f'<p class="sa-product-desc">{html.escape(description)}</p>'
+        f"</div>"
+    )
+
+
 
 
 def _home_product_card_html(
@@ -2852,6 +3572,12 @@ def _home_product_card_html(
         f"{action_hint}"
         f"</div>"
     )
+
+
+
+
+
+
 
 
 def _open_home_inspiration(insp_id: str) -> None:
@@ -2912,35 +3638,49 @@ def _render_home_inspirations(is_mobile: bool) -> None:
             _render_example_card(item, col=cols[col_idx])
 
 
-def _render_product_card(tool, *, col) -> None:
-    """Carte produit — cliquable si disponible, badge « Bientôt » sinon."""
-    soon = not tool.available
+def _render_tool_card(tool: ToolOption, *, col, show_soon_ui: bool = False) -> None:
+    """Carte outil Créer — bouton visible sous la carte si sélectionnable."""
+    selectable = _is_create_tool_selectable(tool)
+    soon = show_soon_ui or not selectable
     with col:
-        card = _home_product_card_html(
-            icon=tool.icon,
-            title=tool.label,
-            description=tool.short_description,
-            soon=soon,
-            action_hint_label="Choisir" if not soon else None,
-        )
         slot_cls = " sa-product-card-slot--soon" if soon else ""
         st.markdown(
-            f'<div class="sa-product-card-slot sa-product-{tool.id}{slot_cls}">{card}</div>',
+            f'<div class="sa-platform-card-slot sa-product-card-slot '
+            f'sa-product-{tool.id}{slot_cls}">'
+            f"{_platform_card_html(icon=tool.icon, title=tool.label, description=tool.short_description, soon=soon)}"
+            "</div>",
             unsafe_allow_html=True,
         )
-        st.button(
-            "\u200b",
-            key=f"home_tool_{tool.id}",
-            type="tertiary",
-            use_container_width=True,
-            disabled=soon,
-            on_click=_start_creation,
-            args=(tool.id,),
-        )
+        if selectable and not show_soon_ui:
+            st.button(
+                config.CREATE_TOOL_CTA,
+                key=f"create_tool_{tool.id}",
+                type="primary",
+                use_container_width=True,
+                on_click=_start_creation,
+                args=(tool.id,),
+            )
+        elif show_soon_ui:
+            st.markdown(
+                f'<p class="sa-tool-soon-unavailable">'
+                f"{html.escape(TOOL_SOON_UNAVAILABLE_MSG)}</p>",
+                unsafe_allow_html=True,
+            )
 
 
-def _render_home_tool_grid(tools: tuple, *, per_row: int, grid_marker: str) -> None:
-    """Grille de cartes outils (disponibles ou prochainement)."""
+def _render_product_card(tool, *, col) -> None:
+    """Alias interne — grille outils Créer."""
+    _render_tool_card(tool, col=col)
+
+
+def _render_tool_grid(
+    tools: tuple,
+    *,
+    per_row: int,
+    grid_marker: str,
+    show_soon_ui: bool = False,
+) -> None:
+    """Grille uniforme de cartes outils."""
     if not tools:
         return
     st.markdown(
@@ -2951,53 +3691,193 @@ def _render_home_tool_grid(tools: tuple, *, per_row: int, grid_marker: str) -> N
     for row_start in range(0, len(tool_list), per_row):
         cols = st.columns(per_row, gap="medium")
         for col_idx, tool in enumerate(tool_list[row_start : row_start + per_row]):
-            _render_product_card(tool, col=cols[col_idx])
+            _render_tool_card(tool, col=cols[col_idx], show_soon_ui=show_soon_ui)
 
 
-# ── Vue d'accueil ────────────────────────────────────────────────────────────
+def _render_home_tool_grid(tools: tuple, *, per_row: int, grid_marker: str) -> None:
+    """Alias — compatibilité."""
+    _render_tool_grid(tools, per_row=per_row, grid_marker=grid_marker)
 
 
-def home_view(is_mobile: bool) -> None:
-    """Accueil : titre + outils disponibles + prochainement + exemples."""
+# ── Section Créer ────────────────────────────────────────────────────────────
+
+
+def _resolve_mvp_step_index() -> int:
+    """Index actif dans STEP_TITLES (0–4) selon l'état du tunnel."""
+    if _resolve_app_view() != _VIEW_CREATION:
+        return 0
+    if not _has_uploaded_motif():
+        return 1
+    if not st.session_state.get("motif_unlocked"):
+        return 2
+    summary = _get_preview()
+    if summary and (summary.mesh is not None or summary.preview_figure):
+        return 4
+    return 3
+
+
+def _render_mvp_step_progress(is_mobile: bool) -> None:
+    """Progression du parcours MVP — informative, non cliquable."""
+    if not config.MVP_MODE:
+        return
     st.markdown(
-        '<div class="sa-page-head">'
-        "<h1>Créez vos outils</h1>"
-        '<p class="sa-lead">'
-        "Transformez votre dessin en un vrai outil pour l'atelier — "
-        '<span class="sa-lead-tail">simple, sur mesure, prêt à modeler la\u00a0terre.</span>'
-        "</p>"
+        mvp_step_progress_html(
+            STEP_TITLES,
+            _resolve_mvp_step_index(),
+            vertical=is_mobile,
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def _render_create_how_it_works() -> None:
+    steps_html = "".join(
+        f"<li>{html.escape(step)}</li>" for step in CREATE_HOW_IT_WORKS_STEPS
+    )
+    st.markdown(
+        '<div class="sa-create-how-it-works">'
+        f'<p class="sa-create-how-it-works-title">'
+        f"{html.escape(CREATE_HOW_IT_WORKS_TITLE)}</p>"
+        f'<ol class="sa-create-how-it-works-steps">{steps_html}</ol>'
         "</div>",
         unsafe_allow_html=True,
     )
+
+
+def _render_projects_disabled_fallback(is_mobile: bool) -> None:
+    """Message discret + CTA quand Mes projets est désactivé (1.4.4)."""
     st.markdown(
-        '<p class="sa-home-tools-label">Choisissez un type d&apos;outil</p>',
+        '<div class="cl-projects-disabled-fallback">'
+        f"<p>{html.escape(PROJECTS_DISABLED_MSG)}</p>"
+        "</div>",
         unsafe_allow_html=True,
     )
+    st.button(
+        PROJECTS_DISABLED_CTA,
+        type="primary",
+        key="projects_disabled_cta",
+        use_container_width=is_mobile,
+        on_click=_start_new_tool,
+    )
 
-    available = tuple(t for t in TOOL_OPTIONS if t.available)
-    coming_soon = tuple(t for t in TOOL_OPTIONS if not t.available)
-    per_row_soon = 2 if is_mobile else 3
 
-    _render_home_tool_grid(
+def render_create_view(is_mobile: bool) -> None:
+    """Créer — outils personnalisables disponibles et à venir."""
+    if st.session_state.pop("_show_projects_disabled_notice", False):
+        _render_projects_disabled_fallback(is_mobile)
+    if config.MVP_MODE:
+        st.markdown(
+            f'<p class="sa-mvp-banner" role="status">'
+            f"{html.escape(CREATE_MVP_BANNER_MSG)}</p>",
+            unsafe_allow_html=True,
+        )
+        _render_mvp_step_progress(is_mobile)
+    st.markdown(
+        '<div class="sa-page-head">'
+        f"<h1>{html.escape(CREATE_PAGE_TITLE)}</h1>"
+        f'<p class="sa-lead">{html.escape(CREATE_PAGE_LEAD)}</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    if config.MVP_MODE:
+        _render_create_how_it_works()
+
+    available = tuple(
+        tool for tool in available_create_tools() if _is_create_tool_selectable(tool)
+    )
+    coming_soon = coming_soon_create_tools() if config.ENABLE_COMING_SOON_TOOLS else ()
+
+    st.markdown(
+        f'<p class="sa-create-tools-available-label">{html.escape(CREATE_TOOLS_AVAILABLE_LABEL)}</p>',
+        unsafe_allow_html=True,
+    )
+    _render_tool_grid(
         available,
         per_row=2,
-        grid_marker="sa-home-tools",
+        grid_marker="sa-create-tools-available",
     )
 
     if coming_soon:
         st.markdown(
-            '<div class="sa-home-tools-soon-head">'
-            '<p class="sa-home-tools-soon-label">Prochainement</p>'
+            '<div class="sa-create-tools-soon-head">'
+            f'<p class="sa-create-tools-soon-label">{html.escape(CREATE_TOOLS_SOON_LABEL)}</p>'
             "</div>",
             unsafe_allow_html=True,
         )
-        _render_home_tool_grid(
+        per_row_soon = 2 if is_mobile else 3
+        _render_tool_grid(
             coming_soon,
             per_row=per_row_soon,
-            grid_marker="sa-home-tools-soon",
+            grid_marker="sa-create-tools-soon",
+            show_soon_ui=True,
         )
 
     _render_home_inspirations(is_mobile)
+
+
+def home_view(is_mobile: bool) -> None:
+    """Alias — compatibilité tests et anciennes références."""
+    render_create_view(is_mobile)
+
+
+# ── Section Boutique (placeholder) ───────────────────────────────────────────
+
+
+def _render_shop_product_card(product: config.ShopProduct, *, col) -> None:
+    with col:
+        st.markdown(
+            '<div class="sa-platform-card-slot sa-product-card-slot sa-shop-card '
+            f'sa-shop-{product.id} sa-product-card-slot--soon">'
+            f"{_platform_card_html(icon=product.icon, title=product.name, description=product.description, soon=True)}"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        st.link_button(
+            config.NOTIFY_SHOP_CTA,
+            _shop_notify_mailto(product),
+            type="secondary",
+            use_container_width=True,
+        )
+
+
+def render_shop_view(is_mobile: bool) -> None:
+    """Boutique — catalogue placeholder sans panier ni paiement."""
+    st.markdown(
+        '<div class="sa-page-head sa-shop-page-head">'
+        "<h1>Boutique</h1>"
+        f'<p class="sa-lead">{html.escape(config.SHOP_LEAD)}</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<span class="sa-shop-page" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+
+    per_row = 2 if is_mobile else 3
+    for category in config.SHOP_CATEGORIES:
+        products = [
+            product
+            for product in config.SHOP_PRODUCTS
+            if product.category_id == category.id
+        ]
+        if not products:
+            continue
+        st.markdown(
+            '<div class="sa-shop-category">'
+            f'<h2 class="sa-shop-category-title">{html.escape(category.label)}</h2>'
+            f'<p class="sa-shop-category-lead">{html.escape(category.description)}</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<span class="sa-shop-grid sa-shop-grid-{category.id}" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        for row_start in range(0, len(products), per_row):
+            cols = st.columns(per_row, gap="medium")
+            for col_idx, product in enumerate(products[row_start : row_start + per_row]):
+                _render_shop_product_card(product, col=cols[col_idx])
 
 
 # ── Vue création : scène centrale + panneau de contrôle bas ──────────────────
@@ -3015,6 +3895,11 @@ def _render_stage_preview(is_mobile: bool) -> None:
             summary, show_internal=show_internal, height=preview_height
         )
         _render_stage_preview_controls(is_mobile)
+    elif _contour_needs_validation():
+        _render_stage_contour_validation(
+            is_mobile,
+            compact=st.session_state.get("adjust_drawing_open"),
+        )
     elif _photo_needs_shape_help():
         _render_stage_shape_detection_issue()
     elif st.session_state.get("last_gen_error"):
@@ -3040,9 +3925,13 @@ def _render_panel_inputs(is_mobile: bool) -> None:
 
 
 def _render_panel_actions(is_mobile: bool) -> None:
-    """Actions du panneau bas (après génération) : prix, commander."""
+    """Actions du panneau bas (après génération) : prix, demande de commande, STL optionnel."""
     if not _has_uploaded_motif():
         return
+
+    show_order = config.ENABLE_MANUAL_ORDER_REQUEST
+    # 1.3.2 — ne pas appeler _render_stl_download si ENABLE_PUBLIC_STL_DOWNLOAD = False
+    show_stl = config.public_stl_download_enabled()
 
     st.markdown(
         '<span class="cutterlab-panel-row cutterlab-panel-row-actions"></span>',
@@ -3050,8 +3939,10 @@ def _render_panel_actions(is_mobile: bool) -> None:
     )
     if is_mobile:
         _render_price_strip()
-        _render_order_block()
-        _render_stl_download()
+        if show_order:
+            _render_order_block()
+        if show_stl:
+            _render_stl_download()
         return
 
     cols = st.columns([1.5, 2], gap="medium")
@@ -3061,14 +3952,27 @@ def _render_panel_actions(is_mobile: bool) -> None:
         )
         _render_price_strip()
     with cols[1]:
-        btn_cols = st.columns(2, gap="small")
-        with btn_cols[0]:
+        if show_order and show_stl:
+            btn_cols = st.columns(2, gap="small")
+            with btn_cols[0]:
+                st.markdown(
+                    '<span class="cutterlab-panel-action-btn"></span>',
+                    unsafe_allow_html=True,
+                )
+                _render_order_block()
+            with btn_cols[1]:
+                st.markdown(
+                    '<span class="cutterlab-panel-download-btn"></span>',
+                    unsafe_allow_html=True,
+                )
+                _render_stl_download()
+        elif show_order:
             st.markdown(
                 '<span class="cutterlab-panel-action-btn"></span>',
                 unsafe_allow_html=True,
             )
             _render_order_block()
-        with btn_cols[1]:
+        elif show_stl:
             st.markdown(
                 '<span class="cutterlab-panel-download-btn"></span>',
                 unsafe_allow_html=True,
@@ -3078,7 +3982,12 @@ def _render_panel_actions(is_mobile: bool) -> None:
 
 def creation_view(is_mobile: bool) -> None:
     """Mode création : scène centrale, dock bas (contexte outil dans la topnav)."""
+    _ensure_mvp_tool_selection()
+    _sync_mvp_solidity_session()
+    _sync_mvp_stamp_handle_session()
     _sync_upload_from_session()
+    if config.MVP_MODE:
+        _render_mvp_step_progress(is_mobile)
     if _has_uploaded_motif():
         _run_pipeline(is_mobile)
 
@@ -3090,13 +3999,14 @@ def creation_view(is_mobile: bool) -> None:
             )
             _render_stage_preview(is_mobile)
         _render_adjust_drawing_drawer(is_mobile)
-        with st.container(border=True):
-            st.markdown(
-                '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
-                unsafe_allow_html=True,
-            )
-            _render_panel_inputs(is_mobile)
-            _render_panel_actions(is_mobile)
+        if _configurator_ready():
+            with st.container(border=True):
+                st.markdown(
+                    '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
+                    unsafe_allow_html=True,
+                )
+                _render_panel_inputs(is_mobile)
+                _render_panel_actions(is_mobile)
     else:
         with st.container(border=False):
             st.markdown(
@@ -3148,7 +4058,7 @@ def _gallery_motif_label(file_name: str) -> str:
 
 
 def _gallery_print_file_name(item: OrderHistoryItem) -> str:
-    """Nom de fichier téléchargé — lisible, sans identifiant technique."""
+    """Nom de fichier pour le download galerie — audit 1.3.1 #2 (si activé)."""
     slug = re.sub(r"[^\w\-]+", "-", _gallery_motif_label(item.file_name), flags=re.UNICODE)
     slug = re.sub(r"-+", "-", slug).strip("-").lower() or "motif"
     kind = "emporte-piece" if item.product_type == "cutter" else "tampon"
@@ -3179,65 +4089,89 @@ def _gallery_preview_visual(item: OrderHistoryItem) -> str:
 
 
 def _gallery_card_html(item: OrderHistoryItem) -> str:
-    """Carte galerie — même pattern cliquable que l'accueil."""
+    """Carte galerie — preview, type, taille, statut (audit 1.3.1 #3 badge print)."""
     status_label = _gallery_status_label(item.status)
-    watertight_hint = f" · {GALLERY_READY_TO_PRINT}" if item.watertight else ""
+    # Badge « Prêt à imprimer » : uniquement si téléchargement public autorisé
+    watertight_hint = ""
+    if item.watertight and config.public_download_wording_visible():
+        watertight_hint = f" · {GALLERY_READY_TO_PRINT}"
     motif_label = html.escape(_gallery_motif_label(item.file_name))
     product_line = html.escape(f"{item.product_label} · {item.width_mm:.0f} mm")
-    meta = (
-        f"{html.escape(_format_created_at(item.created_at))} · "
-        f"{html.escape(status_label)}{html.escape(watertight_hint)}"
-    )
+    meta = html.escape(_format_created_at(item.created_at))
+    status_text = html.escape(f"{status_label}{watertight_hint}")
     return (
-        '<div class="cl-gallery-card cl-gallery-card--action">'
+        '<div class="cl-gallery-card">'
         f"{_gallery_preview_visual(item)}"
         f'<div class="cl-gallery-card-copy">'
+        f'<p class="cl-gallery-card-kicker">{product_line}</p>'
         f'<p class="cl-gallery-card-title">{motif_label}</p>'
-        f'<p class="cl-gallery-card-meta">{product_line}<br>{meta}</p>'
+        f'<p class="cl-gallery-card-meta">{meta}</p>'
+        f'<span class="cl-gallery-status-badge">{status_text}</span>'
         f"</div>"
-        f'<span class="cl-gallery-action-hint" aria-hidden="true">'
-        f"{html.escape(GALLERY_ACTION_EDIT)}</span>"
         f"</div>"
     )
 
 
 def _render_gallery_card(item: OrderHistoryItem) -> None:
+    """Carte galerie — 1.4.3 : no-op si Mes projets est masqué."""
+    if not config.projects_public_enabled():
+        return
     st.markdown(
         f'<div class="sa-gallery-card-slot">{_gallery_card_html(item)}</div>',
         unsafe_allow_html=True,
     )
-    st.button(
-        "\u200b",
-        key=f"gallery_edit_{item.order_id}",
-        type="tertiary",
-        on_click=_reedit_order,
-        args=(item.order_dir,),
-    )
+    show_edit = config.projects_public_enabled()
+    show_download = config.public_stl_download_enabled()
+    if not show_edit and not show_download:
+        return
     st.markdown(
-        '<span class="cl-gallery-download" aria-hidden="true"></span>',
+        '<span class="cl-gallery-card-actions" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
-    model_path = item.order_dir / "model.stl"
-    if model_path.is_file():
-        st.download_button(
-            LABEL_DOWNLOAD_PRINT,
-            data=model_path.read_bytes(),
-            file_name=_gallery_print_file_name(item),
-            mime="model/stl",
-            key=f"gallery_dl_{item.order_id}",
-            use_container_width=True,
-        )
+    if show_edit and show_download:
+        action_cols = st.columns(2, gap="small")
+        edit_col, download_col = action_cols[0], action_cols[1]
     else:
-        st.button(
-            LABEL_DOWNLOAD_PRINT,
-            key=f"gallery_dl_{item.order_id}",
-            disabled=True,
-            use_container_width=True,
-        )
+        edit_col = download_col = None
+        single_col = st.columns(1, gap="small")[0]
+
+    if show_edit:
+        with edit_col if edit_col is not None else single_col:
+            st.button(
+                GALLERY_ACTION_EDIT,
+                key=f"gallery_edit_{item.order_id}",
+                type="primary",
+                use_container_width=True,
+                on_click=_reedit_order,
+                args=(item.order_dir,),
+            )
+    if show_download:
+        with download_col if download_col is not None else single_col:
+            model_path = item.order_dir / "model.stl"
+            if model_path.is_file():
+                st.download_button(
+                    GALLERY_ACTION_DOWNLOAD,
+                    data=model_path.read_bytes(),
+                    file_name=_gallery_print_file_name(item),
+                    mime="model/stl",
+                    key=f"gallery_dl_{item.order_id}",
+                    use_container_width=True,
+                )
+            else:
+                st.button(
+                    GALLERY_ACTION_DOWNLOAD,
+                    key=f"gallery_dl_{item.order_id}",
+                    disabled=True,
+                    use_container_width=True,
+                )
 
 
-def gallery_view(is_mobile: bool) -> None:
-    """Vue galerie — grille de projets sauvegardés."""
+def render_projects_view(is_mobile: bool) -> None:
+    """Mes projets — galerie des créations sauvegardées ou commandées."""
+    if not config.projects_public_enabled():
+        _render_projects_disabled_fallback(is_mobile)
+        return
+
     load_error = False
     try:
         orders = list_orders(limit=24)
@@ -3331,16 +4265,24 @@ def gallery_view(is_mobile: bool) -> None:
                 _render_gallery_card(item)
 
 
+def gallery_view(is_mobile: bool) -> None:
+    """Alias — compatibilité tests et anciennes références."""
+    render_projects_view(is_mobile)
+
+
 # ── Dispatch ─────────────────────────────────────────────────────────────────
 
 _render_topnav()
 
-_active_view = st.session_state.get("app_view", _VIEW_HOME)
+_active_view = _resolve_app_view()
+st.session_state.app_view = _active_view
 if _active_view == _VIEW_CREATION:
     creation_view(is_mobile)
-elif _active_view == _VIEW_GALLERY:
-    gallery_view(is_mobile)
+elif _active_view == _VIEW_PROJECTS:
+    render_projects_view(is_mobile)
+elif _active_view == _VIEW_SHOP:
+    render_shop_view(is_mobile)
 else:
-    home_view(is_mobile)
+    render_create_view(is_mobile)
 
 _render_footer()

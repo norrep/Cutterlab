@@ -5,17 +5,48 @@ Aucune logique géométrique — UX et wording uniquement.
 
 from __future__ import annotations
 
+import html
 from dataclasses import dataclass
 
 # ── Étapes du parcours ───────────────────────────────────────────────────────
 
 STEP_TITLES = (
-    "Choisir un outil",
-    "Importer un dessin",
-    "Ajuster le dessin",
-    "Personnaliser l'outil",
-    "Votre création",
+    "Choisissez votre outil",
+    "Importez votre dessin",
+    "Vérifiez le contour",
+    "Personnalisez l'outil",
+    "Envoyez votre demande",
 )
+
+
+def mvp_step_progress_html(
+    step_titles: tuple[str, ...],
+    active_index: int,
+    *,
+    vertical: bool = False,
+) -> str:
+    """Progression MVP — HTML informatif (étapes non cliquables)."""
+    clamped = max(0, min(active_index, len(step_titles) - 1))
+    items: list[str] = []
+    for index, title in enumerate(step_titles):
+        if index < clamped:
+            state = "is-done"
+        elif index == clamped:
+            state = "is-active"
+        else:
+            state = "is-upcoming"
+        items.append(
+            f'<li class="sa-mvp-step {state}">'
+            f'<span class="sa-mvp-step-num" aria-hidden="true">{index + 1}</span>'
+            f'<span class="sa-mvp-step-label">{html.escape(title)}</span>'
+            "</li>"
+        )
+    layout = " sa-mvp-steps--vertical" if vertical else ""
+    return (
+        f'<nav class="sa-mvp-steps{layout}" aria-label="Progression du parcours">'
+        f'<ol class="sa-mvp-steps-list">{"".join(items)}</ol>'
+        "</nav>"
+    )
 
 # ── Libellés personnalisation (affichés) ─────────────────────────────────────
 
@@ -30,6 +61,15 @@ LABEL_ADJUST_DRAWING = "Ajuster le dessin"
 LABEL_ADJUST_DRAWING_PROMPT = (
     "Le résultat n'est pas parfait ? Ajuster le dessin"
 )
+CONTOUR_DETECTED_TITLE = "Contour détecté"
+CONTOUR_DETECTED_LEAD = (
+    "C'est cette forme qui servira à fabriquer votre outil. "
+    "Si le résultat ne correspond pas à votre dessin, ajustez le cadrage avant de continuer."
+)
+CONTOUR_DETECTED_ADJUST_LEAD = (
+    "Ajustez le cadrage ci-dessous, puis validez le contour pour continuer."
+)
+CTA_VALIDATE_CONTOUR = "Valider ce contour"
 LABEL_CONTOUR_SMOOTH = "Adoucir le contour"
 LABEL_ADVANCED = "Détails techniques"
 LABEL_VIEW_STRUCTURE = "Voir l'intérieur de l'outil"
@@ -41,13 +81,19 @@ HELP_SIZE = (
     "Largeur utile de l'outil en millimètres "
     "(zone de découpe ou d'empreinte, hors poignée)."
 )
+HELP_SIZE_MVP = (
+    "Largeur utile de l'outil en millimètres "
+    "(zone de découpe ou d'empreinte)."
+)
 HELP_CUT_DEPTH = "Profondeur de la partie qui s'enfonce dans la pâte."
 HELP_RESISTANCE = (
     "Légère : paroi fine et souple. Standard : usage courant. "
     "Renforcée : paroi plus épaisse et renforts internes plus marqués."
 )
+# Réservé au mode hors MVP — ne pas afficher en MVP (voir app._cutter_solidity_ui_enabled).
 HELP_STAMP_RELIEF = "Hauteur du motif en relief imprimé dans la terre."
 HELP_STAMP_HANDLE = "Largeur de la poignée que vous tenez pour presser le tampon."
+# Réservé au mode hors MVP — ne pas afficher en MVP (voir app._stamp_handle_ui_enabled).
 HELP_FINE_DETAILS = (
     "Active une meilleure fidélité pour les petits éléments et les courbes serrées. "
     "Laissez désactivé pour un résultat plus simple et plus rapide."
@@ -74,14 +120,15 @@ IMPORT_PHOTO_HINT_ITEMS = (
 IMPORT_FILE_FORMATS = "Formats acceptés : SVG, PNG ou JPG."
 
 # ── Galerie « Mes projets » ──────────────────────────────────────────────────
+# Affichées seulement si config.projects_public_enabled() (hors MVP).
+# GALLERY_ACTION_DOWNLOAD / GALLERY_READY_TO_PRINT : aussi public_stl_download_enabled().
 
-GALLERY_LEAD = "Reprenez un projet ou lancez-en un nouveau."
+GALLERY_LEAD = "Retrouvez vos créations, rééditez-les ou commandez-les à nouveau."
 GALLERY_CTA_NEW = "Nouvelle création"
-GALLERY_CTA_START = "Commencer une création"
-GALLERY_EMPTY_TITLE = "Aucun projet pour le moment"
+GALLERY_CTA_START = "Créer mon premier outil"
+GALLERY_EMPTY_TITLE = "Vos outils apparaîtront ici"
 GALLERY_EMPTY_BODY = (
-    "Créez un emporte-pièce ou un tampon : dès que l'aperçu est prêt, "
-    "votre outil apparaît ici."
+    "Retrouvez vos créations, rééditez-les ou commandez-les à nouveau."
 )
 GALLERY_LOAD_ERROR_TITLE = "Impossible de charger vos projets"
 GALLERY_LOAD_ERROR_BODY = (
@@ -90,8 +137,72 @@ GALLERY_LOAD_ERROR_BODY = (
 GALLERY_STATUS_SAVED = "Enregistré"
 GALLERY_STATUS_ORDERED = "Commande envoyée"
 GALLERY_ACTION_EDIT = "Rééditer"
+# Libellés téléchargement public — affichés seulement si config.public_stl_download_enabled()
+# (voir audit 1.3.1 dans app.py : _render_stl_download, _render_gallery_card, _gallery_card_html)
+GALLERY_ACTION_DOWNLOAD = "Télécharger"
 GALLERY_READY_TO_PRINT = "Prêt à imprimer"
 LABEL_DOWNLOAD_PRINT = "Télécharger pour imprimer"
+PROJECTS_DISABLED_MSG = (
+    "Les projets sauvegardés arriveront dans une prochaine version. "
+    "Pour cette version de test, créez un nouvel outil ou contactez-nous."
+)
+PROJECTS_DISABLED_CTA = "Créer un outil"
+# Alias — compatibilité imports existants
+PROJECTS_UNAVAILABLE_MSG = PROJECTS_DISABLED_MSG
+
+# ── Page Créer ───────────────────────────────────────────────────────────────
+
+CREATE_PAGE_TITLE = "Créez un emporte-pièce ou un tampon sur mesure"
+CREATE_PAGE_LEAD = (
+    "Importez un dessin, vérifiez le contour détecté, personnalisez votre outil, "
+    "puis envoyez une demande de commande. Chaque fichier est vérifié avant impression."
+)
+CREATE_MVP_BANNER_MSG = (
+    "Version de test — chaque demande est vérifiée manuellement avant impression."
+)
+CREATE_HOW_IT_WORKS_TITLE = "Comment ça marche ?"
+CREATE_HOW_IT_WORKS_STEPS = (
+    "Choisissez un emporte-pièce ou un tampon.",
+    "Importez un dessin, une photo ou un SVG.",
+    "Vérifiez le contour détecté.",
+    "Ajustez la taille et les options utiles.",
+    "Envoyez une demande : nous vérifions le fichier avant impression.",
+)
+CREATE_TOOLS_AVAILABLE_LABEL = "Disponibles maintenant"
+CREATE_TOOLS_SOON_LABEL = "Bientôt"
+TOOL_SOON_UNAVAILABLE_MSG = "Disponible dans une prochaine version."
+CREATE_EXAMPLES_SECTION_LEAD = (
+    "Essayez un dessin type pour voir le résultat, ou partez de votre propre fichier."
+)
+EXAMPLE_CARD_CTA = "Essayer"
+
+PREVIEW_STATUS_PREPARING = "Préparation du dessin…"
+PREVIEW_STATUS_GENERATING = "Génération de l'aperçu 3D…"
+PREVIEW_STATUS_READY = (
+    "Aperçu prêt — vérifiez la forme avant d'envoyer votre demande."
+)
+
+ORDER_CTA_LABEL = "Envoyer une demande de commande"
+ORDER_DIALOG_TITLE = "Demande de commande"
+ORDER_CONFIRMED_MSG = (
+    "Merci ! Votre demande a bien été envoyée. "
+    "Nous vérifions votre fichier avant de vous recontacter."
+)
+ORDER_CONFIRMED_EMAIL_FALLBACK = (
+    "Votre demande est enregistrée — nous vérifions votre fichier "
+    "avant de vous recontacter."
+)
+ORDER_MVP_VERIFY_LEAD = "Votre demande sera vérifiée avant impression."
+ORDER_MVP_FOLLOWUP_LEAD = (
+    "Nous vous recontactons si un ajustement est nécessaire."
+)
+ORDER_MVP_TRUST_MSG = (
+    "Votre fichier sera vérifié avant impression. "
+    "Si un ajustement est nécessaire, nous vous contacterons avant fabrication."
+)
+PREVIEW_STATUS_READY_MVP = (
+    "Aperçu prêt — vérifiez la forme, puis envoyez votre demande de commande."
+)
 
 RESISTANCE_OPTIONS = ("Légère", "Standard", "Renforcée")
 CUT_DEPTH_OPTIONS = ("Faible", "Standard", "Profonde")
@@ -101,6 +212,18 @@ RESISTANCE_TO_SOLIDITY = {
     "Standard": "Standard",
     "Renforcée": "Renforcée",
 }
+
+
+def help_size_text(*, mvp_mode: bool) -> str:
+    """Infobulle Taille — sans mention de poignée en MVP."""
+    return HELP_SIZE_MVP if mvp_mode else HELP_SIZE
+
+
+def preview_status_ready_text(*, mvp_mode: bool) -> str:
+    """Message aperçu prêt — orienté demande de commande en MVP."""
+    return PREVIEW_STATUS_READY_MVP if mvp_mode else PREVIEW_STATUS_READY
+
+
 CUT_DEPTH_TO_DEPTH = {
     "Faible": "Faible",
     "Standard": "Standard",
@@ -173,6 +296,7 @@ def theme_css() -> str:
   --cl-header-height: 3.75rem;
   --cl-footer-h: 2.75rem;
   --cl-gallery-card-h: 13rem;
+  --cl-platform-card-body-h: 11rem;
   --cl-font: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -1095,7 +1219,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissa
 
 
 def modern_shell_css() -> str:
-    """Design system — inspiré StickerApp : blanc, grille produits, épuré."""
+    """Design system Cutterlab — surfaces calmes, grilles produit, navigation minimaliste."""
     return """
 /* ── Layout global ─────────────────────────────────────────────────────── */
 .stApp {
@@ -1139,7 +1263,7 @@ def modern_shell_css() -> str:
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--cl-border) !important;
   --cl-header-logo-h: clamp(2rem, 4.5vw, 2.875rem);
-  --cl-header-nav-size: 0.9rem;
+  --cl-header-nav-size: 0.9375rem;
 }
 [data-testid="stVerticalBlock"]:has(.cl-topnav)
   > [data-testid="stLayoutWrapper"]
@@ -1182,7 +1306,8 @@ def modern_shell_css() -> str:
   min-width: max-content !important;
   width: auto !important;
   max-width: none !important;
-  align-items: flex-start !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
 }
 [data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="stMarkdownContainer"],
 [data-testid="stColumn"]:has(.cl-brand-wrap) [data-testid="stMarkdownContainer"] p {
@@ -1223,7 +1348,7 @@ def modern_shell_css() -> str:
   flex-wrap: nowrap !important;
   justify-content: flex-end !important;
   align-items: center !important;
-  gap: 1.75rem !important;
+  gap: 1.25rem !important;
   width: 100% !important;
   max-width: 100% !important;
   margin: 0 !important;
@@ -1244,23 +1369,16 @@ def modern_shell_css() -> str:
 }
 [data-testid="stColumn"]:has(.sa-nav-actions)
   [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:first-child {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  width: auto !important;
-}
-[data-testid="stColumn"]:has(.sa-nav-actions)
-  [data-testid="stHorizontalBlock"]
-  > [data-testid="stColumn"]:not(:first-child) {
+  > [data-testid="stColumn"] {
   flex: 0 0 auto !important;
   width: auto !important;
   min-width: max-content !important;
+  max-width: none !important;
   align-items: center !important;
   justify-content: center !important;
   align-self: center !important;
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery),
-[data-testid="stColumn"]:has(.sa-nav-contact) {
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) {
   align-items: center !important;
   justify-content: center !important;
   min-width: max-content !important;
@@ -1291,10 +1409,98 @@ def modern_shell_css() -> str:
   min-height: var(--cl-header-logo-h) !important;
   width: 100% !important;
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery),
-[data-testid="stColumn"]:has(.sa-nav-contact) {
-  align-items: flex-end !important;
+
+/* Menu navigation — liens texte, alignés sur une seule ligne */
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
   justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: max-content !important;
+  max-width: none !important;
+}
+[data-testid="stElementContainer"]:has(.sa-nav-item-wrap) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.sa-nav-item-wrap {
+  display: none !important;
+  height: 0 !important;
+  width: 0 !important;
+  overflow: hidden !important;
+}
+.sa-nav-item {
+  font-size: var(--cl-header-nav-size, 0.9375rem);
+  font-weight: 500;
+  color: var(--cl-muted);
+  line-height: 1;
+  white-space: nowrap;
+}
+.sa-nav-item.is-active {
+  color: var(--cl-text);
+  font-weight: 600;
+}
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) .sa-nav-item.is-active {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: var(--cl-header-logo-h) !important;
+  min-height: var(--cl-header-logo-h) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+  font-size: var(--cl-header-nav-size, 0.9375rem) !important;
+  white-space: nowrap;
+}
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) [data-testid="stElementContainer"]:has(.sa-nav-item),
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) [data-testid="stElementContainer"]:has(.stButton) {
+  margin: 0 !important;
+  width: auto !important;
+  max-width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  height: auto !important;
+}
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton {
+  width: auto !important;
+  min-width: 0 !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: var(--cl-header-logo-h) !important;
+  min-height: var(--cl-header-logo-h) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton > button,
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) [data-testid="baseButton-tertiary"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--cl-muted) !important;
+  font-size: var(--cl-header-nav-size, 0.9375rem) !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton > button:hover,
+[data-testid="stColumn"]:has(.sa-nav-item-wrap) [data-testid="baseButton-tertiary"]:hover {
+  background: transparent !important;
+  border: none !important;
+  color: var(--cl-text) !important;
 }
 .cl-brand-wrap {
   display: none !important;
@@ -1399,128 +1605,84 @@ def modern_shell_css() -> str:
   color: transparent !important;
 }
 
-/* Menu navigation — liens texte */
-[data-testid="stColumn"]:has(.sa-nav-gallery),
-[data-testid="stColumn"]:has(.sa-nav-contact),
-[data-testid="stColumn"]:has(.sa-nav-item-wrap) {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex: 0 0 auto !important;
-  min-width: 0 !important;
+/* ── Page Créer & grilles produit ──────────────────────────────────────── */
+.sa-mvp-banner {
+  margin: 0.25rem 0 1.25rem;
+  max-width: 44rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--cl-muted);
+  background: var(--cl-accent-soft);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery),
-[data-testid="stColumn"]:has(.sa-nav-contact) {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: none !important;
+.sa-mvp-steps {
+  margin: 0 0 1.15rem;
+  max-width: 52rem;
 }
-[data-testid="stColumn"]:has(.sa-nav-contact) [data-testid="stElementContainer"],
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton {
-  width: auto !important;
-  max-width: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
+.sa-mvp-steps-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.35rem 0.65rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton > button,
-[data-testid="stColumn"]:has(.sa-nav-contact) [data-testid="baseButton-tertiary"] {
-  margin: 0 !important;
-  padding: 0 !important;
-  width: auto !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  text-align: right !important;
-}
-[data-testid="stElementContainer"]:has(.sa-nav-gallery),
-[data-testid="stElementContainer"]:has(.sa-nav-contact) {
-  display: none !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-.sa-nav-item-wrap {
+.sa-mvp-step {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding: 0.15rem 0;
-  min-height: 2rem;
-}
-.sa-nav-item {
-  font-size: 0.9rem;
-  font-weight: 500;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
   color: var(--cl-muted);
-  line-height: 1.3;
-  white-space: nowrap;
 }
-.sa-nav-item.is-active {
+.sa-mvp-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  border: 1px solid var(--cl-border);
+  background: var(--cl-surface);
+  flex-shrink: 0;
+}
+.sa-mvp-step-label {
+  max-width: 11rem;
+}
+.sa-mvp-step.is-active {
   color: var(--cl-text);
   font-weight: 600;
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery) .sa-nav-item.is-active {
-  text-align: right;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  height: var(--cl-header-logo-h) !important;
-  min-height: var(--cl-header-logo-h) !important;
-  padding: 0 !important;
-  line-height: 1 !important;
-  font-size: var(--cl-header-nav-size, 0.9rem) !important;
-  white-space: nowrap;
+.sa-mvp-step.is-active .sa-mvp-step-num {
+  background: var(--cl-accent-soft);
+  border-color: var(--cl-accent);
+  color: var(--cl-text);
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery) [data-testid="stElementContainer"],
-[data-testid="stColumn"]:has(.sa-nav-contact) [data-testid="stElementContainer"],
-[data-testid="stColumn"]:has(.sa-nav-item-wrap) [data-testid="stElementContainer"] {
-  margin: 0 !important;
-  width: auto !important;
-  max-width: 100% !important;
+.sa-mvp-step.is-done .sa-mvp-step-num {
+  background: var(--cl-accent-soft);
+  border-color: var(--cl-border);
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery) .stButton,
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton {
-  width: auto !important;
-  min-width: 0 !important;
-  flex-shrink: 0 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  height: var(--cl-header-logo-h) !important;
-  min-height: var(--cl-header-logo-h) !important;
-  margin: 0 !important;
-  padding: 0 !important;
+.sa-mvp-steps--vertical .sa-mvp-steps-list {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery) .stButton > button,
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton > button,
-[data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton > button {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--cl-muted) !important;
-  font-size: var(--cl-header-nav-size, 0.9rem) !important;
-  font-weight: 500 !important;
-  line-height: 1 !important;
-  min-height: 0 !important;
-  height: auto !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  white-space: nowrap !important;
-  display: inline-flex !important;
-  align-items: center !important;
+@media (max-width: 640px) {
+  .sa-mvp-steps:not(.sa-mvp-steps--vertical) .sa-mvp-steps-list {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+  }
+  .sa-mvp-step-label {
+    max-width: none;
+  }
 }
-[data-testid="stColumn"]:has(.sa-nav-gallery) .stButton > button:hover,
-[data-testid="stColumn"]:has(.sa-nav-contact) .stButton > button:hover,
-[data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton > button:hover {
-  background: transparent !important;
-  border: none !important;
-  color: var(--cl-text) !important;
-}
-
-/* ── Page d'accueil (StickerApp) ───────────────────────────────────────── */
 .sa-page-head {
   margin: 1.5rem 0 1.25rem;
   max-width: 44rem;
@@ -1542,122 +1704,122 @@ def modern_shell_css() -> str:
 .sa-lead-tail {
   white-space: nowrap;
 }
-.sa-home-tools-label {
+.sa-create-how-it-works {
+  margin: 0 0 1.35rem;
+  max-width: 44rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: color-mix(in srgb, var(--cl-surface) 92%, var(--cl-muted) 8%);
+}
+.sa-create-how-it-works-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cl-text);
+  margin: 0 0 0.45rem;
+  line-height: 1.35;
+}
+.sa-create-how-it-works-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--cl-muted);
+}
+.sa-create-how-it-works-steps li {
+  margin: 0.15rem 0;
+  padding-left: 0.1rem;
+}
+.sa-create-how-it-works-steps li::marker {
+  color: var(--cl-muted);
+  font-weight: 500;
+}
+.sa-create-tools-available-label {
   margin: 0 0 0.85rem;
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--cl-text);
   line-height: 1.35;
 }
-/* Overlay carte — cible cliquable pleine surface (Streamlit nested button + tooltip) */
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton {
-  position: relative !important;
-  display: block !important;
-  overflow: visible !important;
+.sa-shop-category {
+  margin: 1.75rem 0 0;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) [data-testid="stTooltipIcon"],
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) [data-testid="stTooltipIcon"] {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
+.sa-shop-category-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  margin: 0 0 0.35rem;
+  color: var(--cl-text);
+  line-height: 1.3;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton > div,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton > div,
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipIcon"],
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipIcon"] {
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  box-sizing: border-box !important;
+.sa-shop-category-lead {
+  font-size: 0.875rem;
+  color: var(--cl-muted);
+  margin: 0 0 0.85rem;
+  line-height: 1.5;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipHoverTarget"],
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stTooltipHoverTarget"] {
-  display: flex !important;
-  flex: 1 1 auto !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  justify-content: stretch !important;
+.sa-shop-page-head {
+  margin-bottom: 0.35rem;
+}
+[data-testid="stVerticalBlock"]:has(.sa-shop-page)
+  [data-testid="stHorizontalBlock"] {
   align-items: stretch !important;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton button,
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"],
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton button,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"] {
-  position: absolute !important;
-  inset: 0 !important;
-  flex: 1 1 auto !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  max-height: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  opacity: 0 !important;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  cursor: pointer !important;
-  color: transparent !important;
-  font-size: 0 !important;
-  line-height: 0 !important;
-  z-index: 1 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot--soon)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton button,
-[data-testid="stColumn"]:has(.sa-product-card-slot--soon)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
-[data-testid="stColumn"]:has(.sa-product-card-slot--soon)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"] {
-  cursor: default !important;
-  pointer-events: none !important;
+[data-testid="stVerticalBlock"]:has(.sa-shop-grid)
+  > [data-testid="stHorizontalBlock"] {
+  margin-bottom: 0.35rem !important;
 }
 
-/* ── Grille outils (accueil) — colonnes égales, cartes HTML ─────────────── */
-[data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-[data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"],
+/* Cartes plateforme — boutons visibles sous la carte (Créer / Boutique / Exemples) */
+[data-testid="stColumn"]:has(.sa-platform-card-slot) > [data-testid="stVerticalBlock"] {
+  gap: 0.55rem !important;
+  min-height: 0 !important;
+}
+[data-testid="stColumn"]:has(.sa-platform-card-slot) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
+  height: var(--cl-platform-card-body-h) !important;
+  min-height: var(--cl-platform-card-body-h) !important;
+  max-height: var(--cl-platform-card-body-h) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stColumn"]:has(.sa-platform-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton),
+[data-testid="stColumn"]:has(.sa-platform-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stLinkButton) {
+  position: static !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: auto !important;
+}
+[data-testid="stColumn"]:has(.sa-platform-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton,
+[data-testid="stColumn"]:has(.sa-platform-card-slot)
+  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
+  + [data-testid="stElementContainer"]:has(.stLinkButton) .stLinkButton {
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-available) .sa-platform-card,
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) .sa-platform-card,
+[data-testid="stVerticalBlock"]:has(.sa-shop-grid) .sa-platform-card,
+[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-platform-card {
+  pointer-events: auto !important;
+  cursor: default !important;
+}
+
+/* ── Grilles produit — colonnes égales, cartes HTML ─────────────────────── */
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-shop-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
+[data-testid="stVerticalBlock"]:has(.sa-shop-grid) > [data-testid="stHorizontalBlock"],
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] {
   gap: 0.875rem !important;
@@ -1666,10 +1828,12 @@ def modern_shell_css() -> str:
   flex-wrap: nowrap !important;
   margin-bottom: 0.875rem !important;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-shop-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-shop-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
 html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot),
 html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.sa-product-card-slot) {
   flex: 1 1 0 !important;
@@ -1681,10 +1845,12 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   flex-direction: column !important;
   justify-content: flex-start !important;
 }
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-shop-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+html body .stApp [data-testid="stVerticalBlock"]:has(.sa-shop-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
 html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
 html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
   flex: 1 1 0 !important;
@@ -1692,12 +1858,13 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   min-width: 0 !important;
   max-width: none !important;
 }
-[data-testid="stVerticalBlock"]:has(.sa-home-tools) .sa-product-card,
-[data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) .sa-product-card,
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-available) .sa-product-card,
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) .sa-product-card,
+[data-testid="stVerticalBlock"]:has(.sa-shop-grid) .sa-product-card,
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card {
-  height: 11rem !important;
-  min-height: 11rem !important;
-  max-height: 11rem !important;
+  height: var(--cl-platform-card-body-h) !important;
+  min-height: var(--cl-platform-card-body-h) !important;
+  max-height: var(--cl-platform-card-body-h) !important;
   box-sizing: border-box !important;
   display: flex !important;
   flex-direction: column !important;
@@ -1710,89 +1877,6 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   margin: 0 !important;
   pointer-events: none !important;
 }
-[data-testid="stColumn"]:has(.sa-product-card-slot) > [data-testid="stVerticalBlock"] {
-  gap: 0 !important;
-  min-height: 11rem !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot):not(:has(.stButton)) > [data-testid="stVerticalBlock"] {
-  justify-content: flex-start !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot):not(:has(.stButton)) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
-  height: 11rem !important;
-  min-height: 11rem !important;
-  max-height: 11rem !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] {
-  margin: 0 !important;
-  padding: 0 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
-  margin: 0 !important;
-  padding: 0 !important;
-  min-height: 11rem !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) {
-  position: relative !important;
-  width: 100% !important;
-  height: 11rem !important;
-  margin: -11rem 0 0 0 !important;
-  padding: 0 !important;
-  z-index: 2 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton {
-  width: 100% !important;
-  height: 100% !important;
-  margin: 0 !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:hover)
-) .sa-product-card,
-[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
-) .sa-product-card {
-  border-color: var(--cl-text) !important;
-  box-shadow: var(--cl-shadow-card-hover) !important;
-  transform: translateY(-2px);
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:hover)
-) .sa-product-visual,
-[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
-) .sa-product-visual {
-  background: var(--cl-visual-gradient-hover) !important;
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:hover)
-) .sa-product-action-hint,
-[data-testid="stColumn"]:has(.sa-product-card-slot:not(.sa-product-card-slot--soon)):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
-) .sa-product-action-hint {
-  color: var(--cl-text) !important;
-  opacity: 1 !important;
-  transform: translateX(2px);
-}
-[data-testid="stColumn"]:has(.sa-product-card-slot--soon):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:hover)
-) .sa-product-card,
-[data-testid="stColumn"]:has(.sa-product-card-slot--soon):has(
-  [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
-) .sa-product-card {
-  border-color: var(--cl-border-strong) !important;
-  box-shadow: 0 1px 0 rgba(28, 25, 23, 0.04), 0 2px 8px rgba(28, 25, 23, 0.06) !important;
-}
 .sa-product-card {
   position: relative;
   border: 1.5px solid var(--cl-border-strong);
@@ -1801,25 +1885,6 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   background: var(--cl-surface);
   box-shadow: var(--cl-shadow-card);
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-  cursor: pointer;
-}
-.sa-product-card--action .sa-product-desc {
-  padding-right: 4.5rem;
-}
-.sa-product-action-hint {
-  position: absolute;
-  right: 0.85rem;
-  bottom: 0.65rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--cl-muted);
-  line-height: 1.2;
-  opacity: 0.9;
-  pointer-events: none;
-  transition: color 0.15s, opacity 0.15s, transform 0.15s;
-}
-.sa-product-action-hint::after {
-  content: " →";
 }
 .sa-product-visual {
   transition: background 0.15s;
@@ -1835,12 +1900,22 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   box-shadow: none !important;
   outline: none !important;
 }
-.sa-product-card--soon {
-  background: var(--cl-bg-soft);
-  border-style: dashed;
-  border-color: var(--cl-border);
+.sa-product-card--soon,
+.sa-platform-card--soon {
+  background: var(--cl-surface);
+  border: 1.5px solid var(--cl-border-strong);
+  border-style: solid;
   cursor: default;
-  box-shadow: none;
+  box-shadow: var(--cl-shadow-card);
+  opacity: 1;
+}
+.sa-product-card--soon .sa-product-title,
+.sa-platform-card--soon .sa-product-title {
+  color: var(--cl-text);
+}
+.sa-product-card--soon .sa-product-desc,
+.sa-platform-card--soon .sa-product-desc {
+  color: var(--cl-muted);
 }
 .sa-product-soon-badge {
   position: absolute;
@@ -1858,10 +1933,22 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   color: var(--cl-muted);
   line-height: 1.2;
 }
-.sa-home-tools-soon-head {
+.sa-tool-soon-unavailable {
+  margin: 0.35rem 0 0;
+  padding: 0.55rem 0.65rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cl-muted);
+  line-height: 1.35;
+  border: 1px dashed var(--cl-border-strong);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-bg-soft);
+}
+.sa-create-tools-soon-head {
   margin: 2rem 0 0.85rem;
 }
-.sa-home-tools-soon-label {
+.sa-create-tools-soon-label {
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -1917,32 +2004,25 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   .sa-lead-tail {
     white-space: normal;
   }
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
-  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
+  html body .stApp [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
   html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty,
   html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:empty {
     display: none !important;
   }
-  [data-testid="stVerticalBlock"]:has(.sa-home-tools) .sa-product-card,
-  [data-testid="stVerticalBlock"]:has(.sa-home-tools-soon) .sa-product-card,
+  [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) .sa-product-card,
+  [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) .sa-product-card,
   [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card {
     height: 10.5rem !important;
     min-height: 10.5rem !important;
     max-height: 10.5rem !important;
   }
-  [data-testid="stColumn"]:has(.sa-product-card-slot) > [data-testid="stVerticalBlock"] {
-    min-height: 10.5rem !important;
-  }
-  [data-testid="stColumn"]:has(.sa-product-card-slot) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
-    min-height: 10.5rem !important;
-  }
-  [data-testid="stColumn"]:has(.sa-product-card-slot)
-    [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-    + [data-testid="stElementContainer"]:has(.stButton) {
+  [data-testid="stColumn"]:has(.sa-platform-card-slot) [data-testid="stElementContainer"]:has(.sa-product-card-slot) {
     height: 10.5rem !important;
-    margin-top: -10.5rem !important;
+    min-height: 10.5rem !important;
+    max-height: 10.5rem !important;
   }
 }
 
@@ -1972,10 +2052,18 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
+  gap: 0.35rem 0.65rem;
   min-height: var(--cl-header-logo-h, 2.5rem);
   line-height: 1.2;
   pointer-events: none;
+}
+.sa-topnav-creation .sa-logo {
+  flex: 0 0 auto;
+  height: auto;
+  line-height: 1;
+}
+[data-testid="stColumn"]:has(.sa-topnav-creation-marker):hover .sa-logo {
+  opacity: 0.72;
 }
 .sa-topnav-back-hint {
   font-size: 0.875rem;
@@ -2000,12 +2088,6 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 [data-testid="stColumn"]:has(.sa-topnav-creation-marker) .stButton > button {
   cursor: pointer !important;
-}
-[data-testid="stVerticalBlock"]:has(.cl-topnav--creation):has(.sa-topnav-creation-marker):has(.stButton:hover)
-  .sa-topnav-back-hint,
-[data-testid="stVerticalBlock"]:has(.cl-topnav--creation):has(.sa-topnav-creation-marker):has(.stButton:focus-visible)
-  .sa-topnav-back-hint {
-  color: var(--cl-text) !important;
 }
 @media (max-width: 768px) {
   .sa-topnav-tool-sep,
@@ -2406,6 +2488,72 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   margin: 0;
   line-height: 1.5;
 }
+.cl-stage-preview-ready {
+  max-width: 32rem;
+  margin: 0 auto 0.85rem;
+  padding: 0.45rem 0.65rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--cl-muted);
+  background: var(--cl-accent-soft);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+}
+.cl-mvp-order-trust {
+  max-width: 28rem;
+  margin: 0 0 0.55rem;
+  padding: 0.4rem 0.6rem;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--cl-muted);
+  background: var(--cl-accent-soft);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+}
+.cl-mvp-order-trust p {
+  margin: 0;
+}
+.cl-projects-disabled-fallback,
+.cl-projects-unavailable {
+  max-width: 32rem;
+  margin: 0 auto 1rem;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--cl-muted);
+  background: var(--cl-accent-soft);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+}
+.cl-projects-unavailable p {
+  margin: 0;
+}
+.cl-mvp-order-funnel-lead {
+  max-width: 28rem;
+  margin: 0 0 0.65rem;
+  padding: 0.45rem 0.65rem;
+  text-align: center;
+  background: var(--cl-accent-soft);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+}
+.cl-mvp-order-funnel-lead-main {
+  margin: 0 0 0.2rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--cl-text);
+}
+.cl-mvp-order-funnel-lead-sub {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--cl-muted);
+}
 .cutterlab-stage-loading {
   display: flex;
   flex-direction: column;
@@ -2499,6 +2647,50 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   font-size: 0.8125rem;
   line-height: 1.55;
   color: var(--cl-muted);
+}
+.cl-stage-contour-validation {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.5rem 0.25rem 0.75rem;
+  text-align: center;
+}
+.cl-stage-contour-validation-title {
+  margin: 0 0 0.45rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--cl-text);
+  letter-spacing: -0.01em;
+}
+.cl-stage-contour-validation-lead {
+  margin: 0 0 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--cl-muted);
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload))
+  .cl-stage-contour-validation {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+[data-testid="stElementContainer"]:has(.cl-stage-contour-preview) {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 0.85rem !important;
+  max-width: 28rem;
+}
+[data-testid="stElementContainer"]:has(.cl-stage-contour-preview) [data-testid="stImage"] {
+  margin: 0 auto;
+}
+[data-testid="stElementContainer"]:has(.cl-stage-contour-preview) [data-testid="stImage"] img {
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: #fff;
+}
+[data-testid="stVerticalBlock"]:has(.cl-stage-contour-validation-actions)
+  [data-testid="stHorizontalBlock"] {
+  max-width: 28rem;
+  margin: 0 auto !important;
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-stage-adjust-cta)
   [data-testid="stElementContainer"]:has(.cutterlab-stage-adjust-cta) {
@@ -2789,13 +2981,9 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   margin-top: 1.85rem !important;
 }
 
-/* Petits détails — ligne dédiée sous les réglages, label horizontal */
-[data-testid="stElementContainer"]:has(.cutterlab-fine-details-toggle) {
+/* Petits détails — marqueur layout (masqué visuellement) */
+.cutterlab-fine-details-toggle {
   display: none !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   [data-testid="stElementContainer"]:has([data-testid="stToggle"]) {
@@ -2897,7 +3085,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 }
 [data-testid="stElementContainer"]:has(.sa-gallery-grid),
 [data-testid="stElementContainer"]:has(.cl-gallery-head-row),
-[data-testid="stElementContainer"]:has(.cl-gallery-download) {
+[data-testid="stElementContainer"]:has(.cl-gallery-card-actions) {
   display: none !important;
   height: 0 !important;
   margin: 0 !important;
@@ -2905,7 +3093,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   overflow: hidden !important;
 }
 [data-testid="stColumn"]:has(.sa-gallery-card-slot) > [data-testid="stVerticalBlock"] {
-  gap: 0 !important;
+  gap: 0.55rem !important;
   min-height: 0 !important;
 }
 [data-testid="stColumn"]:has(.sa-gallery-card-slot) > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"],
@@ -2917,107 +3105,20 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   min-height: var(--cl-gallery-card-h) !important;
 }
 [data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) {
-  position: relative !important;
-  width: 100% !important;
-  height: var(--cl-gallery-card-h) !important;
-  margin: calc(-1 * var(--cl-gallery-card-h)) 0 0 0 !important;
-  padding: 0 !important;
-  z-index: 2 !important;
-}
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton {
-  width: 100% !important;
-  height: 100% !important;
+  [data-testid="stElementContainer"]:has(.cl-gallery-card-actions)
+  + [data-testid="stElementContainer"] [data-testid="stHorizontalBlock"] {
+  gap: 0.5rem !important;
   margin: 0 !important;
-}
-[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:hover)
-) .cl-gallery-card,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
-) .cl-gallery-card {
-  border-color: var(--cl-text) !important;
-  box-shadow: var(--cl-shadow-card-hover) !important;
-  transform: translateY(-2px);
-}
-[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:hover)
-) .cl-gallery-visual,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
-) .cl-gallery-visual {
-  background: var(--cl-visual-gradient-hover) !important;
-}
-[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:hover)
-) .cl-gallery-action-hint,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot):has(
-  [data-testid="stElementContainer"]:has(.sa-gallery-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton:focus-visible)
-) .cl-gallery-action-hint {
-  color: var(--cl-text) !important;
-  opacity: 1 !important;
-  transform: translateX(2px);
-}
-[data-testid="stColumn"]:has(.sa-gallery-card-slot) [data-testid="stDownloadButton"],
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.cl-gallery-download)
-  ~ [data-testid="stElementContainer"]:has(.stButton) {
-  position: static !important;
   width: 100% !important;
-  height: auto !important;
+}
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-card-actions)
+  + [data-testid="stElementContainer"] [data-testid="stHorizontalBlock"] .stButton,
+[data-testid="stColumn"]:has(.sa-gallery-card-slot)
+  [data-testid="stElementContainer"]:has(.cl-gallery-card-actions)
+  + [data-testid="stElementContainer"] [data-testid="stHorizontalBlock"] .stDownloadButton {
+  width: 100% !important;
   margin: 0 !important;
-  z-index: 1 !important;
-}
-[data-testid="stColumn"]:has(.sa-gallery-card-slot) .stDownloadButton > button,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.cl-gallery-download)
-  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton button,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.cl-gallery-download)
-  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"],
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.cl-gallery-download)
-  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"] {
-  background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  color: var(--cl-text) !important;
-  min-height: 2.25rem !important;
-  height: 2.25rem !important;
-  max-height: 2.25rem !important;
-  width: 100% !important;
-  font-weight: 600 !important;
-  font-size: 0.8125rem !important;
-  border-radius: 0 0 var(--cl-radius) var(--cl-radius) !important;
-  border-top: none !important;
-  box-shadow: none !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-  cursor: pointer !important;
-  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s !important;
-}
-[data-testid="stColumn"]:has(.sa-gallery-card-slot) .stDownloadButton > button:hover,
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.cl-gallery-download)
-  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton button:hover:not(:disabled),
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.cl-gallery-download)
-  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"]:hover:not(:disabled),
-[data-testid="stColumn"]:has(.sa-gallery-card-slot)
-  [data-testid="stElementContainer"]:has(.cl-gallery-download)
-  ~ [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="baseButton-tertiary"]:hover:not(:disabled) {
-  background: var(--cl-surface-alt) !important;
-  border-color: var(--cl-text) !important;
-  color: var(--cl-text) !important;
-  box-shadow: none !important;
 }
 .cl-gallery-card {
   height: var(--cl-gallery-card-h) !important;
@@ -3028,8 +3129,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   flex-direction: column !important;
   overflow: hidden !important;
   border: 1.5px solid var(--cl-border-strong) !important;
-  border-bottom: none !important;
-  border-radius: var(--cl-radius) var(--cl-radius) 0 0 !important;
+  border-radius: var(--cl-radius) !important;
   background: var(--cl-surface) !important;
   box-shadow: var(--cl-shadow-card) !important;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s !important;
@@ -3069,6 +3169,16 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   min-height: 0 !important;
   overflow: hidden !important;
 }
+.cl-gallery-card-kicker {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-muted) !important;
+  line-height: 1.35 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.03em !important;
+}
 .cl-gallery-card-title {
   margin: 0 !important;
   padding: 0 !important;
@@ -3086,6 +3196,18 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   font-size: 0.8125rem !important;
   color: var(--cl-muted) !important;
   line-height: 1.35 !important;
+}
+.cl-gallery-status-badge {
+  display: inline-block !important;
+  margin-top: 0.2rem !important;
+  padding: 0.15rem 0.45rem !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  color: var(--cl-text) !important;
+  background: var(--cl-accent-soft) !important;
+  border-radius: var(--cl-radius-sm) !important;
+  line-height: 1.3 !important;
+  align-self: flex-start !important;
 }
 .cl-gallery-action-hint {
   flex: 0 0 auto !important;
@@ -3167,22 +3289,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
     display: none !important;
   }
   [data-testid="stColumn"]:has(.sa-gallery-card-slot) > [data-testid="stVerticalBlock"] {
-    gap: 0.65rem !important;
-  }
-  [data-testid="stColumn"]:has(.sa-gallery-card-slot) .stDownloadButton > button,
-  [data-testid="stColumn"]:has(.sa-gallery-card-slot)
-    [data-testid="stElementContainer"]:has(.cl-gallery-download)
-    ~ [data-testid="stElementContainer"]:has(.stButton) .stButton > button {
-    min-height: var(--cl-btn-h, 2.75rem) !important;
-    height: var(--cl-btn-h, 2.75rem) !important;
-    max-height: var(--cl-btn-h, 2.75rem) !important;
-    font-size: 0.875rem !important;
-  }
-  [data-testid="stColumn"]:has(.sa-gallery-card-slot) [data-testid="stDownloadButton"],
-  [data-testid="stColumn"]:has(.sa-gallery-card-slot)
-    [data-testid="stElementContainer"]:has(.cl-gallery-download)
-    ~ [data-testid="stElementContainer"]:has(.stButton) {
-    margin-top: 0.1rem !important;
+    gap: 0.5rem !important;
   }
 }
 
@@ -3289,9 +3396,8 @@ footer.cl-footer,
   [data-testid="stColumn"]:has(.sa-nav-actions) [data-testid="stHorizontalBlock"] {
     gap: 1rem !important;
   }
-  [data-testid="stColumn"]:has(.sa-nav-gallery) .stButton > button,
-  [data-testid="stColumn"]:has(.sa-nav-contact) .stButton > button,
-  [data-testid="stColumn"]:has(.sa-nav-gallery) .sa-nav-item.is-active {
+  [data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton > button,
+  [data-testid="stColumn"]:has(.sa-nav-item-wrap) .sa-nav-item.is-active {
     font-size: 0.82rem !important;
   }
 }
