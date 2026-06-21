@@ -7,6 +7,7 @@ order_system.create_tool_order — ne pas importer depuis app.py pour l'instant.
 
 Étape 2.5 : contrats GenerationRequest / GenerationResult / generate_product.
 Étape 4.2 : PreviewGenerationRequest / PreviewGenerationResult (contrat preview léger).
+Étape 4.3 : generate_preview délègue à order_system.generate_preview_tool.
 Contrats legacy PreviewRequest / PreviewResult conservés pour migration future.
 TODO (Phase 2+) : déplacer l'implémentation sans réécrire les moteurs 3D.
 """
@@ -75,12 +76,14 @@ class PreviewGenerationRequest:
     product_type: str
     svg_bytes: bytes
     width_mm: float
+    params: Any = None
     depth_label: str | None = None
     relief_label: str | None = None
     stamp_mode: str | None = None
     solidity_label: str | None = None
     handle_size: str | None = None
     fine_details: bool = False
+    source_type: str | None = None
     source_name: str | None = None
 
 
@@ -104,6 +107,53 @@ class PreviewGenerationResult:
     warnings: list[str] = field(default_factory=list)
     error: str | None = None
     legacy_summary: object | None = None
+
+
+def generate_preview(
+    request: PreviewGenerationRequest | PreviewRequest,
+) -> PreviewGenerationResult | PreviewResult:
+    """
+    Génère une preview via order_system — contrat léger + legacy_summary temporaire.
+
+    Accepte encore PreviewRequest (legacy) et lève NotImplementedError.
+    """
+    if isinstance(request, PreviewRequest):
+        raise NotImplementedError(_NOT_IMPLEMENTED)
+
+    try:
+        from order_system import generate_preview_tool
+
+        summary = generate_preview_tool(
+            product_type=request.product_type,
+            svg_bytes=request.svg_bytes,
+            params=request.params,
+            width_mm=request.width_mm,
+            fine_details=request.fine_details,
+            source_type=request.source_type or "upload",
+            file_name=request.source_name or "motif",
+            depth=request.depth_label,
+            solidity=request.solidity_label,
+            stamp_mode=request.stamp_mode,
+            relief=request.relief_label,
+            handle_size=request.handle_size,
+        )
+        return PreviewGenerationResult(
+            ok=True,
+            product_type=summary.product_type,
+            width_mm=summary.width_mm,
+            height_mm=summary.height_mm,
+            price_eur=summary.price_eur,
+            print_minutes=summary.print_minutes,
+            stl_bytes=summary.stl_bytes,
+            shape_count=summary.shape_count,
+            legacy_summary=summary,
+        )
+    except Exception as error:
+        return PreviewGenerationResult(
+            ok=False,
+            product_type=request.product_type,
+            error=str(error),
+        )
 
 
 @dataclass
@@ -194,15 +244,6 @@ class SavedOrderResult:
     preview: PreviewResult
 
 
-def generate_preview(request: PreviewRequest) -> PreviewResult:
-    """
-    Génère mesh + STL en mémoire et estimation prix — sans dossier data/orders.
-
-    Implémentation future : wrapper autour des moteurs cutter_engine / stamp_engine.
-    """
-    raise NotImplementedError(_NOT_IMPLEMENTED)
-
-
 def create_order(request: CreateOrderRequest) -> SavedOrderResult:
     """
     Génère et persiste une commande complète (model.stl, source.svg, config.json).
@@ -217,5 +258,6 @@ __all__ = (
     "GenerationResult",
     "PreviewGenerationRequest",
     "PreviewGenerationResult",
+    "generate_preview",
     "generate_product",
 )
