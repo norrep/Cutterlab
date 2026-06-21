@@ -26,7 +26,7 @@ from shapely import wkt as shapely_wkt
 from shapely.geometry import Polygon
 
 import config
-from core.validation_service import validate_uploaded_file
+from core.validation_service import validate_product_type, validate_uploaded_file
 from cutter_engine import CutterParams, SAMPLES_DEFAULT, SAMPLES_FINE, mesh_to_stl_bytes
 from cutterlab_cropper import st_cropper
 from image_vectorizer import (
@@ -1206,6 +1206,8 @@ def _auto_preview() -> None:
     ):
         return
 
+    product_type = _ensure_session_product_type()
+
     (
         params,
         width_mm,
@@ -1224,7 +1226,7 @@ def _auto_preview() -> None:
 
     try:
         summary = generate_preview_tool(
-            product_type=st.session_state.product_type,
+            product_type=product_type,
             svg_bytes=st.session_state.motif_svg_bytes,
             params=params,
             width_mm=width_mm,
@@ -1244,7 +1246,7 @@ def _auto_preview() -> None:
         st.session_state.show_structure = False
         st.session_state.last_gen_error = None
         st.session_state.order_confirmed = False
-        if st.session_state.product_type == "cutter":
+        if product_type == "cutter":
             tool_settings = {
                 "depth": depth,
                 "solidity": solidity,
@@ -1261,7 +1263,7 @@ def _auto_preview() -> None:
             order_dir = persist_draft_order(
                 preview=summary,
                 svg_bytes=st.session_state.motif_svg_bytes,
-                product_type=st.session_state.product_type,
+                product_type=product_type,
                 source_type=st.session_state.source_type or "upload",
                 file_name=st.session_state.file_name or "motif",
                 fine_details=fine_details,
@@ -1716,6 +1718,26 @@ def _upload_validation_error(uploaded) -> str | None:
     return None
 
 
+def _normalized_product_type(product_type: str | None) -> str:
+    """Retourne un product_type valide ou le défaut MVP."""
+    candidate = product_type or config.DEFAULT_PRODUCT_TYPE
+    if validate_product_type(candidate).ok:
+        return candidate
+    return config.DEFAULT_PRODUCT_TYPE
+
+
+def _ensure_session_product_type() -> str:
+    """Corrige la session si product_type est invalide ; ne lève jamais."""
+    normalized = _normalized_product_type(st.session_state.get("product_type"))
+    if normalized != st.session_state.get("product_type"):
+        st.session_state.product_type = normalized
+        if not _is_create_tool_selectable_id(
+            st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
+        ):
+            st.session_state.selected_tool_id = config.DEFAULT_TOOL_ID
+    return normalized
+
+
 def detect_uploaded_file_type(uploaded_file) -> str:
     """
     Détecte le type de fichier uploadé.
@@ -1852,7 +1874,8 @@ def _apply_tool_selection(selected_id: str) -> None:
     st.session_state.selected_tool_id = selected_id
     tool = get_tool_by_id(selected_id)
     if tool and tool.product_type:
-        st.session_state.product_type = tool.product_type
+        st.session_state.product_type = _normalized_product_type(tool.product_type)
+    _ensure_session_product_type()
     if (
         previous
         and tool
@@ -2719,6 +2742,7 @@ def _submit_order(prenom: str, email: str) -> None:
             order_dir = candidate
 
     if order_dir is None:
+        product_type = _ensure_session_product_type()
         (
             params,
             width_mm,
@@ -2731,7 +2755,7 @@ def _submit_order(prenom: str, email: str) -> None:
             _config_fp,
         ) = _build_params_from_session()
         order = create_tool_order(
-            product_type=st.session_state.product_type,
+            product_type=product_type,
             svg_bytes=st.session_state.motif_svg_bytes,
             params=params,
             width_mm=width_mm,
@@ -3206,7 +3230,8 @@ def _ensure_mvp_tool_selection() -> None:
         return
     tool = get_tool_by_id(tool_id)
     if tool and tool.product_type:
-        st.session_state.product_type = tool.product_type
+        st.session_state.product_type = _normalized_product_type(tool.product_type)
+    _ensure_session_product_type()
 
 
 def _start_new_tool() -> None:
