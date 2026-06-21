@@ -9,6 +9,7 @@ order_system.create_tool_order — ne pas importer depuis app.py pour l'instant.
 Étape 4.2 : PreviewGenerationRequest / PreviewGenerationResult (contrat preview léger).
 Étape 4.3 : generate_preview délègue à order_system.generate_preview_tool.
 Étape 4.6 : OrderRequest / OrderRequestResult / submit_order_request (stub).
+Étape 5.2 : contrat commande léger stabilisé (sans session Streamlit ni objets lourds).
 Contrats legacy PreviewRequest / PreviewResult conservés pour migration future.
 TODO (Phase 2+) : déplacer l'implémentation sans réécrire les moteurs 3D.
 """
@@ -157,9 +158,18 @@ def generate_preview(
         )
 
 
+# ── Demande de commande (Phase 5 — contrat léger) ────────────────────────────
+
+
 @dataclass
 class OrderRequest:
-    """Demande de commande — contrat léger sans dépendance UI."""
+    """
+    Demande de commande — entrée façade sans dépendance UI.
+
+    Champs client + contexte preview léger. legacy_summary est temporaire
+    (compatibilité Streamlit) ; ne pas l'utiliser comme contrat API futur.
+    La session Streamlit reste gérée par app.py.
+    """
 
     preview_result: PreviewGenerationResult | None = None
     legacy_summary: object | None = None
@@ -171,7 +181,12 @@ class OrderRequest:
 
 @dataclass
 class OrderRequestResult:
-    """Résultat d'une demande de commande."""
+    """
+    Résultat d'une demande de commande — champs légers uniquement.
+
+    Pas de mesh, preview_figure, info ni objet Streamlit.
+    app.py mappe order_dir / email_sent vers sa session après l'appel.
+    """
 
     ok: bool
     order_id: str | None = None
@@ -183,9 +198,11 @@ class OrderRequestResult:
 
 def submit_order_request(request: OrderRequest) -> OrderRequestResult:
     """
-    Finalise une demande de commande — branchement non implémenté.
+    Finalise une demande de commande via order_system / email_notify.
 
-    Implémentation future : délégation à order_system / email_notify.
+    Branchement non implémenté — retourne order_request_not_implemented.
+    Implémentation future : réutiliser brouillon draft ou create_tool_order,
+    puis update_order_customer et send_order_email.
     """
     del request
     return OrderRequestResult(ok=False, error="order_request_not_implemented")
