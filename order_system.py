@@ -20,6 +20,7 @@ from config import (
     ensure_data_dirs,
 )
 from core.pricing import PriceEstimate, estimate_price, format_print_time
+from core.storage_service import ensure_dir, save_bytes_to_path, write_json
 from cutter_engine import (
     generate_cutter,
     mesh_to_stl_bytes,
@@ -99,7 +100,7 @@ def generate_order_id() -> str:
 
 def _ensure_orders_root() -> Path:
     ensure_data_dirs()
-    ORDERS_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_dir(ORDERS_DIR)
     return ORDERS_DIR
 
 
@@ -203,14 +204,13 @@ def save_order_bundle(
     order_dir = ORDERS_DIR / order_id
     order_dir.mkdir(parents=True, exist_ok=False)
 
-    (order_dir / "model.stl").write_bytes(stl_bytes)
-    (order_dir / "source.svg").write_bytes(svg_bytes)
+    save_bytes_to_path(order_dir / "model.stl", stl_bytes)
+    save_bytes_to_path(order_dir / "source.svg", svg_bytes)
 
     preview_ok = save_preview_png(preview_figure, order_dir / "preview.png")
     config["preview_png_saved"] = preview_ok
 
-    with open(order_dir / "config.json", "w", encoding="utf-8") as f:
-        json.dump(config, f, ensure_ascii=False, indent=2)
+    write_json(order_dir / "config.json", config)
 
     estimate = PriceEstimate(
         price_eur=config["estimated_price_eur"],
@@ -230,12 +230,11 @@ def refresh_order_bundle(
     config: dict,
 ) -> None:
     """Met à jour les fichiers d'un dossier commande existant."""
-    (order_dir / "model.stl").write_bytes(stl_bytes)
-    (order_dir / "source.svg").write_bytes(svg_bytes)
+    save_bytes_to_path(order_dir / "model.stl", stl_bytes)
+    save_bytes_to_path(order_dir / "source.svg", svg_bytes)
     preview_ok = save_preview_png(preview_figure, order_dir / "preview.png")
     config["preview_png_saved"] = preview_ok
-    with open(order_dir / "config.json", "w", encoding="utf-8") as f:
-        json.dump(config, f, ensure_ascii=False, indent=2)
+    write_json(order_dir / "config.json", config)
 
 
 def persist_draft_order(
@@ -313,8 +312,7 @@ def update_order_customer(order_dir: Path, prenom: str, email: str) -> dict:
     config["ordered_at"] = datetime.now(timezone.utc).isoformat()
     config["customer"] = {"prenom": prenom.strip(), "email": email.strip()}
 
-    with open(config_path, "w", encoding="utf-8") as f:
-        json.dump(config, f, ensure_ascii=False, indent=2)
+    write_json(config_path, config)
 
     return config
 
@@ -396,7 +394,7 @@ def generate_preview_tool(
     Utilisé pour la preview automatique dans l'interface.
     """
     ensure_data_dirs()
-    TEMP_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_dir(TEMP_DIR)
     shape_count = count_shapes_in_svg_bytes(svg_bytes)
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".svg", dir=TEMP_DIR) as tmp:
