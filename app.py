@@ -26,6 +26,7 @@ from shapely import wkt as shapely_wkt
 from shapely.geometry import Polygon
 
 import config
+from core.validation_service import validate_uploaded_file
 from cutter_engine import CutterParams, SAMPLES_DEFAULT, SAMPLES_FINE, mesh_to_stl_bytes
 from cutterlab_cropper import st_cropper
 from image_vectorizer import (
@@ -1699,6 +1700,22 @@ def _is_raster_source(source_type: str | None) -> bool:
 
 
 
+def _upload_validation_error(uploaded) -> str | None:
+    """Erreur métier sur le fichier importé (core), ou None si la base est valide."""
+    data = uploaded.getvalue()
+    result = validate_uploaded_file(uploaded.name, data)
+    if not result.ok:
+        return result.issues[0].message if result.issues else "Fichier invalide."
+    if len(data) < 64:
+        return "Le fichier est vide ou illisible."
+    if detect_uploaded_file_type(uploaded) == "unknown":
+        return (
+            "Format non pris en charge. "
+            "Formats acceptés : SVG, PNG, JPG, JPEG."
+        )
+    return None
+
+
 def detect_uploaded_file_type(uploaded_file) -> str:
     """
     Détecte le type de fichier uploadé.
@@ -1867,16 +1884,17 @@ def _tool_card_html(tool_option: ToolOption, *, selected: bool, soon: bool) -> s
 def _handle_file_upload(uploaded) -> None:
     if uploaded is None:
         return
+    err = _upload_validation_error(uploaded)
+    if err:
+        st.error(err)
+        return
     data = uploaded.getvalue()
-    if len(data) < 64:
-        return
     detected = detect_uploaded_file_type(uploaded)
-    if detected == "unknown":
-        return
     if detected == "image":
         try:
             data = _normalize_photo_bytes(data)
-        except ValueError:
+        except ValueError as exc:
+            st.error(str(exc))
             return
         key = f"{uploaded.name}_{hashlib.md5(data).hexdigest()}"
     else:
@@ -3378,12 +3396,10 @@ def _shop_notify_mailto(product: config.ShopProduct) -> str:
 
 def _upload_session_key(uploaded) -> str | None:
     """Empreinte stable d'un fichier importé (alignée sur ``_handle_file_upload``)."""
+    if _upload_validation_error(uploaded):
+        return None
     data = uploaded.getvalue()
-    if len(data) < 64:
-        return None
     detected = detect_uploaded_file_type(uploaded)
-    if detected == "unknown":
-        return None
     if detected == "image":
         try:
             data = _normalize_photo_bytes(data)
