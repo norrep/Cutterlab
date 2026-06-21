@@ -285,6 +285,30 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Phase 9 — Préparation API future
+
+- [ ] PreviewGenerationResult expose to_api_dict().
+- [ ] PreviewGenerationResult.to_api_dict n'expose pas legacy_summary.
+- [ ] PreviewGenerationResult.to_api_dict n'expose pas stl_bytes directement.
+- [ ] PreviewGenerationResult.to_api_dict expose has_stl.
+- [ ] PreviewGenerationResult.to_api_dict n'expose pas mesh.
+- [ ] PreviewGenerationResult.to_api_dict n'expose pas preview_figure.
+- [ ] PreviewGenerationResult.to_api_dict n'expose pas info.
+- [ ] OrderRequestResult expose to_api_dict().
+- [ ] OrderRequestResult.to_api_dict reste léger.
+- [ ] OrderRequestResult.to_api_dict est JSON-sérialisable.
+- [ ] Les modèles métier simples sont sérialisables si applicable.
+- [ ] legacy_summary reste temporaire pour app.py.
+- [ ] Aucune API FastAPI n'a été ajoutée.
+- [ ] Aucune migration Next.js n'a été faite.
+- [ ] Aucun stockage Supabase/S3 n'a été ajouté.
+- [ ] Aucun paiement Stripe n'a été ajouté.
+- [ ] Aucun moteur 3D n'a été modifié.
+- [ ] API_READY_NOTES.md existe.
+- [ ] Le MVP Streamlit fonctionne toujours.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -303,4 +327,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande, Phase 6 stabilisation finale MVP, Phase 8 nettoyage contrôlé app.py.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande, Phase 6 stabilisation finale MVP, Phase 8 nettoyage contrôlé app.py, Phase 9 préparation API future.*
