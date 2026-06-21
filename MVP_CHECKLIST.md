@@ -131,6 +131,30 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Phase 2 — Préparer la migration sans migrer
+
+- [ ] Le dossier core/ existe.
+- [ ] Aucun fichier core/ n'importe Streamlit.
+- [ ] core/pricing.py contient PriceEstimate, estimate_price et format_print_time.
+- [ ] order_system.py utilise core.pricing pour le pricing.
+- [ ] core/order_model.py contient les modèles métier de base.
+- [ ] core/validation_service.py contient les validations simples indépendantes de l'UI.
+- [ ] core/generation_service.py définit GenerationRequest, GenerationResult et generate_product.
+- [ ] generate_product n'est pas encore branché à app.py.
+- [ ] core/storage_service.py contient les helpers locaux de stockage.
+- [ ] Le stockage actuel data/orders reste inchangé.
+- [ ] scripts/check_core_no_streamlit.py existe.
+- [ ] Le script check_core_no_streamlit passe.
+- [ ] app.py fonctionne toujours.
+- [ ] Le tunnel MVP fonctionne toujours.
+- [ ] Aucune migration Next.js n'a été faite.
+- [ ] Aucune API FastAPI n'a été ajoutée.
+- [ ] Aucun paiement Stripe n'a été ajouté.
+- [ ] Aucune authentification n'a été ajoutée.
+- [ ] Aucun stockage Supabase/S3 n'a été ajouté.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -149,4 +173,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public et 1.4 Mes projets sans authentification.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration.*
