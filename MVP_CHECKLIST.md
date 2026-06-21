@@ -177,6 +177,33 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Phase 4 — Façade génération légère
+
+- [ ] core/generation_service.py contient PreviewGenerationRequest.
+- [ ] core/generation_service.py contient PreviewGenerationResult.
+- [ ] PreviewGenerationResult expose des champs légers : product_type, width_mm, height_mm, price_eur, print_minutes, stl_bytes, shape_count.
+- [ ] PreviewGenerationResult ne contient pas mesh.
+- [ ] PreviewGenerationResult ne contient pas preview_figure.
+- [ ] PreviewGenerationResult ne contient pas info.
+- [ ] PreviewGenerationResult contient legacy_summary uniquement comme compatibilité temporaire Streamlit.
+- [ ] legacy_summary n'est pas typé avec GenerationSummary.
+- [ ] core/generation_service.py n'importe pas Streamlit.
+- [ ] core/generation_service.py n'importe pas Plotly.
+- [ ] core/generation_service.py n'importe pas Trimesh.
+- [ ] generate_preview délègue à order_system.generate_preview_tool sans modifier les moteurs.
+- [ ] app.py utilise generate_preview pour la preview.
+- [ ] app.py utilise encore legacy_summary temporairement pour ne pas casser la preview.
+- [ ] create_tool_order reste dans order_system.py.
+- [ ] La demande de commande fonctionne toujours.
+- [ ] OrderRequest et OrderRequestResult sont définis pour la suite.
+- [ ] submit_order_request n'est pas encore branché ou reste non invasif.
+- [ ] Aucun moteur 3D n'a été modifié.
+- [ ] scripts/check_core_no_streamlit.py passe.
+- [ ] Les tests core passent.
+- [ ] Le tunnel MVP fonctionne toujours.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -195,4 +222,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère.*
