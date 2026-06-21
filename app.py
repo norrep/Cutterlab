@@ -26,7 +26,11 @@ from shapely import wkt as shapely_wkt
 from shapely.geometry import Polygon
 
 import config
-from core.validation_service import validate_product_type, validate_uploaded_file
+from core.validation_service import (
+    validate_product_type,
+    validate_uploaded_file,
+    validate_width,
+)
 from cutter_engine import CutterParams, SAMPLES_DEFAULT, SAMPLES_FINE, mesh_to_stl_bytes
 from cutterlab_cropper import st_cropper
 from image_vectorizer import (
@@ -1219,6 +1223,10 @@ def _auto_preview() -> None:
         fine_details,
         config_fp,
     ) = _build_params_from_session()
+    width_err = _width_validation_error(product_type, width_mm)
+    if width_err:
+        st.session_state.last_gen_error = width_err
+        return
     st.session_state.config_fingerprint = config_fp
     full_fp = _full_generation_fingerprint(config_fp)
     if full_fp == st.session_state.get("generated_fingerprint"):
@@ -1736,6 +1744,14 @@ def _ensure_session_product_type() -> str:
         ):
             st.session_state.selected_tool_id = config.DEFAULT_TOOL_ID
     return normalized
+
+
+def _width_validation_error(product_type: str, width_mm: float) -> str | None:
+    """Message d'erreur largeur (core), ou None si la valeur est valide."""
+    result = validate_width(product_type, width_mm)
+    if result.ok:
+        return None
+    return result.issues[0].message if result.issues else "Largeur invalide."
 
 
 def detect_uploaded_file_type(uploaded_file) -> str:
@@ -2754,6 +2770,9 @@ def _submit_order(prenom: str, email: str) -> None:
             fine_details,
             _config_fp,
         ) = _build_params_from_session()
+        width_err = _width_validation_error(product_type, width_mm)
+        if width_err:
+            raise ValueError(width_err)
         order = create_tool_order(
             product_type=product_type,
             svg_bytes=st.session_state.motif_svg_bytes,
@@ -2808,6 +2827,8 @@ def _order_dialog() -> None:
         try:
             _submit_order(prenom_clean, email_clean)
             st.rerun()
+        except ValueError as err:
+            st.error(str(err))
         except Exception as err:
             st.error(f"Impossible d'enregistrer la commande : {err}")
 
