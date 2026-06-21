@@ -256,6 +256,98 @@ def test_generate_preview_invalid_svg_returns_structured_error(
     assert result.legacy_summary is None
 
 
+def test_generate_preview_success_returns_preview_generation_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PreviewGenerationResult léger + legacy_summary — sans génération lourde."""
+    import order_system
+    from core.generation_service import (
+        PreviewGenerationRequest,
+        PreviewGenerationResult,
+        generate_preview,
+    )
+
+    class _FakeSummary:
+        product_type = "cutter"
+        width_mm = 80.0
+        height_mm = 12.0
+        price_eur = 19.0
+        print_minutes = 90
+        stl_bytes = b"stl-bytes"
+        shape_count = 2
+
+    monkeypatch.setattr(
+        order_system,
+        "generate_preview_tool",
+        lambda **_kwargs: _FakeSummary(),
+    )
+
+    result = generate_preview(
+        PreviewGenerationRequest(
+            product_type="cutter",
+            svg_bytes=b"<svg></svg>",
+            width_mm=80.0,
+            params=object(),
+        )
+    )
+
+    assert isinstance(result, PreviewGenerationResult)
+    assert result.ok is True
+    assert result.width_mm == 80.0
+    assert result.height_mm == 12.0
+    assert result.price_eur == 19.0
+    assert result.print_minutes == 90
+    assert result.stl_bytes == b"stl-bytes"
+    assert result.shape_count == 2
+    assert result.legacy_summary is not None
+
+
+def test_order_request_can_be_instantiated() -> None:
+    from core.generation_service import OrderRequest, PreviewGenerationResult
+
+    preview = PreviewGenerationResult(ok=True, product_type="stamp", width_mm=45.0)
+    req = OrderRequest(
+        preview_result=preview,
+        legacy_summary=None,
+        customer_name="Alice",
+        customer_email="alice@example.com",
+        customer_message="Merci !",
+        source_name="motif.svg",
+    )
+    assert req.customer_name == "Alice"
+    assert req.customer_email == "alice@example.com"
+    assert req.preview_result is preview
+    assert req.legacy_summary is None
+
+
+def test_order_request_result_can_be_instantiated() -> None:
+    from core.generation_service import OrderRequestResult
+
+    result = OrderRequestResult(
+        ok=True,
+        order_id="order_test_001",
+        order_dir="/tmp/order_test_001",
+        email_sent=True,
+        warnings=["test warning"],
+    )
+    assert result.ok is True
+    assert result.order_id == "order_test_001"
+    assert result.error is None
+    assert result.warnings == ["test warning"]
+
+
+def test_submit_order_request_not_implemented() -> None:
+    from core.generation_service import OrderRequest, submit_order_request
+
+    result = submit_order_request(
+        OrderRequest(customer_name="Bob", customer_email="bob@example.com")
+    )
+    assert result.ok is False
+    assert result.error == "order_request_not_implemented"
+    assert result.order_id is None
+    assert result.order_dir is None
+
+
 def test_generation_service_legacy_stubs_raise() -> None:
     from core.generation_service import (
         CreateOrderRequest,
