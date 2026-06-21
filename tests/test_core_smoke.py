@@ -303,6 +303,7 @@ def test_generate_preview_success_returns_preview_generation_result(
 
 
 def test_order_request_can_be_instantiated() -> None:
+    """OrderRequest — champs client (Phase 5.3), sans app.py ni Streamlit."""
     from core.generation_service import OrderRequest, PreviewGenerationResult
 
     preview = PreviewGenerationResult(ok=True, product_type="stamp", width_mm=45.0)
@@ -316,6 +317,7 @@ def test_order_request_can_be_instantiated() -> None:
     )
     assert req.customer_name == "Alice"
     assert req.customer_email == "alice@example.com"
+    assert req.customer_message == "Merci !"
     assert req.preview_result is preview
     assert req.legacy_summary is None
 
@@ -323,29 +325,189 @@ def test_order_request_can_be_instantiated() -> None:
 def test_order_request_result_can_be_instantiated() -> None:
     from core.generation_service import OrderRequestResult
 
-    result = OrderRequestResult(
+    error_result = OrderRequestResult(ok=False, error="test_error")
+    assert error_result.ok is False
+    assert error_result.error == "test_error"
+    assert error_result.order_id is None
+
+    success_result = OrderRequestResult(
         ok=True,
         order_id="order_test_001",
         order_dir="/tmp/order_test_001",
         email_sent=True,
         warnings=["test warning"],
     )
-    assert result.ok is True
-    assert result.order_id == "order_test_001"
-    assert result.error is None
-    assert result.warnings == ["test warning"]
+    assert success_result.ok is True
+    assert success_result.order_id == "order_test_001"
+    assert success_result.warnings == ["test warning"]
 
 
-def test_submit_order_request_not_implemented() -> None:
+def test_submit_order_request_without_summary_returns_structured_error() -> None:
+    """Phase 5.5 — pas d'exception, pas de data/orders, pas d'e-mail, pas de 3D."""
+    from core.generation_service import (
+        OrderRequest,
+        OrderRequestResult,
+        PreviewGenerationResult,
+        submit_order_request,
+    )
+
+    requests = (
+        OrderRequest(
+            customer_name="Bob",
+            customer_email="bob@example.com",
+        ),
+        OrderRequest(
+            customer_name="Bob",
+            customer_email="bob@example.com",
+            preview_result=PreviewGenerationResult(
+                ok=True,
+                product_type="cutter",
+                legacy_summary=None,
+            ),
+        ),
+    )
+
+    for req in requests:
+        result = submit_order_request(req)
+        assert isinstance(result, OrderRequestResult)
+        assert result.ok is False
+        assert result.error is not None
+        assert "missing_generation_summary" in result.error
+        assert result.order_id is None
+        assert result.order_dir is None
+        assert result.email_sent is None
+
+
+def test_submit_order_request_missing_creation_params() -> None:
     from core.generation_service import OrderRequest, submit_order_request
 
     result = submit_order_request(
-        OrderRequest(customer_name="Bob", customer_email="bob@example.com")
+        OrderRequest(
+            legacy_summary=object(),
+            customer_name="Bob",
+            customer_email="bob@example.com",
+        )
     )
     assert result.ok is False
-    assert result.error == "order_request_not_implemented"
-    assert result.order_id is None
-    assert result.order_dir is None
+    assert result.error == "missing_order_creation_params"
+
+
+def test_submit_order_request_reuses_draft_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Chemin brouillon draft — sans create_tool_order ni data/orders réel."""
+    import order_system
+    from core.generation_service import OrderRequest, submit_order_request
+
+    order_dir = tmp_path / "order_test_draft"
+    order_dir.mkdir()
+
+    def _load_order_config(path: Path) -> dict | None:
+        if path == order_dir:
+            return {"status": "draft", "order_id": "order_test_draft"}
+        return None
+
+    def _update_customer(path: Path, prenom: str, email: str) -> dict:
+        assert path == order_dir
+        return {
+            "order_id": "order_test_draft",
+            "status": "ordered",
+            "customer": {"prenom": prenom, "email": email},
+        }
+
+    def _send_email(path: Path, config: dict) -> tuple[bool, str]:
+        assert path == order_dir
+        return True, "E-mail de commande envoyé."
+
+    create_called = {"value": False}
+
+    def _create_tool_order(**_kwargs: object) -> object:
+        create_called["value"] = True
+        raise AssertionError("create_tool_order ne doit pas être appelé")
+
+    monkeypatch.setattr(order_system, "load_order_config", _load_order_config)
+    monkeypatch.setattr(order_system, "update_order_customer", _update_customer)
+    monkeypatch.setattr(order_system, "create_tool_order", _create_tool_order)
+    monkeypatch.setattr(
+        "email_notify.send_order_email",
+        _send_email,
+    )
+
+    result = submit_order_request(
+        OrderRequest(
+            legacy_summary=object(),
+            saved_order_dir=str(order_dir),
+            customer_name="Alice",
+            customer_email="alice@example.com",
+        )
+    )
+
+    assert result.ok is True
+    assert result.order_id == "order_test_draft"
+    assert result.order_dir == str(order_dir)
+    assert result.email_sent is True
+    assert create_called["value"] is False
+
+
+def test_submit_order_request_create_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Chemin create_tool_order mocké — sans génération lourde."""
+    import order_system
+    from core.generation_service import OrderRequest, submit_order_request
+
+    order_dir = tmp_path / "order_test_new"
+    order_dir.mkdir()
+
+    class _CreatedOrder:
+        pass
+
+    created = _CreatedOrder()
+    created.order_dir = order_dir
+
+    def _create_tool_order(**kwargs: object) -> _CreatedOrder:
+        assert kwargs["product_type"] == "cutter"
+        assert kwargs["svg_bytes"] == b"<svg></svg>"
+        assert kwargs["params"] is not None
+        return created
+
+    def _update_customer(path: Path, prenom: str, email: str) -> dict:
+        return {
+            "order_id": "order_test_new",
+            "status": "ordered",
+            "customer": {"prenom": prenom, "email": email},
+        }
+
+    def _send_email(_path: Path, _config: dict) -> tuple[bool, str]:
+        return False, "Configuration SMTP absente."
+
+    monkeypatch.setattr(order_system, "create_tool_order", _create_tool_order)
+    monkeypatch.setattr(order_system, "update_order_customer", _update_customer)
+    monkeypatch.setattr(
+        "email_notify.send_order_email",
+        _send_email,
+    )
+
+    class _Summary:
+        product_type = "cutter"
+        width_mm = 80.0
+        fine_details = False
+
+    result = submit_order_request(
+        OrderRequest(
+            legacy_summary=_Summary(),
+            customer_name="Bob",
+            customer_email="bob@example.com",
+            svg_bytes=b"<svg></svg>",
+            params=object(),
+        )
+    )
+
+    assert result.ok is True
+    assert result.order_id == "order_test_new"
+    assert result.order_dir == str(order_dir)
+    assert result.email_sent is False
+    assert result.warnings == ["Configuration SMTP absente."]
 
 
 def test_generation_service_legacy_stubs_raise() -> None:

@@ -10,6 +10,7 @@ order_system.create_tool_order — ne pas importer depuis app.py pour l'instant.
 Étape 4.3 : generate_preview délègue à order_system.generate_preview_tool.
 Étape 4.6 : OrderRequest / OrderRequestResult / submit_order_request (stub).
 Étape 5.2 : contrat commande léger stabilisé (sans session Streamlit ni objets lourds).
+Étape 5.4 : submit_order_request délègue à order_system / email_notify.
 Contrats legacy PreviewRequest / PreviewResult conservés pour migration future.
 TODO (Phase 2+) : déplacer l'implémentation sans réécrire les moteurs 3D.
 """
@@ -17,6 +18,7 @@ TODO (Phase 2+) : déplacer l'implémentation sans réécrire les moteurs 3D.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from core.pricing import PriceEstimate
@@ -177,6 +179,18 @@ class OrderRequest:
     customer_email: str = ""
     customer_message: str | None = None
     source_name: str | None = None
+    saved_order_dir: str | None = None
+    svg_bytes: bytes | None = None
+    params: Any = None
+    product_type: str | None = None
+    width_mm: float | None = None
+    fine_details: bool = False
+    source_type: str | None = None
+    depth_label: str | None = None
+    solidity_label: str | None = None
+    stamp_mode: str | None = None
+    relief_label: str | None = None
+    handle_size: str | None = None
 
 
 @dataclass
@@ -196,16 +210,107 @@ class OrderRequestResult:
     warnings: list[str] = field(default_factory=list)
 
 
+def _resolve_order_legacy_summary(request: OrderRequest) -> object | None:
+    if request.legacy_summary is not None:
+        return request.legacy_summary
+    if request.preview_result is not None:
+        return request.preview_result.legacy_summary
+    return None
+
+
+def _summary_value(summary: object, name: str, default: Any = None) -> Any:
+    return getattr(summary, name, default)
+
+
 def submit_order_request(request: OrderRequest) -> OrderRequestResult:
     """
     Finalise une demande de commande via order_system / email_notify.
 
-    Branchement non implémenté — retourne order_request_not_implemented.
-    Implémentation future : réutiliser brouillon draft ou create_tool_order,
-    puis update_order_customer et send_order_email.
+    Réutilise un brouillon draft si saved_order_dir est valide, sinon
+    create_tool_order. legacy_summary prouve qu'une génération a eu lieu.
     """
-    del request
-    return OrderRequestResult(ok=False, error="order_request_not_implemented")
+    summary = _resolve_order_legacy_summary(request)
+    if summary is None:
+        return OrderRequestResult(ok=False, error="missing_generation_summary")
+
+    try:
+        from email_notify import send_order_email
+        from order_system import (
+            create_tool_order,
+            load_order_config,
+            update_order_customer,
+        )
+
+        order_dir: Path | None = None
+        if request.saved_order_dir:
+            candidate = Path(request.saved_order_dir)
+            config = load_order_config(candidate)
+            if config and config.get("status") == "draft":
+                order_dir = candidate
+
+        if order_dir is None:
+            if request.svg_bytes is None or request.params is None:
+                return OrderRequestResult(
+                    ok=False,
+                    error="missing_order_creation_params",
+                )
+
+            product_type = request.product_type or _summary_value(
+                summary, "product_type"
+            )
+            width_mm = request.width_mm
+            if width_mm is None:
+                width_mm = _summary_value(summary, "width_mm")
+            if not product_type or width_mm is None:
+                return OrderRequestResult(
+                    ok=False,
+                    error="missing_order_creation_params",
+                )
+
+            fine_details = request.fine_details
+            if not fine_details:
+                fine_details = bool(_summary_value(summary, "fine_details", False))
+
+            created = create_tool_order(
+                product_type=product_type,
+                svg_bytes=request.svg_bytes,
+                params=request.params,
+                width_mm=float(width_mm),
+                fine_details=fine_details,
+                source_type=request.source_type or "upload",
+                file_name=request.source_name or "motif",
+                depth=request.depth_label,
+                solidity=request.solidity_label,
+                stamp_mode=request.stamp_mode,
+                relief=request.relief_label,
+                handle_size=request.handle_size,
+            )
+            order_dir = created.order_dir
+
+        if order_dir is None:
+            return OrderRequestResult(ok=False, error="order_dir_unavailable")
+
+        updated_config = update_order_customer(
+            order_dir,
+            request.customer_name,
+            request.customer_email,
+        )
+        email_ok, email_msg = send_order_email(order_dir, updated_config)
+
+        warnings: list[str] = []
+        if not email_ok and email_msg:
+            warnings.append(email_msg)
+
+        order_id = updated_config.get("order_id") or order_dir.name
+        return OrderRequestResult(
+            ok=True,
+            order_id=str(order_id),
+            order_dir=str(order_dir),
+            email_sent=email_ok,
+            warnings=warnings,
+        )
+    except Exception as error:
+        return OrderRequestResult(ok=False, error=str(error))
 
 
 @dataclass

@@ -31,7 +31,12 @@ from core.validation_service import (
     validate_uploaded_file,
     validate_width,
 )
-from core.generation_service import PreviewGenerationRequest, generate_preview
+from core.generation_service import (
+    OrderRequest,
+    PreviewGenerationRequest,
+    generate_preview,
+    submit_order_request,
+)
 from cutter_engine import CutterParams, SAMPLES_DEFAULT, SAMPLES_FINE, mesh_to_stl_bytes
 from cutterlab_cropper import st_cropper
 from image_vectorizer import (
@@ -50,15 +55,12 @@ from image_vectorizer import (
     render_polygons_on_white,
     vectorize_cropped_image,
 )
-from email_notify import send_order_email
 from order_system import (
     GenerationSummary,
     OrderHistoryItem,
-    create_tool_order,
     list_orders,
     load_order_config,
     persist_draft_order,
-    update_order_customer,
 )
 from preview_helpers import (
     PREVIEW_FIGURE_HEIGHT,
@@ -2749,60 +2751,79 @@ def _render_price_strip() -> None:
     )
 
 
+def validate_customer_contact(prenom: str, email: str) -> tuple[bool, str | None]:
+    """Valide prénom et e-mail avant envoi de la demande de commande."""
+    if not prenom.strip():
+        return False, "Indiquez votre prénom."
+    if not email.strip() or "@" not in email or "." not in email.split("@")[-1]:
+        return False, "Indiquez une adresse e-mail valide."
+    return True, None
+
+
 def _submit_order(prenom: str, email: str) -> None:
     """Finalise une commande — réutilise le brouillon enregistré si possible.
 
     1.3.3 / 1.4.5 : indépendant de ENABLE_PUBLIC_STL_DOWNLOAD et ENABLE_PROJECTS —
     model.stl, source.svg, preview.png et config.json restent produits via
-    create_tool_order / persist_draft_order ; l'e-mail admin joint les fichiers.
+    submit_order_request → order_system ; l'e-mail admin joint les fichiers.
     """
     saved_dir = st.session_state.get("saved_order_dir")
-    order_dir: Path | None = None
+    reuse_draft = False
     if saved_dir:
-        candidate = Path(saved_dir)
-        config = load_order_config(candidate)
+        config = load_order_config(Path(saved_dir))
         if config and config.get("status") == "draft":
-            order_dir = candidate
+            reuse_draft = True
 
-    if order_dir is None:
-        product_type = _ensure_session_product_type()
-        (
-            params,
-            width_mm,
-            depth,
-            solidity,
-            stamp_mode,
-            relief,
-            handle_size,
-            fine_details,
-            _config_fp,
-        ) = _build_params_from_session()
+    product_type = _ensure_session_product_type()
+    (
+        params,
+        width_mm,
+        depth,
+        solidity,
+        stamp_mode,
+        relief,
+        handle_size,
+        fine_details,
+        _config_fp,
+    ) = _build_params_from_session()
+    if not reuse_draft:
         width_err = _width_validation_error(product_type, width_mm)
         if width_err:
             raise ValueError(width_err)
-        order = create_tool_order(
-            product_type=product_type,
+
+    result = submit_order_request(
+        OrderRequest(
+            legacy_summary=_get_preview(),
+            customer_name=prenom,
+            customer_email=email,
+            source_name=st.session_state.file_name or "motif",
+            saved_order_dir=saved_dir,
             svg_bytes=st.session_state.motif_svg_bytes,
             params=params,
+            product_type=product_type,
             width_mm=width_mm,
             fine_details=fine_details,
             source_type=st.session_state.source_type or "upload",
-            file_name=st.session_state.file_name or "motif",
-            depth=depth,
-            solidity=solidity,
+            depth_label=depth,
+            solidity_label=solidity,
             stamp_mode=stamp_mode,
-            relief=relief,
+            relief_label=relief,
             handle_size=handle_size,
         )
-        order_dir = order.order_dir
+    )
+    if not result.ok:
+        raise ValueError(result.error or "Impossible d'enregistrer la commande.")
 
-    updated_config = update_order_customer(order_dir, prenom, email)
-    email_ok, email_msg = send_order_email(order_dir, updated_config)
-    st.session_state.saved_order_dir = str(order_dir)
+    if result.order_dir:
+        st.session_state.saved_order_dir = result.order_dir
     st.session_state.order_confirmed = True
     st.session_state.customer_prenom = prenom.strip()
-    st.session_state.order_email_sent = email_ok
-    st.session_state.order_email_msg = email_msg
+    st.session_state.order_email_sent = result.email_sent
+    st.session_state.order_email_msg = (
+        result.warnings[0]
+        if result.warnings
+        else ("E-mail de commande envoyé." if result.email_sent else None)
+    )
 
 
 @st.dialog(ORDER_DIALOG_TITLE)
