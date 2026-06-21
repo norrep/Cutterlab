@@ -1,19 +1,180 @@
 """
 Point d'entrée unique pour la génération cutter / tampon.
 
-Rôle futur :
-- Orchestrer generate_preview_tool et create_tool_order sans dépendance UI.
-- Appeler cutter_engine, stamp_engine, svg_utils via une interface stable.
-- Retourner GenerationSummary prêt pour preview ou sauvegarde.
+Contrats métier pour une future migration depuis order_system.py.
+L'implémentation active reste dans order_system.generate_preview_tool et
+order_system.create_tool_order — ne pas importer depuis app.py pour l'instant.
 
-Étape 2.1 : squelette uniquement — voir order_system.generate_preview_tool et
-order_system.create_tool_order pour l'implémentation actuelle.
-
-TODO (Phase 2+) : déplacer generate_preview_tool, create_tool_order et helpers
-depuis order_system.py. Ne pas réécrire les moteurs 3D.
+Étape 2.5 : contrats GenerationRequest / GenerationResult / generate_product.
+Contrats legacy PreviewRequest / PreviewResult conservés pour migration future.
+TODO (Phase 2+) : déplacer l'implémentation sans réécrire les moteurs 3D.
 """
 
 from __future__ import annotations
 
-# TODO: generate_preview_tool(...)
-# TODO: create_tool_order(...)
+from dataclasses import dataclass, field
+from typing import Any
+
+from core.pricing import PriceEstimate
+
+_NOT_IMPLEMENTED = (
+    "Non implémenté — utiliser order_system.generate_preview_tool / "
+    "order_system.create_tool_order jusqu'à migration explicite."
+)
+
+
+@dataclass
+class GenerationRequest:
+    """Entrée unifiée pour une future génération produit (cutter / tampon)."""
+
+    product_type: str
+    source_type: str | None = None
+    file_name: str | None = None
+    file_bytes: bytes | None = None
+    motif_svg_bytes: bytes | None = None
+    width_mm: float = 80.0
+    depth_label: str | None = None
+    relief_label: str | None = None
+    stamp_mode: str | None = None
+    fine_details: bool = False
+
+
+@dataclass
+class GenerationResult:
+    """Résultat structuré d'une génération — succès, artefacts ou erreurs."""
+
+    ok: bool
+    product_type: str
+    stl_bytes: bytes | None = None
+    preview_png_bytes: bytes | None = None
+    config: dict | None = None
+    price_eur: float | None = None
+    print_minutes: int | None = None
+    warnings: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+def generate_product(request: GenerationRequest) -> GenerationResult:
+    """
+    Point d'entrée unique futur pour la génération cutter / tampon.
+
+    Branchement non implémenté — la logique active reste dans order_system.py.
+    """
+    return GenerationResult(
+        ok=False,
+        product_type=request.product_type,
+        errors=["generation_service_not_implemented"],
+    )
+
+
+@dataclass
+class PreviewRequest:
+    """Entrée normalisée pour une génération preview (sans dépendance UI)."""
+
+    product_type: str
+    svg_bytes: bytes
+    width_mm: float
+    fine_details: bool
+    source_type: str
+    file_name: str
+    params: Any
+    depth: str | None = None
+    solidity: str | None = None
+    stamp_mode: str | None = None
+    relief: str | None = None
+    handle_size: str | None = None
+
+
+@dataclass
+class PreviewResult:
+    """
+    Résultat preview sérialisable côté core.
+
+    mesh, info et preview_figure restent hors core (moteurs / Plotly) jusqu'à
+    migration ; seuls les champs métier et stl_bytes sont modélisés ici.
+    """
+
+    order_id: str
+    product_type: str
+    width_mm: float
+    height_mm: float
+    print_minutes: int
+    price_eur: float
+    mode_label: str
+    strength_label: str
+    watertight: bool
+    fine_details: bool
+    estimate: PriceEstimate
+    shape_count: int = 0
+    stl_bytes: bytes = field(default=b"", repr=False)
+
+
+@dataclass
+class CreateOrderRequest:
+    """Entrée pour créer une commande persistée — mêmes champs que PreviewRequest."""
+
+    product_type: str
+    svg_bytes: bytes
+    width_mm: float
+    fine_details: bool
+    source_type: str
+    file_name: str
+    params: Any
+    depth: str | None = None
+    solidity: str | None = None
+    stamp_mode: str | None = None
+    relief: str | None = None
+    handle_size: str | None = None
+
+    @classmethod
+    def from_preview_request(cls, request: PreviewRequest) -> CreateOrderRequest:
+        """Copie les champs d'une PreviewRequest."""
+        return cls(
+            product_type=request.product_type,
+            svg_bytes=request.svg_bytes,
+            width_mm=request.width_mm,
+            fine_details=request.fine_details,
+            source_type=request.source_type,
+            file_name=request.file_name,
+            params=request.params,
+            depth=request.depth,
+            solidity=request.solidity,
+            stamp_mode=request.stamp_mode,
+            relief=request.relief,
+            handle_size=request.handle_size,
+        )
+
+
+@dataclass
+class SavedOrderResult:
+    """Résultat d'une commande enregistrée sur disque."""
+
+    order_id: str
+    storage_path: str
+    estimate: PriceEstimate
+    preview: PreviewResult
+
+
+def generate_preview(request: PreviewRequest) -> PreviewResult:
+    """
+    Génère mesh + STL en mémoire et estimation prix — sans dossier data/orders.
+
+    Implémentation future : wrapper autour des moteurs cutter_engine / stamp_engine.
+    """
+    raise NotImplementedError(_NOT_IMPLEMENTED)
+
+
+def create_order(request: CreateOrderRequest) -> SavedOrderResult:
+    """
+    Génère et persiste une commande complète (model.stl, source.svg, config.json).
+
+    Implémentation future : orchestration generation_service + storage_service.
+    """
+    raise NotImplementedError(_NOT_IMPLEMENTED)
+
+
+__all__ = (
+    "GenerationRequest",
+    "GenerationResult",
+    "generate_product",
+)
