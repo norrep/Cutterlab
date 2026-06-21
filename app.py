@@ -97,6 +97,7 @@ from ui_theme import (
     LABEL_ADJUST_DRAWING_PROMPT,
     CONTOUR_DETECTED_TITLE,
     CONTOUR_DETECTED_LEAD,
+    CONTOUR_DETECTED_HELP,
     CONTOUR_DETECTED_ADJUST_LEAD,
     CTA_VALIDATE_CONTOUR,
     LABEL_CONTOUR_SMOOTH,
@@ -2388,15 +2389,20 @@ def _render_stage_contour_validation(
 ) -> None:
     """Contour détecté — aperçu + validation avant preview 3D."""
     lead = CONTOUR_DETECTED_ADJUST_LEAD if compact else CONTOUR_DETECTED_LEAD
-    st.markdown(
+    validation_html = (
         '<div class="cl-stage-contour-validation">'
         f'<p class="cl-stage-contour-validation-title">'
         f"{html.escape(CONTOUR_DETECTED_TITLE)}</p>"
         f'<p class="cl-stage-contour-validation-lead">'
         f"{html.escape(lead)}</p>"
-        "</div>",
-        unsafe_allow_html=True,
     )
+    if not compact:
+        validation_html += (
+            f'<p class="cl-stage-contour-validation-help">'
+            f"{html.escape(CONTOUR_DETECTED_HELP)}</p>"
+        )
+    validation_html += "</div>"
+    st.markdown(validation_html, unsafe_allow_html=True)
     if compact:
         return
     preview_data = _contour_stage_preview_data()

@@ -63,13 +63,16 @@ LABEL_ADJUST_DRAWING_PROMPT = (
 )
 CONTOUR_DETECTED_TITLE = "Contour détecté"
 CONTOUR_DETECTED_LEAD = (
-    "C'est cette forme qui servira à fabriquer votre outil. "
-    "Si le résultat ne correspond pas à votre dessin, ajustez le cadrage avant de continuer."
+    "Nous avons détecté cette forme dans votre image. "
+    "C'est elle qui servira à fabriquer votre outil."
+)
+CONTOUR_DETECTED_HELP = (
+    "Si le résultat vous convient, continuez. Sinon, ajustez le cadrage."
 )
 CONTOUR_DETECTED_ADJUST_LEAD = (
-    "Ajustez le cadrage ci-dessous, puis validez le contour pour continuer."
+    "Ajustez le cadrage ci-dessous, puis continuez avec la forme détectée."
 )
-CTA_VALIDATE_CONTOUR = "Valider ce contour"
+CTA_VALIDATE_CONTOUR = "Continuer avec cette forme"
 LABEL_CONTOUR_SMOOTH = "Adoucir le contour"
 LABEL_ADVANCED = "Détails techniques"
 LABEL_VIEW_STRUCTURE = "Voir l'intérieur de l'outil"
@@ -2685,6 +2688,12 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   letter-spacing: -0.01em;
 }
 .cl-stage-contour-validation-lead {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--cl-muted);
+}
+.cl-stage-contour-validation-help {
   margin: 0 0 1rem;
   font-size: 0.8125rem;
   line-height: 1.55;
