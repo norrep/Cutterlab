@@ -155,6 +155,28 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Phase 3 — Branchement progressif de core/
+
+- [ ] app.py utilise validate_uploaded_file pour les uploads.
+- [ ] app.py utilise validate_product_type pour sécuriser le type produit.
+- [ ] app.py utilise validate_width avant génération ou commande.
+- [ ] Les validations core ne changent pas le parcours normal du MVP.
+- [ ] generation_service.py reste non branché à la génération réelle.
+- [ ] storage_service.py ne remplace pas encore data/orders.
+- [ ] Aucun moteur 3D n'a été modifié.
+- [ ] app.py fonctionne toujours.
+- [ ] Le tunnel MVP fonctionne toujours.
+- [ ] Aucun import Streamlit n'existe dans core/.
+- [ ] tests/test_core_smoke.py passe.
+- [ ] scripts/check_core_no_streamlit.py passe.
+- [ ] Aucune migration FastAPI n'a été faite.
+- [ ] Aucune migration Next.js n'a été faite.
+- [ ] Aucun stockage Supabase/S3 n'a été ajouté.
+- [ ] Aucun paiement Stripe n'a été ajouté.
+- [ ] Aucune authentification n'a été ajoutée.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -173,4 +195,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/.*
