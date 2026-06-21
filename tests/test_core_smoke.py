@@ -369,6 +369,30 @@ def test_order_request_result_can_be_instantiated() -> None:
     assert success_result.warnings == ["test warning"]
 
 
+def test_order_request_result_to_api_dict() -> None:
+    from core.generation_service import OrderRequestResult
+
+    result = OrderRequestResult(
+        ok=True,
+        order_id="order_test_001",
+        order_dir="/tmp/order_test_001",
+        email_sent=True,
+        warnings=["smtp skipped"],
+    )
+    api = result.to_api_dict()
+
+    assert api["ok"] is True
+    assert api["order_id"] == "order_test_001"
+    assert api["order_dir"] == "/tmp/order_test_001"
+    assert isinstance(api["order_dir"], str)
+    assert api["email_sent"] is True
+    assert api["error"] is None
+    assert api["warnings"] == ["smtp skipped"]
+    assert "legacy_summary" not in api
+    assert "customer_name" not in api
+    assert "customer_email" not in api
+
+
 def test_submit_order_request_without_summary_returns_structured_error() -> None:
     """Phase 5.5 — pas d'exception, pas de data/orders, pas d'e-mail, pas de 3D."""
     from core.generation_service import (

@@ -224,6 +224,17 @@ class OrderRequestResult:
     error: str | None = None
     warnings: list[str] = field(default_factory=list)
 
+    def to_api_dict(self) -> dict[str, Any]:
+        """Payload JSON-sérialisable — champs légers uniquement."""
+        return {
+            "ok": self.ok,
+            "order_id": self.order_id,
+            "order_dir": self.order_dir,
+            "email_sent": self.email_sent,
+            "error": self.error,
+            "warnings": list(self.warnings),
+        }
+
 
 def _resolve_order_legacy_summary(request: OrderRequest) -> object | None:
     if request.legacy_summary is not None:
