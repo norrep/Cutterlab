@@ -263,13 +263,31 @@ def _render_stamp_handle_select(*, show_reset: bool = True) -> None:
     )
 
 # ---------------------------------------------------------------------------
-# État de session Streamlit
+# État de session Streamlit (app.py uniquement — jamais dans core/)
+#
+# Initialisation : _init_session() au démarrage.
+# Effacement preview : _clear_preview() / _clear_generation().
+#
+# Clés hors defaults (créées à la volée, ne pas renommer) :
+#   Preview   — preview_mesh, preview_info ; legacy : generation (_get_preview)
+#   Commande  — order_confirmed, order_email_sent, customer_prenom, order_email_msg
+#   Vector.   — vector_contour_cleanup ; legacy : vector_polygons, motif_preview_png
+#   UI        — _pending_preview_refresh, _show_projects_disabled_notice,
+#               _open_contact_dialog, cutterlab_param_resets (_PARAM_RESETS_KEY)
+#   Widgets   — fine_details, cutter_width_mm, cutter_depth_ui, cutter_resistance_ui,
+#               stamp_width_mm, stamp_type, stamp_relief, stamp_handle_size,
+#               main_file_uploader, show_structure (widget + état affichage)
 # ---------------------------------------------------------------------------
 
 
 def _init_session() -> None:
-    """Initialise les clés de session au premier chargement."""
+    """Initialise les clés de session au premier chargement (valeurs par défaut MVP)."""
     defaults = {
+        # Navigation
+        "app_view": config.VIEW_CREATE,
+        "selected_tool_id": config.DEFAULT_TOOL_ID,
+        "product_type": config.DEFAULT_PRODUCT_TYPE,
+        # Upload / vectorisation
         "source_type": None,
         "file_key": None,
         "file_name": None,
@@ -277,26 +295,25 @@ def _init_session() -> None:
         "contour_ready": False,
         "motif_unlocked": False,
         "motif_svg_bytes": None,
-        "vector_polygons_wkt": None,
         "motif_product_type": None,
         "motif_stamp_mode": None,
+        "vector_polygons_wkt": None,
         "vector_fingerprint": None,
         "vector_core_fingerprint": None,
         "vector_crop_box": None,
         "vector_crop_max_side": None,
-        "config_fingerprint": None,
-        "generated_fingerprint": None,
-        "product_type": config.DEFAULT_PRODUCT_TYPE,
-        "selected_tool_id": config.DEFAULT_TOOL_ID,
-        "app_view": config.VIEW_CREATE,
         "contour_style": "detailed",
-        "show_structure": False,
         "use_manual_crop": False,
         "correction_mode": False,
         "adjust_drawing_open": False,
+        # Preview / génération
         "preview": None,
-        "saved_order_dir": None,
+        "config_fingerprint": None,
+        "generated_fingerprint": None,
         "last_gen_error": None,
+        "show_structure": False,
+        # Commande (brouillon disque — dossier final via submit_order_request)
+        "saved_order_dir": None,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -304,7 +321,8 @@ def _init_session() -> None:
 
 
 def _clear_preview() -> None:
-    """Efface la preview en mémoire (pas de dossier commande)."""
+    """Efface la preview en mémoire et le brouillon session (pas de suppression disque)."""
+    # Preview — summary, mesh/info cache, empreintes, legacy generation
     for key in (
         "preview",
         "generation",
@@ -314,6 +332,7 @@ def _clear_preview() -> None:
         "saved_order_dir",
     ):
         st.session_state.pop(key, None)
+    # Commande UI — permet une nouvelle demande après changement de motif
     st.session_state.order_confirmed = False
     st.session_state.show_structure = False
 
@@ -324,6 +343,7 @@ def _clear_generation() -> None:
 
 
 def _get_preview() -> GenerationSummary | None:
+    """Retourne le GenerationSummary courant (preview ; repli legacy generation)."""
     return st.session_state.get("preview") or st.session_state.get("generation")
 
 
