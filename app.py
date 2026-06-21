@@ -8,7 +8,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import html
-import json
 import re
 import urllib.parse
 from datetime import datetime
@@ -87,7 +86,7 @@ from presets import (
     get_tool_by_id,
     get_tool_by_product_type,
 )
-from stamp_engine import STAMP_MODE_FULL, STAMP_MODE_OUTLINE, StampParams
+from stamp_engine import STAMP_MODE_FULL, StampParams
 from ui_theme import (
     CONTOUR_STYLE_DEFAULT,
     CONTOUR_STYLE_DETAILED,
