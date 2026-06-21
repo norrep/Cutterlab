@@ -196,7 +196,7 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 - [ ] create_tool_order reste dans order_system.py.
 - [ ] La demande de commande fonctionne toujours.
 - [ ] OrderRequest et OrderRequestResult sont définis pour la suite.
-- [ ] submit_order_request n'est pas encore branché ou reste non invasif.
+- [ ] submit_order_request a été défini en Phase 4 puis branché dans app.py en Phase 5.
 - [ ] Aucun moteur 3D n'a été modifié.
 - [ ] scripts/check_core_no_streamlit.py passe.
 - [ ] Les tests core passent.
@@ -224,6 +224,8 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 - [ ] Aucun téléchargement STL public n'est réintroduit.
 - [ ] Aucun paiement en ligne n'est ajouté.
 - [ ] Aucun compte utilisateur n'est ajouté.
+- [ ] Aucun paiement Stripe n'est ajouté.
+- [ ] Aucun stockage Supabase/S3 n'est ajouté.
 - [ ] Aucun moteur 3D n'a été modifié.
 - [ ] core/ n'importe pas Streamlit.
 - [ ] scripts/check_core_no_streamlit.py passe.
@@ -309,6 +311,20 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Décision Phase 10 — Option A
+
+- [ ] Le MVP reste en Streamlit pour la bêta.
+- [ ] Aucune migration FastAPI / Next.js n'est lancée maintenant.
+- [ ] L'objectif court terme est de tester le tunnel avec de vrais utilisateurs.
+- [ ] Le tunnel public reste : import fichier → preview 3D → demande de commande.
+- [ ] Les fichiers de production restent internes.
+- [ ] Le téléchargement STL public reste désactivé.
+- [ ] Le paiement en ligne reste désactivé.
+- [ ] Les comptes utilisateurs restent désactivés.
+- [ ] La future migration reste préparée mais non déclenchée.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -327,4 +343,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande, Phase 6 stabilisation finale MVP, Phase 8 nettoyage contrôlé app.py, Phase 9 préparation API future.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande, Phase 6 stabilisation finale MVP, Phase 8 nettoyage contrôlé app.py, Phase 9 préparation API future, Décision Phase 10 option A.*
