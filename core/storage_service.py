@@ -7,11 +7,13 @@ app.py pour l'instant.
 
 Étape 2.5 : contrats PersistDraftRequest, OrderBundle, OrderListItem, etc.
 Étape 2.6 : helpers locaux StoredFile, save_bytes_to_path, read_bytes, file_exists.
+Étape 7.2 : helpers texte/JSON génériques (save_text_to_path, read_text, ensure_dir, write_json, read_json).
 TODO (Phase 2+) : déplacer persist_draft_order, list_orders, save_order_bundle.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -43,9 +45,15 @@ class StoredOrderFiles:
     files: list[StoredFile]
 
 
+def ensure_dir(path: Path) -> Path:
+    """Crée le dossier (et ses parents) s'il n'existe pas."""
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def save_bytes_to_path(path: Path, data: bytes) -> StoredFile:
     """Écrit des bytes sur disque et retourne les métadonnées du fichier."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_dir(path.parent)
     path.write_bytes(data)
     return StoredFile(
         name=path.name,
@@ -57,6 +65,34 @@ def save_bytes_to_path(path: Path, data: bytes) -> StoredFile:
 def read_bytes(path: Path) -> bytes:
     """Lit et retourne le contenu binaire d'un fichier."""
     return path.read_bytes()
+
+
+def save_text_to_path(path: Path, text: str, encoding: str = "utf-8") -> StoredFile:
+    """Écrit du texte sur disque et retourne les métadonnées du fichier."""
+    ensure_dir(path.parent)
+    encoded = text.encode(encoding)
+    path.write_text(text, encoding=encoding)
+    return StoredFile(
+        name=path.name,
+        path=str(path),
+        size_bytes=len(encoded),
+    )
+
+
+def read_text(path: Path, encoding: str = "utf-8") -> str:
+    """Lit et retourne le contenu texte d'un fichier."""
+    return path.read_text(encoding=encoding)
+
+
+def write_json(path: Path, data: dict) -> StoredFile:
+    """Écrit un dict en JSON UTF-8 (indent=2, ensure_ascii=False)."""
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    return save_text_to_path(path, text)
+
+
+def read_json(path: Path) -> dict:
+    """Lit et parse un fichier JSON."""
+    return json.loads(read_text(path))
 
 
 def file_exists(path: Path) -> bool:
@@ -154,7 +190,12 @@ def update_order_customer(request: UpdateCustomerRequest) -> dict[str, Any]:
 __all__ = (
     "StoredFile",
     "StoredOrderFiles",
+    "ensure_dir",
     "save_bytes_to_path",
     "read_bytes",
+    "save_text_to_path",
+    "read_text",
+    "write_json",
+    "read_json",
     "file_exists",
 )
