@@ -261,6 +261,30 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Phase 8 — Nettoyage contrôlé app.py
+
+- [ ] Les imports inutilisés évidents ont été retirés.
+- [ ] Les anciennes références directes obsolètes à la génération ont été retirées.
+- [ ] app.py utilise toujours core.generation_service.generate_preview.
+- [ ] app.py utilise toujours core.generation_service.submit_order_request.
+- [ ] app.py continue de gérer st.session_state.
+- [ ] Les clés session_state ont été vérifiées.
+- [ ] Aucune clé session_state importante n'a été renommée.
+- [ ] Les clés customer_prenom / order_email_msg sont conservées temporairement même si peu utilisées.
+- [ ] Les fonctions mortes non critiques sont conservées si leur suppression présente un risque.
+- [ ] Aucun moteur 3D n'a été modifié.
+- [ ] L'UX visible n'a pas changé.
+- [ ] Boutique reste désactivée.
+- [ ] Mes projets reste désactivé.
+- [ ] Téléchargement STL public reste désactivé.
+- [ ] Solidité et Poignée restent masquées en MVP.
+- [ ] Le tunnel emporte-pièce fonctionne.
+- [ ] Le tunnel tampon fonctionne.
+- [ ] La demande de commande fonctionne.
+- [ ] Les tests essentiels passent.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -279,4 +303,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande, Phase 6 stabilisation finale MVP.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande, Phase 6 stabilisation finale MVP, Phase 8 nettoyage contrôlé app.py.*
