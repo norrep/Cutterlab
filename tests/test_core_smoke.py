@@ -215,6 +215,63 @@ def test_preview_generation_result_can_be_instantiated() -> None:
     assert result.error is None
 
 
+def test_preview_generation_result_to_api_dict() -> None:
+    import json
+
+    from core.generation_service import PreviewGenerationResult
+
+    result = PreviewGenerationResult(
+        ok=True,
+        product_type="cutter",
+        width_mm=80.0,
+        height_mm=12.0,
+        price_eur=18.5,
+        print_minutes=90,
+        stl_bytes=b"stl",
+        shape_count=1,
+        warnings=["note"],
+        legacy_summary=object(),
+    )
+    payload = result.to_api_dict()
+
+    assert set(payload) == {
+        "ok",
+        "product_type",
+        "width_mm",
+        "height_mm",
+        "price_eur",
+        "print_minutes",
+        "shape_count",
+        "warnings",
+        "error",
+        "has_stl",
+    }
+    assert payload["ok"] is True
+    assert payload["product_type"] == "cutter"
+    assert payload["width_mm"] == 80.0
+    assert payload["height_mm"] == 12.0
+    assert payload["price_eur"] == 18.5
+    assert payload["print_minutes"] == 90
+    assert payload["shape_count"] == 1
+    assert payload["warnings"] == ["note"]
+    assert payload["error"] is None
+    assert payload["has_stl"] is True
+    assert "legacy_summary" not in payload
+    assert "stl_bytes" not in payload
+    json.dumps(payload)
+
+    empty_stl = PreviewGenerationResult(
+        ok=False,
+        product_type="stamp",
+        error="fail",
+        stl_bytes=None,
+    )
+    empty_payload = empty_stl.to_api_dict()
+    assert empty_payload["has_stl"] is False
+    assert empty_payload["error"] == "fail"
+    json.dumps(empty_payload)
+
+
 def test_generate_preview_is_callable() -> None:
     from core import generation_service
 

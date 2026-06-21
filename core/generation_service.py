@@ -112,6 +112,21 @@ class PreviewGenerationResult:
     error: str | None = None
     legacy_summary: object | None = None
 
+    def to_api_dict(self) -> dict[str, Any]:
+        """Payload JSON-sérialisable — sans legacy_summary ni stl_bytes."""
+        return {
+            "ok": self.ok,
+            "product_type": self.product_type,
+            "width_mm": self.width_mm,
+            "height_mm": self.height_mm,
+            "price_eur": self.price_eur,
+            "print_minutes": self.print_minutes,
+            "shape_count": self.shape_count,
+            "warnings": list(self.warnings),
+            "error": self.error,
+            "has_stl": self.stl_bytes is not None,
+        }
+
 
 def generate_preview(
     request: PreviewGenerationRequest | PreviewRequest,
