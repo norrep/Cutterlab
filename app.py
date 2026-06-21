@@ -161,6 +161,7 @@ from ui_theme import (
     ORDER_PRICE_DISCLAIMER,
     ORDER_CONFIRMED_MSG,
     ORDER_CONFIRMED_EMAIL_FALLBACK,
+    ORDER_NEW_TOOL_CTA,
     ORDER_MVP_TRUST_MSG,
     preview_status_ready_text,
     LABEL_DOWNLOAD_PRINT,
@@ -2900,6 +2901,17 @@ def _render_order_block() -> None:
         st.success(ORDER_CONFIRMED_MSG)
         if st.session_state.get("order_email_sent") is False:
             st.caption(ORDER_CONFIRMED_EMAIL_FALLBACK)
+        st.markdown(
+            '<span class="cutterlab-order-new-tool" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        st.button(
+            ORDER_NEW_TOOL_CTA,
+            key="order_confirmed_new_tool",
+            type="primary",
+            use_container_width=True,
+            on_click=_start_new_tool_after_order,
+        )
         return
 
     _render_mvp_order_funnel_lead()
@@ -3311,6 +3323,12 @@ def _start_new_tool() -> None:
     st.session_state.pop("main_file_uploader", None)
     _reset_motif()
     st.session_state.app_view = _VIEW_CREATION
+
+
+def _start_new_tool_after_order() -> None:
+    """Après confirmation — retour accueil Créer sans nouvelle commande."""
+    _start_new_tool()
+    st.session_state.app_view = _VIEW_CREATE
 
 
 def _engine_depth_to_ui(depth: str) -> str:

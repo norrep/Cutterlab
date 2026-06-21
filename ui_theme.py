@@ -203,6 +203,7 @@ ORDER_CONFIRMED_EMAIL_FALLBACK = (
     "Votre demande est enregistrée — nous vous recontactons par e-mail "
     "après vérification de votre fichier."
 )
+ORDER_NEW_TOOL_CTA = "Créer un nouvel outil"
 ORDER_MVP_VERIFY_LEAD = (
     "Chaque demande est vérifiée manuellement avant fabrication."
 )
