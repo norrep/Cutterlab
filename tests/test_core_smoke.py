@@ -123,6 +123,48 @@ def test_pricing_format_print_time() -> None:
     assert format_print_time(90) == "1 h 30 min"
 
 
+def test_preview_render_mode_router() -> None:
+    """Modes Plotly — current fallback, variantes sans mesh."""
+    import config
+    import trimesh
+
+    from preview_helpers import build_preview_figure
+
+    mesh = trimesh.creation.box(extents=[20.0, 20.0, 8.0])
+    origin = (0.0, 0.0, 0.0)
+
+    def _noop_prepare(m, _origin):
+        return m
+
+    for mode in ("current", "studio", "technical", "clay"):
+        fig = build_preview_figure(mesh, origin, _noop_prepare, mode=mode)
+        assert fig is not None
+        assert fig.layout.height is not None
+
+    fig_unknown = build_preview_figure(mesh, origin, _noop_prepare, mode="invalid")
+    assert fig_unknown.layout.uirevision == "preview_clean"
+
+    assert config.PREVIEW_RENDER_MODE == "studio"
+    fig_default = build_preview_figure(mesh, origin, _noop_prepare)
+    assert fig_default.layout.uirevision == "preview_studio"
+
+    original = config.PREVIEW_RENDER_MODE
+    try:
+        config.PREVIEW_RENDER_MODE = "current"
+        fig_cfg = build_preview_figure(mesh, origin, _noop_prepare)
+        assert fig_cfg.layout.uirevision == "preview_clean"
+    finally:
+        config.PREVIEW_RENDER_MODE = original
+
+    assert config.PREVIEW_RENDER_MODE == "studio"
+    assert set(config.PREVIEW_RENDER_MODES) >= {
+        "current",
+        "studio",
+        "technical",
+        "clay",
+    }
+
+
 # ── validation_service ───────────────────────────────────────────────────────
 
 

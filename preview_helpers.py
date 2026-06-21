@@ -169,11 +169,16 @@ def collect_preview_mesh_debug(
     return user_stats
 
 
-def _bounds_and_pad(preview: trimesh.Trimesh) -> tuple:
+def _bounds_and_pad(
+    preview: trimesh.Trimesh,
+    *,
+    pad_ratio: float = 0.05,
+    pad_min: float = 0.5,
+) -> tuple:
     vmin = preview.bounds[0]
     vmax = preview.bounds[1]
     span = vmax - vmin
-    pad = max(float(span.max()), 1.0) * 0.05 + 0.5
+    pad = max(float(span.max()), 1.0) * pad_ratio + pad_min
     return vmin, vmax, pad
 
 
@@ -240,11 +245,16 @@ def _debug_scene(
 
 
 def _apply_preview_layout(
-    fig: go.Figure, scene: dict, height: int, *, uirevision: str = "preview"
+    fig: go.Figure,
+    scene: dict,
+    height: int,
+    *,
+    uirevision: str = "preview",
+    paper_bgcolor: str = _TRANSPARENT_BG,
 ) -> go.Figure:
     fig.update_layout(
         scene=scene,
-        paper_bgcolor=_TRANSPARENT_BG,
+        paper_bgcolor=paper_bgcolor,
         margin=dict(l=0, r=0, t=0, b=0),
         height=height,
         showlegend=False,
@@ -262,8 +272,13 @@ def _prepare_positioned_mesh(
     return prepare_fn(mesh.copy(), frame_origin)
 
 
-def _clean_mesh3d_trace(preview: trimesh.Trimesh) -> go.Mesh3d:
-    """Remplissage blanc uniforme, sans ombrage — vue produit « line art »."""
+def _clean_mesh3d_trace(
+    preview: trimesh.Trimesh,
+    *,
+    fill: str = _CLEAN_FILL,
+    lighting: dict | None = None,
+) -> go.Mesh3d:
+    """Remplissage uniforme — vue produit « line art »."""
     return go.Mesh3d(
         x=preview.vertices[:, 0],
         y=preview.vertices[:, 1],
@@ -271,12 +286,12 @@ def _clean_mesh3d_trace(preview: trimesh.Trimesh) -> go.Mesh3d:
         i=preview.faces[:, 0],
         j=preview.faces[:, 1],
         k=preview.faces[:, 2],
-        color=_CLEAN_FILL,
+        color=fill,
         opacity=1.0,
         flatshading=True,
         showscale=False,
         hoverinfo="skip",
-        lighting=_CLEAN_LIGHTING,
+        lighting=lighting or _CLEAN_LIGHTING,
         showlegend=False,
     )
 
@@ -356,7 +371,11 @@ def _unioned_for_edges(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
 
 
 def _feature_edge_trace(
-    mesh: trimesh.Trimesh, angle_deg: float = _FEATURE_EDGE_ANGLE_DEG
+    mesh: trimesh.Trimesh,
+    angle_deg: float = _FEATURE_EDGE_ANGLE_DEG,
+    *,
+    edge_color: str = _EDGE_COLOR,
+    edge_width: float = _EDGE_WIDTH,
 ) -> go.Scatter3d | None:
     """Trace les arêtes vives (cassures > angle) et les bords ouverts en noir.
 
@@ -428,7 +447,7 @@ def _feature_edge_trace(
         y=ys,
         z=zs,
         mode="lines",
-        line=dict(color=_EDGE_COLOR, width=_EDGE_WIDTH),
+        line=dict(color=edge_color, width=edge_width),
         hoverinfo="skip",
         showlegend=False,
     )
@@ -791,3 +810,240 @@ def build_multibody_preview_figure(
         height=height,
         **kwargs,
     )
+
+
+# ── Modes de rendu preview 3D (Plotly uniquement — mesh inchangé) ───────────
+#
+# Revenir au rendu actuel : PREVIEW_RENDER_MODE = "current" dans config.py
+# Modes disponibles : current | studio | technical | clay
+# Fallback automatique vers "current" si mode inconnu ou erreur de rendu.
+
+
+@dataclass(frozen=True)
+class _ProductPreviewStyle:
+    fill: str
+    edge_color: str
+    edge_width: float
+    edge_angle_deg: float
+    lighting: dict
+    camera: dict
+    paper_bgcolor: str
+    scene_bgcolor: str
+    uirevision: str
+    pad_ratio: float = 0.05
+    pad_min: float = 0.5
+
+
+_STYLE_STUDIO = _ProductPreviewStyle(
+    fill="#E2C79C",
+    edge_color="#1A1A1A",
+    edge_width=2.2,
+    edge_angle_deg=16.0,
+    lighting=dict(ambient=0.92, diffuse=0.12, specular=0.08, roughness=0.85, fresnel=0.02),
+    camera=dict(eye=dict(x=1.32, y=1.32, z=1.28), up=dict(x=0, y=0, z=1), center=dict(x=0, y=0, z=0)),
+    paper_bgcolor="rgba(253, 252, 250, 0.98)",
+    scene_bgcolor="rgba(253, 252, 250, 0.98)",
+    uirevision="preview_studio",
+    pad_ratio=0.03,
+    pad_min=0.35,
+)
+
+_STYLE_TECHNICAL = _ProductPreviewStyle(
+    fill="#FFFFFF",
+    edge_color="#0D0D0D",
+    edge_width=2.8,
+    edge_angle_deg=14.0,
+    lighting=dict(ambient=1.0, diffuse=0.0, specular=0.0, roughness=1.0, fresnel=0.0),
+    camera=dict(eye=dict(x=1.55, y=1.55, z=0.92), up=dict(x=0, y=0, z=1), center=dict(x=0, y=0, z=0)),
+    paper_bgcolor="#FFFFFF",
+    scene_bgcolor="#FFFFFF",
+    uirevision="preview_technical",
+    pad_ratio=0.045,
+    pad_min=0.45,
+)
+
+_STYLE_CLAY = _ProductPreviewStyle(
+    fill="#F3E8DA",
+    edge_color="#4A4035",
+    edge_width=2.3,
+    edge_angle_deg=17.0,
+    lighting=dict(ambient=0.96, diffuse=0.06, specular=0.04, roughness=0.92, fresnel=0.0),
+    camera=dict(eye=dict(x=1.38, y=1.38, z=1.18), up=dict(x=0, y=0, z=1), center=dict(x=0, y=0, z=0)),
+    paper_bgcolor="rgba(248, 242, 234, 0.96)",
+    scene_bgcolor="rgba(248, 242, 234, 0.96)",
+    uirevision="preview_clay",
+    pad_ratio=0.04,
+    pad_min=0.4,
+)
+
+
+def _resolve_product_preview_mesh(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+    *,
+    visual_mesh: trimesh.Trimesh | None = None,
+) -> trimesh.Trimesh:
+    if visual_mesh is not None:
+        preview = visual_mesh.copy()
+        preview.apply_translation(
+            [-frame_origin[0], -frame_origin[1], -frame_origin[2]]
+        )
+    else:
+        positioned = mesh.copy()
+        positioned.apply_translation(
+            [-frame_origin[0], -frame_origin[1], -frame_origin[2]]
+        )
+        preview, _ = prepare_user_preview_mesh(positioned)
+    return _unioned_for_edges(preview)
+
+
+def _build_styled_product_preview_figure(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+    height: int,
+    style: _ProductPreviewStyle,
+    *,
+    visual_mesh: trimesh.Trimesh | None = None,
+    frame_size: tuple[float, float, float] | None = None,
+    width_mm: float | None = None,
+) -> go.Figure:
+    """Vue produit — même pipeline mesh que build_clean_preview_figure, style variable."""
+    render_mesh = _resolve_product_preview_mesh(
+        mesh, frame_origin, prepare_fn, visual_mesh=visual_mesh
+    )
+    vmin, vmax, pad = _bounds_and_pad(
+        render_mesh, pad_ratio=style.pad_ratio, pad_min=style.pad_min
+    )
+
+    traces = [_clean_mesh3d_trace(render_mesh, fill=style.fill, lighting=style.lighting)]
+    edge_trace = _feature_edge_trace(
+        render_mesh,
+        style.edge_angle_deg,
+        edge_color=style.edge_color,
+        edge_width=style.edge_width,
+    )
+    if edge_trace is not None:
+        traces.append(edge_trace)
+    fig = go.Figure(data=traces)
+
+    vmin, vmax, pad, scene_annotations = _maybe_add_width_size_guide(
+        fig,
+        vmin,
+        vmax,
+        pad,
+        frame_size=frame_size,
+        width_mm=width_mm,
+    )
+
+    xr, yr, zr = _axis_ranges(vmin, vmax, pad)
+    scene = dict(
+        xaxis=dict(visible=False, showbackground=False, **xr),
+        yaxis=dict(visible=False, showbackground=False, **yr),
+        zaxis=dict(visible=False, showbackground=False, **zr),
+        aspectmode="data",
+        camera=style.camera,
+        bgcolor=style.scene_bgcolor,
+    )
+    if scene_annotations:
+        scene["annotations"] = scene_annotations
+
+    return _apply_preview_layout(
+        fig,
+        scene,
+        height,
+        uirevision=style.uirevision,
+        paper_bgcolor=style.paper_bgcolor,
+    )
+
+
+def build_current_preview_figure(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+    height: int = PREVIEW_FIGURE_HEIGHT,
+    **kwargs,
+) -> go.Figure:
+    """Alias explicite — rendu actuel inchangé (build_clean_preview_figure)."""
+    return build_clean_preview_figure(
+        mesh, frame_origin, prepare_fn, height=height, **kwargs
+    )
+
+
+def build_studio_preview_figure(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+    height: int = PREVIEW_FIGURE_HEIGHT,
+    **kwargs,
+) -> go.Figure:
+    return _build_styled_product_preview_figure(
+        mesh, frame_origin, prepare_fn, height, _STYLE_STUDIO, **kwargs
+    )
+
+
+def build_technical_preview_figure(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+    height: int = PREVIEW_FIGURE_HEIGHT,
+    **kwargs,
+) -> go.Figure:
+    return _build_styled_product_preview_figure(
+        mesh, frame_origin, prepare_fn, height, _STYLE_TECHNICAL, **kwargs
+    )
+
+
+def build_clay_preview_figure(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+    height: int = PREVIEW_FIGURE_HEIGHT,
+    **kwargs,
+) -> go.Figure:
+    return _build_styled_product_preview_figure(
+        mesh, frame_origin, prepare_fn, height, _STYLE_CLAY, **kwargs
+    )
+
+
+def build_preview_figure(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    prepare_fn,
+    height: int = PREVIEW_FIGURE_HEIGHT,
+    *,
+    mode: str | None = None,
+    **kwargs,
+) -> go.Figure:
+    """
+    Routeur de rendu preview 3D (Plotly). Ne modifie pas le mesh ni le STL.
+
+    mode=None → config.PREVIEW_RENDER_MODE ; inconnu ou erreur → build_clean_preview_figure.
+    """
+    import config
+
+    resolved = (mode if mode is not None else config.PREVIEW_RENDER_MODE).strip().lower()
+    builders = {
+        "current": build_clean_preview_figure,
+        "studio": build_studio_preview_figure,
+        "technical": build_technical_preview_figure,
+        "clay": build_clay_preview_figure,
+    }
+    builder = builders.get(resolved, build_clean_preview_figure)
+    try:
+        return builder(
+            mesh,
+            frame_origin,
+            prepare_fn,
+            height=height,
+            **kwargs,
+        )
+    except Exception:
+        return build_clean_preview_figure(
+            mesh,
+            frame_origin,
+            prepare_fn,
+            height=height,
+            **kwargs,
+        )

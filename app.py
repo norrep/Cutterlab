@@ -62,9 +62,9 @@ from order_system import (
 )
 from preview_helpers import (
     PREVIEW_FIGURE_HEIGHT,
-    build_clean_preview_figure,
     build_cutter_visual_preview_mesh,
     build_debug_preview_figure,
+    build_preview_figure,
 )
 from svg_utils import load_scaled_polygons_from_bytes
 from presets import (
@@ -162,13 +162,12 @@ from ui_theme import (
     PREVIEW_STATUS_READY,
     ORDER_CTA_LABEL,
     ORDER_DIALOG_TITLE,
-    ORDER_DIALOG_LEAD,
+    ORDER_DIALOG_TRUST_LINE,
+    ORDER_DIALOG_FOLLOWUP,
     ORDER_PRICE_DISCLAIMER,
     ORDER_CONFIRMED_MSG,
     ORDER_CONFIRMED_EMAIL_FALLBACK,
     ORDER_NEW_TOOL_CTA,
-    ORDER_MVP_DOCK_TRUST_HINT,
-    ORDER_MVP_TRUST_MSG,
     preview_status_ready_text,
     LABEL_DOWNLOAD_PRINT,
     modern_shell_css,
@@ -2389,7 +2388,7 @@ def _render_stage_adjust_cta(*, primary: bool = False) -> None:
 def _render_stage_shape_detection_issue() -> None:
     """Photo sans contour — message dans la scène + CTA ajuster."""
     st.markdown(
-        '<div class="cl-stage-shape-issue">'
+        '<div class="cl-notice cl-notice--compact cl-notice--center cl-notice--warning cl-stage-shape-issue">'
         '<p class="cl-stage-shape-issue-title">Forme non détectée</p>'
         f'<p class="cl-stage-shape-issue-lead">{html.escape(CORRECTION_HINT)}</p>'
         "</div>",
@@ -2476,7 +2475,7 @@ def _render_stage_generation_issue() -> None:
     """Erreur de génération — message clair + ajuster si photo."""
     err = _user_friendly_error_message(st.session_state.get("last_gen_error"))
     st.markdown(
-        '<div class="cl-stage-shape-issue cl-stage-shape-issue--error">'
+        '<div class="cl-notice cl-notice--compact cl-notice--center cl-notice--error cl-stage-shape-issue cl-stage-shape-issue--error">'
         '<p class="cl-stage-shape-issue-title">Impossible de préparer l&apos;outil</p>'
         f'<p class="cl-stage-shape-issue-lead">{html.escape(err)}</p>'
         "</div>",
@@ -2811,7 +2810,7 @@ def _render_price_strip() -> None:
         f'<div class="cutterlab-hero-price">'
         f'<span class="price-value">{format_price(summary.price_eur)}</span>'
         f'<span class="price-meta">{summary.width_mm:.0f} mm · {delivery}</span>'
-        f'<span class="price-disclaimer">{html.escape(ORDER_PRICE_DISCLAIMER)}</span>'
+        f'<span class="cl-notice cl-notice--inline price-disclaimer">{html.escape(ORDER_PRICE_DISCLAIMER)}</span>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2930,41 +2929,36 @@ def _order_dialog() -> None:
         unsafe_allow_html=True,
     )
     st.markdown(
-        f'<p class="cl-order-dialog-lead">{html.escape(ORDER_DIALOG_LEAD)}</p>',
+        '<p class="cl-order-dialog-trust">'
+        f"{html.escape(ORDER_DIALOG_TRUST_LINE)}</p>",
         unsafe_allow_html=True,
     )
-    if config.MVP_MODE:
-        st.markdown(
-            '<div class="cl-mvp-order-trust">'
-            f"<p>{html.escape(ORDER_MVP_TRUST_MSG)}</p>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        f'<p class="cl-order-dialog-followup">{html.escape(ORDER_DIALOG_FOLLOWUP)}</p>',
+        unsafe_allow_html=True,
+    )
     with st.form("order_dialog_form"):
         st.markdown(
-            '<span class="cl-order-dialog-fields" aria-hidden="true"></span>',
+            '<span class="cl-order-form cl-order-dialog-fields" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
         prenom = st.text_input("Prénom")
         email = st.text_input("E-mail")
         st.markdown(
-            '<span class="cl-order-dialog-actions" aria-hidden="true"></span>',
+            '<div class="cl-order-dialog-actions" aria-hidden="true"></div>',
             unsafe_allow_html=True,
         )
-        cancel_col, submit_col = st.columns(2, gap="small")
-        with cancel_col:
-            cancelled = st.form_submit_button(
-                "Annuler",
-                type="secondary",
-                use_container_width=True,
-                key="cancel_order_dialog",
-            )
-        with submit_col:
-            submitted = st.form_submit_button(
-                ORDER_CTA_LABEL,
-                type="primary",
-                use_container_width=True,
-            )
+        submitted = st.form_submit_button(
+            ORDER_CTA_LABEL,
+            type="primary",
+            use_container_width=True,
+        )
+        cancelled = st.form_submit_button(
+            "Annuler",
+            type="secondary",
+            use_container_width=True,
+            key="cancel_order_dialog",
+        )
 
     if cancelled:
         return
@@ -2982,17 +2976,6 @@ def _order_dialog() -> None:
             st.error(_user_friendly_error_message(str(err)))
         except Exception as err:
             st.error(_user_friendly_error_message(str(err)))
-
-
-def _render_mvp_order_dock_hint() -> None:
-    """Micro-réassurance MVP — discrète sous le CTA commande dans le dock."""
-    if not config.MVP_MODE:
-        return
-    st.markdown(
-        f'<p class="cl-order-microcopy">'
-        f"{html.escape(ORDER_MVP_DOCK_TRUST_HINT)}</p>",
-        unsafe_allow_html=True,
-    )
 
 
 def _render_order_block() -> None:
@@ -3028,18 +3011,16 @@ def _render_order_block() -> None:
         disabled=summary is None,
     ):
         _order_dialog()
-    _render_mvp_order_dock_hint()
 
 
 def _render_panel_settings_group(is_mobile: bool) -> None:
     """Réglages principaux — bloc visuellement délimité."""
-    with st.container(border=False):
-        st.markdown(
-            '<span class="cutterlab-panel-settings-group" aria-hidden="true"></span>'
-            '<p class="cutterlab-panel-section-title">Personnalisation</p>',
-            unsafe_allow_html=True,
-        )
-        _render_quick_settings(compact=True, stacked=is_mobile)
+    st.markdown(
+        '<span class="cutterlab-panel-settings-group cl-final-settings-card" aria-hidden="true"></span>'
+        '<p class="cutterlab-panel-section-title">Personnalisation</p>',
+        unsafe_allow_html=True,
+    )
+    _render_quick_settings(compact=True, stacked=is_mobile)
 
 
 def _render_structure_toggle() -> bool:
@@ -3097,7 +3078,7 @@ def _run_pipeline(is_mobile: bool) -> None:
 
 def _render_stage_preview_ready_notice() -> None:
     st.markdown(
-        f'<p class="cl-stage-preview-ready" role="status">'
+        f'<p class="cl-notice cl-notice--compact cl-notice--center cl-notice--fit cl-notice--muted cl-stage-preview-ready" role="status">'
         f"{html.escape(preview_status_ready_text(mvp_mode=config.MVP_MODE))}</p>",
         unsafe_allow_html=True,
     )
@@ -3159,7 +3140,7 @@ def _build_tool_preview(
                     samples=SAMPLES_FINE if _fd else SAMPLES_DEFAULT,
                 )
                 visual = build_cutter_visual_preview_mesh(polygons, params)
-                return build_clean_preview_figure(
+                return build_preview_figure(
                     mesh,
                     frame_origin,
                     prepare_mesh_for_preview,
@@ -3183,7 +3164,7 @@ def _build_tool_preview(
                     samples=SAMPLES_FINE if _fd else SAMPLES_DEFAULT,
                 )
                 visual = build_cutter_visual_preview_mesh(polygons, params)
-                return build_clean_preview_figure(
+                return build_preview_figure(
                     mesh,
                     frame_origin,
                     prepare_mesh_for_preview,
@@ -3193,7 +3174,7 @@ def _build_tool_preview(
             except Exception:
                 pass
 
-    return build_clean_preview_figure(
+    return build_preview_figure(
         mesh,
         frame_origin,
         prepare_mesh_for_preview,
@@ -3641,95 +3622,119 @@ def _sync_upload_from_session() -> None:
     _handle_file_upload(uploaded)
 
 
-def _render_topnav() -> None:
-    """Header plateforme — logo + Créer / Boutique / Mes projets / Contact."""
+def _render_header_row() -> None:
+    """Ligne header — logo, catégorie active, navigation."""
     view = _resolve_app_view()
     nav_view = _active_nav_view()
-    bar = st.container(border=False)
-    with bar:
-        topnav_cls = (
-            "cl-topnav cl-topnav--creation" if view == _VIEW_CREATION else "cl-topnav"
+    header_mod = " cl-topnav--creation" if view == _VIEW_CREATION else ""
+    st.markdown(
+        f'<span class="cl-topnav cl-header cl-topbar{header_mod}" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+    c_brand, c_nav = st.columns([1, 1], gap="medium", vertical_alignment="center")
+    with c_brand:
+        brand_html = (
+            '<div class="cl-header-brand cl-brand-group">'
+            f'<span class="sa-logo cl-header-logo cl-brand-logo">{html.escape(config.APP_TITLE)}</span>'
         )
+        brand_marker = "cl-brand-wrap cl-header-brand-marker"
+        if view == _VIEW_CREATION:
+            tool = get_tool_by_id(
+                st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
+            )
+            tool_label = html.escape(tool.label if tool else "Outil")
+            brand_html += (
+                '<span class="cl-header-meta">'
+                '<span class="cl-header-sep cl-brand-separator sa-topnav-tool-sep" aria-hidden="true">·</span>'
+                f'<span class="cl-header-category cl-brand-context sa-topnav-tool-title">{tool_label}</span>'
+                "</span>"
+            )
+            brand_marker += " sa-topnav-creation-marker"
+        brand_html += "</div>"
         st.markdown(
-            f'<span class="{topnav_cls}" aria-hidden="true"></span>',
+            f'<span class="{brand_marker}" aria-hidden="true"></span>{brand_html}',
             unsafe_allow_html=True,
         )
-        c_logo, c_nav = st.columns([1.1, 2], gap="medium", vertical_alignment="center")
-        with c_logo:
-            if view == _VIEW_CREATION:
-                tool = get_tool_by_id(
-                    st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
-                )
-                tool_label = html.escape(tool.label if tool else "Outil")
-                st.markdown(
-                    '<span class="cl-brand-wrap sa-topnav-creation-marker" '
-                    'aria-hidden="true"></span>'
-                    '<div class="sa-topnav-creation">'
-                    f'<div class="sa-logo">{html.escape(config.APP_TITLE)}</div>'
-                    '<span class="sa-topnav-tool-sep" aria-hidden="true">·</span>'
-                    f'<span class="sa-topnav-tool-title">{tool_label}</span>'
-                    "</div>",
-                    unsafe_allow_html=True,
-                )
-                st.button(
-                    "\u200b",
-                    key="creation_back",
-                    type="tertiary",
-                    on_click=_set_view,
-                    args=(_VIEW_CREATE,),
-                    help="Retour à Créer",
-                )
-            else:
-                st.markdown(
-                    f'<span class="cl-brand-wrap" aria-hidden="true"></span>'
-                    f'<div class="sa-logo">{config.APP_TITLE}</div>',
-                    unsafe_allow_html=True,
-                )
-                st.button(
-                    "\u200b",
-                    key="nav_brand",
-                    type="tertiary",
-                    on_click=_set_view,
-                    args=(_VIEW_CREATE,),
-                    help=config.APP_TITLE,
-                )
-        with c_nav:
-            st.markdown(
-                '<span class="sa-nav-actions" aria-hidden="true"></span>',
-                unsafe_allow_html=True,
+        if view == _VIEW_CREATION:
+            st.button(
+                "\u200b",
+                key="creation_back",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help="Retour à Créer",
             )
-            nav_items = _visible_nav_items()
-            nav_cols = st.columns(len(nav_items), gap="small", vertical_alignment="center")
-            for col, item in zip(nav_cols, nav_items):
-                with col:
+        else:
+            st.button(
+                "\u200b",
+                key="nav_brand",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help=config.APP_TITLE,
+            )
+    with c_nav:
+        st.markdown(
+            '<span class="sa-nav-actions cl-header-nav-marker cl-header-nav" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        nav_items = _visible_nav_items()
+        nav_cols = st.columns(len(nav_items), gap="small", vertical_alignment="center")
+        for col, item in zip(nav_cols, nav_items):
+            with col:
+                st.markdown(
+                    f'<span class="sa-nav-item-wrap sa-nav-{item.id}" '
+                    f'aria-hidden="true"></span>',
+                    unsafe_allow_html=True,
+                )
+                if item.kind == "dialog":
+                    st.button(
+                        item.label,
+                        key=f"nav_{item.id}",
+                        type="tertiary",
+                        on_click=_request_contact,
+                    )
+                elif nav_view == item.view:
                     st.markdown(
-                        f'<span class="sa-nav-item-wrap sa-nav-{item.id}" '
-                        f'aria-hidden="true"></span>',
+                        f'<span class="sa-nav-item is-active">{item.label}</span>',
                         unsafe_allow_html=True,
                     )
-                    if item.kind == "dialog":
-                        st.button(
-                            item.label,
-                            key=f"nav_{item.id}",
-                            type="tertiary",
-                            on_click=_request_contact,
-                        )
-                    elif nav_view == item.view:
-                        st.markdown(
-                            f'<span class="sa-nav-item is-active">{item.label}</span>',
-                            unsafe_allow_html=True,
-                        )
-                    else:
-                        st.button(
-                            item.label,
-                            key=f"nav_{item.id}",
-                            type="tertiary",
-                            on_click=_set_view,
-                            args=(item.view,),
-                        )
+                else:
+                    st.button(
+                        item.label,
+                        key=f"nav_{item.id}",
+                        type="tertiary",
+                        on_click=_set_view,
+                        args=(item.view,),
+                    )
 
+
+def _topbar_shows_steps() -> bool:
+    if not config.MVP_MODE:
+        return False
+    return _resolve_app_view() in (_VIEW_CREATE, _VIEW_CREATION)
+
+
+def _render_topbar(is_mobile: bool) -> None:
+    """Bandeau haut — header + barre d'étapes MVP dans le même flux DOM."""
+    st.markdown(
+        '<span class="cl-topbar-zone" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
+    _render_header_row()
+    if _topbar_shows_steps():
+        _render_mvp_step_progress(is_mobile)
+    st.markdown(
+        '<span class="cl-topbar-end" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
     if st.session_state.pop("_open_contact_dialog", False):
         render_contact_view()
+
+
+def _render_topnav() -> None:
+    """Alias compatibilité — délègue au bandeau haut."""
+    _render_topbar(_is_mobile_client())
 
 
 def _platform_card_html(
@@ -3954,7 +3959,8 @@ def _render_mvp_step_progress(is_mobile: bool) -> None:
     if not config.MVP_MODE:
         return
     st.markdown(
-        mvp_step_progress_html(
+        '<span class="cl-stepbar-marker" aria-hidden="true"></span>'
+        + mvp_step_progress_html(
             STEP_TITLES,
             _resolve_mvp_step_index(),
             vertical=is_mobile,
@@ -3968,7 +3974,7 @@ def _render_create_how_it_works() -> None:
         f"<li>{html.escape(step)}</li>" for step in CREATE_HOW_IT_WORKS_STEPS
     )
     st.markdown(
-        '<div class="sa-create-how-it-works">'
+        '<div class="cl-notice cl-notice--compact cl-notice--muted sa-create-how-it-works">'
         f'<p class="sa-create-how-it-works-title">'
         f"{html.escape(CREATE_HOW_IT_WORKS_TITLE)}</p>"
         f'<ol class="sa-create-how-it-works-steps">{steps_html}</ol>'
@@ -3980,7 +3986,7 @@ def _render_create_how_it_works() -> None:
 def _render_projects_disabled_fallback(is_mobile: bool) -> None:
     """Message discret + CTA quand Mes projets est désactivé (1.4.4)."""
     st.markdown(
-        '<div class="cl-projects-disabled-fallback">'
+        '<div class="cl-notice cl-notice--compact cl-notice--center cl-notice--muted cl-projects-disabled-fallback">'
         f"<p>{html.escape(PROJECTS_DISABLED_MSG)}</p>"
         "</div>",
         unsafe_allow_html=True,
@@ -4000,11 +4006,10 @@ def render_create_view(is_mobile: bool) -> None:
         _render_projects_disabled_fallback(is_mobile)
     if config.MVP_MODE:
         st.markdown(
-            f'<p class="sa-mvp-banner" role="status">'
+            f'<p class="cl-notice cl-notice--compact cl-notice--muted sa-mvp-banner" role="status">'
             f"{html.escape(CREATE_MVP_BANNER_MSG)}</p>",
             unsafe_allow_html=True,
         )
-        _render_mvp_step_progress(is_mobile)
     st.markdown(
         '<div class="sa-page-head">'
         f"<h1>{html.escape(CREATE_PAGE_TITLE)}</h1>"
@@ -4165,7 +4170,8 @@ def _render_panel_actions(is_mobile: bool) -> None:
     show_stl = config.public_stl_download_enabled()
 
     st.markdown(
-        '<span class="cutterlab-panel-row cutterlab-panel-row-actions"></span>'
+        '<span class="cl-final-bottom-row cutterlab-panel-row cutterlab-panel-row-actions" '
+        'aria-hidden="true"></span>'
         '<span class="cl-creation-panel-actions" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
@@ -4177,18 +4183,23 @@ def _render_panel_actions(is_mobile: bool) -> None:
             _render_stl_download()
         return
 
-    cols = st.columns([1.5, 2], gap="medium")
+    cols = st.columns([12, 8], gap="small")
     with cols[0]:
         st.markdown(
-            '<span class="cutterlab-panel-price"></span>', unsafe_allow_html=True
+            '<span class="cutterlab-panel-price cl-final-price-card"></span>',
+            unsafe_allow_html=True,
         )
         _render_price_strip()
     with cols[1]:
+        st.markdown(
+            '<span class="cl-panel-cta-zone cl-final-cta-card" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
         if show_order and show_stl:
             btn_cols = st.columns(2, gap="small")
             with btn_cols[0]:
                 st.markdown(
-                    '<span class="cutterlab-panel-action-btn"></span>',
+                    '<span class="cutterlab-panel-action-btn cl-final-cta-button"></span>',
                     unsafe_allow_html=True,
                 )
                 _render_order_block()
@@ -4200,7 +4211,7 @@ def _render_panel_actions(is_mobile: bool) -> None:
                 _render_stl_download()
         elif show_order:
             st.markdown(
-                '<span class="cutterlab-panel-action-btn"></span>',
+                '<span class="cutterlab-panel-action-btn cl-final-cta-button"></span>',
                 unsafe_allow_html=True,
             )
             _render_order_block()
@@ -4212,14 +4223,28 @@ def _render_panel_actions(is_mobile: bool) -> None:
             _render_stl_download()
 
 
+def _render_final_panel(is_mobile: bool) -> None:
+    """Panneau final — personnalisation, prix et CTA (flux DOM dédié)."""
+    with st.container(border=False):
+        st.markdown(
+            '<span class="cl-final-panel-zone" aria-hidden="true"></span>'
+            '<span class="cl-final-panel cutterlab-bottom-control-panel" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        _render_panel_inputs(is_mobile)
+        _render_panel_actions(is_mobile)
+        st.markdown(
+            '<span class="cl-final-panel-end" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+
+
 def creation_view(is_mobile: bool) -> None:
     """Mode création : scène centrale, dock bas (contexte outil dans la topnav)."""
     _ensure_mvp_tool_selection()
     _sync_mvp_solidity_session()
     _sync_mvp_stamp_handle_session()
     _sync_upload_from_session()
-    if config.MVP_MODE:
-        _render_mvp_step_progress(is_mobile)
     if _has_uploaded_motif():
         _run_pipeline(is_mobile)
 
@@ -4241,13 +4266,7 @@ def creation_view(is_mobile: bool) -> None:
                 if st.session_state.get("adjust_drawing_open"):
                     _render_adjust_drawing_panel(is_mobile)
             if _configurator_ready():
-                with st.container(border=False):
-                    st.markdown(
-                        '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
-                        unsafe_allow_html=True,
-                    )
-                    _render_panel_inputs(is_mobile)
-                    _render_panel_actions(is_mobile)
+                _render_final_panel(is_mobile)
     else:
         with st.container(border=False):
             st.markdown(
@@ -4431,7 +4450,7 @@ def render_projects_view(is_mobile: bool) -> None:
     if load_error:
         st.markdown(page_head, unsafe_allow_html=True)
         st.markdown(
-            '<div class="cl-gallery-notice cl-gallery-notice--error">'
+            '<div class="cl-notice cl-notice--compact cl-notice--center cl-notice--error cl-gallery-notice cl-gallery-notice--error">'
             f"<p><strong>{html.escape(GALLERY_LOAD_ERROR_TITLE)}</strong></p>"
             f"<p>{html.escape(GALLERY_LOAD_ERROR_BODY)}</p>"
             "</div>",
@@ -4510,7 +4529,7 @@ def gallery_view(is_mobile: bool) -> None:
 
 # ── Dispatch ─────────────────────────────────────────────────────────────────
 
-_render_topnav()
+_render_topbar(is_mobile)
 
 _active_view = _resolve_app_view()
 st.session_state.app_view = _active_view

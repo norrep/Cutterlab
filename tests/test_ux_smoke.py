@@ -32,6 +32,7 @@ REQUIRED_APP_FUNCTIONS = (
     "_render_panel_inputs",
     "_render_panel_actions",
     "_render_panel_settings_group",
+    "_render_final_panel",
     "_render_quick_settings",
     "_run_pipeline",
     "_inject_mobile_styles",
@@ -39,7 +40,6 @@ REQUIRED_APP_FUNCTIONS = (
     "_preparation_message",
     "_render_mvp_step_progress",
     "_resolve_mvp_step_index",
-    "_render_mvp_order_dock_hint",
     "_render_projects_disabled_fallback",
 )
 
@@ -90,7 +90,8 @@ def test_ui_theme() -> None:
         (
             ui_theme.ORDER_CTA_LABEL,
             ui_theme.ORDER_CONFIRMED_MSG,
-            ui_theme.ORDER_MVP_TRUST_MSG,
+            ui_theme.ORDER_DIALOG_TRUST_LINE,
+            ui_theme.ORDER_DIALOG_FOLLOWUP,
             ui_theme.preview_status_ready_text(mvp_mode=True),
         )
     ).lower()
@@ -111,11 +112,11 @@ def test_ui_theme() -> None:
     ).lower()
     assert "télécharger" in download_labels
     assert len(ui_theme.STEP_TITLES) == 5
-    assert ui_theme.STEP_TITLES[0] == "Choisissez votre outil"
-    assert ui_theme.STEP_TITLES[4] == "Envoyez votre demande"
+    assert ui_theme.STEP_TITLES[0] == "Choisissez"
+    assert ui_theme.STEP_TITLES[4] == "Envoyez"
     progress_html = ui_theme.mvp_step_progress_html(ui_theme.STEP_TITLES, 2)
     assert "sa-mvp-step is-active" in progress_html
-    assert "Vérifiez le contour" in progress_html
+    assert "Vérifiez" in progress_html
     assert "recontactons par e-mail" in ui_theme.ORDER_CONFIRMED_MSG.lower()
     order_text = " ".join(
         (
@@ -157,6 +158,14 @@ def test_ui_theme() -> None:
     for marker in (
         "cutterlab-creation-stage",
         "cutterlab-bottom-control-panel",
+        "cl-final-panel-zone",
+        "cl-final-panel",
+        "cl-final-settings-card",
+        "cl-final-bottom-row",
+        "cl-final-price-card",
+        "cl-final-cta-card",
+        "cl-final-cta-button",
+        "cl-final-panel-end",
         "cl-stage-shape-issue",
         "cutterlab-adjust-drawer",
         "sa-stage-upload",
@@ -172,13 +181,23 @@ def test_ui_theme() -> None:
         "cl-order-dialog-fields",
         "cl-order-dialog-actions",
         "cl-order-dialog-lead",
+        "cl-order-dialog-trust",
+        "cl-order-dialog-followup",
+        "cl-order-form",
         "sa-order-dialog",
         "cl-stage-preview-ready",
+        "cl-panel-cta-zone",
         "cl-mvp-order-trust",
-        "cl-order-microcopy",
+        "cl-notice",
+        "cl-notice--compact",
         "cl-projects-disabled-fallback",
         "cl-projects-unavailable",
         "sa-mvp-steps",
+        "cl-topbar",
+        "cl-topbar-zone",
+        "cl-topbar-end",
+        "cl-stepbar",
+        "cl-stepbar-marker",
     ):
         assert marker in css, f"marqueur CSS absent: {marker}"
     for dead in (
@@ -240,12 +259,8 @@ def test_public_stl_download_guards() -> None:
     order_start = source.index("def _render_order_block")
     order_end = source.index("\ndef ", order_start + 1)
     order_block = source[order_start:order_end]
-    assert "_render_mvp_order_dock_hint()" in order_block
-    trust_start = source.index("def _render_mvp_order_dock_hint")
-    trust_end = source.index("\ndef ", trust_start + 1)
-    trust_block = source[trust_start:trust_end]
-    assert "config.MVP_MODE" in trust_block
-    assert "ORDER_MVP_DOCK_TRUST_HINT" in trust_block
+    assert "ORDER_CTA_LABEL" in order_block
+    assert "_render_mvp_order_dock_hint" not in source
     print("  OK 1.3.2 — 2 download_button gardés, jamais rendus si flag False")
 
 
@@ -368,7 +383,7 @@ def test_projects_nav_entry() -> None:
         config.ENABLE_PROJECTS = original_projects
         config.ENABLE_SHOP = original_shop
 
-    topnav_start = source.index("def _render_topnav")
+    topnav_start = source.index("def _render_header_row")
     topnav_end = source.index("\ndef ", topnav_start + 1)
     topnav_block = source[topnav_start:topnav_end]
     assert "_visible_nav_items()" in topnav_block
@@ -492,7 +507,7 @@ def test_projects_gallery_ctas_hidden() -> None:
     assert config.projects_public_enabled() is False
     assert config.public_stl_download_enabled() is False
 
-    topnav_block = _function_block("_render_topnav")
+    topnav_block = _function_block("_render_header_row")
     assert "_visible_nav_items()" in topnav_block
     assert "for col, item in zip(nav_cols, nav_items)" in topnav_block
     assert "GALLERY_" not in topnav_block

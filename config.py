@@ -293,6 +293,19 @@ PRICE_PER_MM_WIDTH = 0.09
 BASE_PRINT_MIN_CUTTER = 50
 BASE_PRINT_MIN_STAMP = 60
 
+# ── Preview 3D — mode de rendu Plotly (interne, config.py uniquement) ───────
+#
+# Défaut validé : PREVIEW_RENDER_MODE = "studio"
+# Revenir au rendu historique : PREVIEW_RENDER_MODE = "current"
+# Fallback sécurité : mode inconnu ou erreur de rendu → "current"
+PREVIEW_RENDER_MODE = "studio"
+PREVIEW_RENDER_MODES = {
+    "current": "Rendu actuel (line art blanc + contour noir) — secours et retour arrière",
+    "studio": "Rendu vendeur — fond clair, cadrage serré, aspect premium (défaut)",
+    "technical": "Rendu fabrication — contraste fort, cote lisible",
+    "clay": "Rendu chaleureux — teinte céramique / atelier",
+}
+
 # ── Chemins de données ───────────────────────────────────────────────────────
 
 # Racine du projet (dossier contenant app.py)

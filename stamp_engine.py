@@ -54,13 +54,90 @@ DEFAULT_NECK_TOP_SCALE = 1.0
 
 # Ergonomie + FDM sans support
 DEFAULT_MAX_OVERHANG_ANGLE = 45.0
-HANDLE_GRIP_BULGE = 0.03
+HANDLE_GRIP_BULGE = 0.03  # legacy (profil cylindrique)
 LOFT_SLICES = 28
 HANDLE_SECTION_RATIO = 0.82
 LOFT_PROFILE_POINTS = 72
 NECK_LAYER_STEP_MM = 1.0
 SUB_BASE_LAYER_STEP_MM = 0.8
 HEAD_BEVEL_RATIO = 0.45
+HANDLE_SMOOTHSTEP_PEAK = 1.5  # derivee max de smoothstep (~t=0.5)
+
+
+@dataclass(frozen=True)
+class AdaptiveHandleDimensions:
+    """Poignee bouton ergonomique — dimensions derivees de la largeur d'empreinte."""
+
+    handle_height: float
+    handle_base_diameter: float
+    handle_max_diameter: float
+    handle_top_diameter: float
+    transition_height: float
+    overhang_angle_target: float = DEFAULT_MAX_OVERHANG_ANGLE
+
+    @property
+    def handle_end(self) -> float:
+        return self.handle_height * HANDLE_SECTION_RATIO
+
+    @property
+    def base_radius(self) -> float:
+        return self.handle_base_diameter / 2.0
+
+    @property
+    def max_radius(self) -> float:
+        return self.handle_max_diameter / 2.0
+
+    @property
+    def top_radius(self) -> float:
+        return self.handle_top_diameter / 2.0
+
+
+def _clamp_mm(value: float, lo: float, hi: float) -> float:
+    return float(max(lo, min(hi, value)))
+
+
+def compute_adaptive_stamp_handle_dimensions(
+    stamp_width_mm: float,
+) -> AdaptiveHandleDimensions:
+    """
+    Poignee unique adaptative selon la largeur d'empreinte (mm).
+    La largeur croit plus vite que la hauteur ; hauteur plafonnee pour grands tampons.
+    """
+    width = max(float(stamp_width_mm), 20.0)
+    handle_height = _clamp_mm(16.0 + width * 0.10, 16.0, 28.0)
+    handle_base_diameter = _clamp_mm(width * 0.32, 16.0, 30.0)
+    handle_max_diameter = _clamp_mm(width * 0.52, 24.0, 46.0)
+    handle_top_diameter = _clamp_mm(handle_max_diameter * 0.78, 20.0, 38.0)
+
+    handle_max_diameter = max(handle_max_diameter, handle_base_diameter * 1.12)
+    handle_top_diameter = max(
+        handle_base_diameter,
+        min(handle_top_diameter, handle_max_diameter),
+    )
+
+    base_r = handle_base_diameter / 2.0
+    max_r = handle_max_diameter / 2.0
+    handle_end = handle_height * HANDLE_SECTION_RATIO
+    flare = max(0.0, max_r - base_r)
+    min_transition = (
+        (HANDLE_SMOOTHSTEP_PEAK * flare) / np.tan(np.radians(DEFAULT_MAX_OVERHANG_ANGLE))
+        if flare > 0.0
+        else 0.0
+    )
+    transition_height = _clamp_mm(
+        max(min_transition, handle_end * 0.30),
+        handle_end * 0.22,
+        handle_end * 0.50,
+    )
+
+    return AdaptiveHandleDimensions(
+        handle_height=handle_height,
+        handle_base_diameter=handle_base_diameter,
+        handle_max_diameter=handle_max_diameter,
+        handle_top_diameter=handle_top_diameter,
+        transition_height=transition_height,
+    )
+
 
 NECK_TOP_SCALE_PRESETS = {
     "Compacte": 0.85,
@@ -80,6 +157,9 @@ class StampParams:
     handle_diameter: float = 24.0
     handle_height: float = 28.0
     handle_size: str = "Standard"
+    handle_max_diameter: float = 0.0
+    handle_top_diameter: float = 0.0
+    handle_transition_height: float = 0.0
     neck_height: float = DEFAULT_NECK_HEIGHT
     neck_top_scale: float = DEFAULT_NECK_TOP_SCALE
     max_overhang_angle: float = DEFAULT_MAX_OVERHANG_ANGLE
@@ -137,6 +217,7 @@ def build_params_from_simple(
     )
     params.handle_size = handle_size
 
+    # Presets poignee remplaces en assemble par apply_adaptive_handle_params().
     handle = HANDLE_SIZE_PRESETS.get(handle_size, HANDLE_SIZE_PRESETS["Standard"])
     params.handle_diameter = handle["handle_diameter"]
     params.handle_height = handle["handle_height"]
@@ -153,6 +234,66 @@ def active_relief_height(params: StampParams) -> float:
 def _smoothstep(t: float) -> float:
     t = float(np.clip(t, 0.0, 1.0))
     return t * t * (3.0 - 2.0 * t)
+
+
+def apply_adaptive_handle_params(
+    params: StampParams,
+    stamp_width_mm: float,
+) -> AdaptiveHandleDimensions:
+    """Injecte les dimensions adaptatives dans StampParams (ignore les presets poignee)."""
+    dims = compute_adaptive_stamp_handle_dimensions(stamp_width_mm)
+    params.handle_height = dims.handle_height
+    params.handle_diameter = dims.handle_base_diameter
+    params.handle_max_diameter = dims.handle_max_diameter
+    params.handle_top_diameter = dims.handle_top_diameter
+    params.handle_transition_height = dims.transition_height
+    params.handle_size = "Adaptatif"
+    return dims
+
+
+def _adaptive_handle_radius(z: float, dims: AdaptiveHandleDimensions) -> float:
+    """Profil vertical imprimable : base -> renflement -> plateau -> sommet aplati."""
+    handle_end = dims.handle_end
+    if handle_end <= 1e-6:
+        return dims.base_radius
+
+    z = float(np.clip(z, 0.0, handle_end))
+    base_r = dims.base_radius
+    max_r = dims.max_radius
+    top_r = dims.top_radius
+    t_h = min(dims.transition_height, handle_end * 0.55)
+    shoulder_z = handle_end * 0.75
+
+    if z <= t_h:
+        u = _smoothstep(z / max(t_h, 1e-6))
+        return base_r + (max_r - base_r) * u
+    if z <= shoulder_z:
+        return max_r
+    u = _smoothstep((z - shoulder_z) / max(handle_end - shoulder_z, 1e-6))
+    return max_r + (top_r - max_r) * u
+
+
+def _adaptive_handle_profile_levels(
+    dims: AdaptiveHandleDimensions,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Echantillonne le profil poignee avec verification pente <= 45 degres."""
+    handle_end = dims.handle_end
+    n = max(12, LOFT_SLICES // 2)
+    z_levels = np.linspace(0.0, handle_end, n)
+    r_levels = np.array([_adaptive_handle_radius(z, dims) for z in z_levels])
+
+    angle = np.radians(dims.overhang_angle_target)
+    for i in range(1, len(z_levels)):
+        dz = z_levels[i] - z_levels[i - 1]
+        if dz <= 1e-9:
+            continue
+        dr = r_levels[i] - r_levels[i - 1]
+        if dr > 0.0:
+            max_dr = dz * np.tan(angle)
+            if dr > max_dr:
+                r_levels[i] = r_levels[i - 1] + max_dr
+
+    return z_levels, r_levels
 
 
 def head_support_radius(rx: float, ry: float, scale: float = 1.0) -> float:
@@ -177,8 +318,13 @@ def _min_neck_height_for_profiles(
     return max_growth / np.tan(np.radians(max_angle_deg))
 
 
+def _neck_start_radius(handle_r: float) -> float:
+    """Rayon au sommet de la poignee pour la transition col (legacy si bulge)."""
+    return handle_r * (1.0 + HANDLE_GRIP_BULGE)
+
+
 def _min_neck_height(
-    handle_r: float,
+    neck_start_r: float,
     rx: float,
     ry: float,
     max_angle_deg: float,
@@ -186,7 +332,7 @@ def _min_neck_height(
     n_points: int = LOFT_PROFILE_POINTS,
 ) -> float:
     """Estime la hauteur minimale col (cercle poignee -> ellipse tete)."""
-    start_r = handle_r * (1.0 + HANDLE_GRIP_BULGE)
+    start_r = neck_start_r
     circle = _circle_points(0.0, 0.0, start_r, n_points)
     target = _ellipse_points(0.0, 0.0, rx * neck_top_scale, ry * neck_top_scale, n_points)
     return _min_neck_height_for_profiles(circle, target, max_angle_deg)
@@ -196,7 +342,7 @@ def compute_stack(
     params: StampParams,
     rx: float,
     ry: float,
-    handle_r: float,
+    neck_start_r: float,
     head_bottom: float | None = None,
 ) -> tuple[StackPositions, list[str], float]:
     """
@@ -210,7 +356,7 @@ def compute_stack(
 
     handle_section = params.handle_height * HANDLE_SECTION_RATIO
     min_neck = _min_neck_height(
-        handle_r,
+        neck_start_r,
         rx,
         ry,
         params.max_overhang_angle,
@@ -663,19 +809,13 @@ def head_radii(layout: dict, params: StampParams) -> tuple[float, float]:
 def build_handle_stem(
     cx: float,
     cy: float,
-    params: StampParams,
-    handle_r: float,
-) -> trimesh.Trimesh:
-    """Poignee cylindrique ergonomique (section ronde, renflement leger)."""
-    handle_end = params.handle_height * HANDLE_SECTION_RATIO
-    z_levels = np.linspace(0.0, handle_end, max(8, LOFT_SLICES // 3))
-    bulge = HANDLE_GRIP_BULGE
-    r_levels = []
-
-    for z in z_levels:
-        t = z / max(handle_end, 1e-6)
-        r_levels.append(handle_r * (1.0 + bulge * np.sin(np.pi * t)))
-
+    dims: AdaptiveHandleDimensions,
+) -> tuple[trimesh.Trimesh, float]:
+    """
+    Poignee bouton ergonomique adaptative (surface de revolution par frustums).
+    Ancien profil : cylindre + sin bulge (HANDLE_GRIP_BULGE).
+    """
+    z_levels, r_levels = _adaptive_handle_profile_levels(dims)
     parts = []
     for i in range(len(z_levels) - 1):
         parts.append(
@@ -688,7 +828,8 @@ def build_handle_stem(
                 cy=cy,
             )
         )
-    return union_meshes(parts)
+    top_r = float(r_levels[-1])
+    return union_meshes(parts), top_r
 
 
 @dataclass
@@ -809,19 +950,20 @@ def build_stem_neck_and_subbase(
     cy: float,
     layout: dict,
     params: StampParams,
-    handle_r: float,
+    handle_r: float | None = None,
 ) -> tuple[trimesh.Trimesh, trimesh.Trimesh, NeckBuildInfo]:
-    """Poignee + col autoportant (inclut la sous-base progressive)."""
-    handle_end = params.handle_height * HANDLE_SECTION_RATIO
+    """Poignee adaptative + col autoportant (inclut la sous-base progressive)."""
+    dims = apply_adaptive_handle_params(params, layout["width"])
+    handle_end = dims.handle_end
     z_neck_bottom = handle_end - params.part_overlap
 
-    handle = build_handle_stem(cx, cy, params, handle_r)
+    handle, neck_start_r = build_handle_stem(cx, cy, dims)
 
     rx, ry = head_radii(layout, params)
     head_profile = _ellipse_polygon(cx, cy, rx, ry)
     neck, info = build_self_supporting_adaptive_neck(
         head_profile,
-        handle_r,
+        neck_start_r,
         z_neck_bottom,
         params,
     )
@@ -936,16 +1078,16 @@ def assemble_stamp(
     """
     layout = motif_layout(polygons)
     cx, cy = layout["center"]
-    handle_r = params.handle_diameter / 2.0
     rx, ry = head_radii(layout, params)
 
     handle, neck, neck_info = build_stem_neck_and_subbase(
-        cx, cy, layout, params, handle_r
+        cx, cy, layout, params
     )
 
+    neck_start_r = params.handle_top_diameter / 2.0
     head_bottom = neck_info.z_top - params.part_overlap
     stack, stack_msgs, _ = compute_stack(
-        params, rx, ry, handle_r, head_bottom=head_bottom
+        params, rx, ry, neck_start_r, head_bottom=head_bottom
     )
     head = build_stamp_head(cx, cy, stack, layout, params)
 
