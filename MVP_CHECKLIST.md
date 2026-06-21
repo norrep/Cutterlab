@@ -232,6 +232,35 @@ Checklist manuelle pour vérifier que le périmètre MVP est bien gelé avant un
 
 ---
 
+## Phase 6 — Stabilisation finale MVP
+
+- [ ] app.py utilise core.generation_service.generate_preview.
+- [ ] app.py utilise core.generation_service.submit_order_request.
+- [ ] app.py continue de gérer st.session_state.
+- [ ] core/ ne contient aucun import Streamlit.
+- [ ] core/generation_service.py ne contient pas d'import Plotly.
+- [ ] core/generation_service.py ne contient pas d'import Trimesh.
+- [ ] PreviewGenerationResult reste léger.
+- [ ] OrderRequestResult reste léger.
+- [ ] legacy_summary reste temporaire pour compatibilité Streamlit.
+- [ ] MVP_MODE est actif.
+- [ ] Boutique désactivée.
+- [ ] Mes projets désactivé.
+- [ ] Téléchargement STL public désactivé.
+- [ ] Solidité masquée en MVP.
+- [ ] Poignée masquée en MVP.
+- [ ] Le tunnel emporte-pièce fonctionne.
+- [ ] Le tunnel tampon fonctionne.
+- [ ] La demande de commande crée un seul dossier.
+- [ ] data/orders/order_* est ignoré par Git.
+- [ ] Les commandes générées ne sont pas trackées.
+- [ ] scripts/check_core_no_streamlit.py passe.
+- [ ] tests/test_core_smoke.py passe.
+- [ ] tests/test_internal_production_smoke.py passe.
+- [ ] README.md reflète l'état actuel.
+
+---
+
 ## Contrôle de non-régression (optionnel)
 
 Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
@@ -250,4 +279,4 @@ Après avoir passé `MVP_MODE = False` et réactivé les flags concernés :
 
 ---
 
-*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande.*
+*Dernière rédaction : checklist MVP — tunnel création + commande manuelle, emporte-pièce et tampon uniquement ; sections 1.2 parcours utilisateur simplifié, 1.3 téléchargement STL public, 1.4 Mes projets sans authentification, Phase 2 préparation migration, Phase 3 branchement progressif de core/, Phase 4 façade génération légère, Phase 5 façade demande de commande, Phase 6 stabilisation finale MVP.*
