@@ -19,7 +19,6 @@ from typing import Any, NamedTuple
 import cv2
 import numpy as np
 import streamlit as st
-import streamlit.components.v1 as components
 from PIL import Image, ImageOps
 from shapely import wkt as shapely_wkt
 from shapely.geometry import Polygon
@@ -93,12 +92,13 @@ from ui_theme import (
     CONTOUR_STYLE_SIMPLE,
     CUT_DEPTH_OPTIONS,
     CUT_DEPTH_TO_DEPTH,
+    ADJUST_DRAWING_LEAD,
     LABEL_ADJUST_DRAWING,
     LABEL_ADJUST_DRAWING_PROMPT,
+    LABEL_CLOSE_ADJUST_WITHOUT_VALIDATE,
     CONTOUR_DETECTED_TITLE,
     CONTOUR_DETECTED_LEAD,
     CONTOUR_DETECTED_HELP,
-    CONTOUR_DETECTED_ADJUST_LEAD,
     CTA_VALIDATE_CONTOUR,
     LABEL_CONTOUR_SMOOTH,
     LABEL_CUT_DEPTH,
@@ -144,6 +144,10 @@ from ui_theme import (
     CREATE_PAGE_TITLE,
     CREATE_PAGE_LEAD,
     CREATE_MVP_BANNER_MSG,
+    ERROR_MSG_GENERIC,
+    ERROR_MSG_GENERATION_FAILED,
+    ERROR_MSG_MISSING_GENERATION_SUMMARY,
+    ERROR_MSG_NOT_IMPLEMENTED,
     CREATE_HOW_IT_WORKS_TITLE,
     CREATE_HOW_IT_WORKS_STEPS,
     CREATE_TOOLS_AVAILABLE_LABEL,
@@ -163,6 +167,7 @@ from ui_theme import (
     ORDER_CONFIRMED_MSG,
     ORDER_CONFIRMED_EMAIL_FALLBACK,
     ORDER_NEW_TOOL_CTA,
+    ORDER_MVP_DOCK_TRUST_HINT,
     ORDER_MVP_TRUST_MSG,
     preview_status_ready_text,
     LABEL_DOWNLOAD_PRINT,
@@ -276,7 +281,7 @@ def _render_stamp_handle_select(*, show_reset: bool = True) -> None:
 #   Preview   — preview_mesh, preview_info ; legacy : generation (_get_preview)
 #   Commande  — order_confirmed, order_email_sent, customer_prenom, order_email_msg
 #   Vector.   — vector_contour_cleanup ; legacy : vector_polygons, motif_preview_png
-#   UI        — _pending_preview_refresh, _show_projects_disabled_notice,
+#   UI        — _show_projects_disabled_notice,
 #               _open_contact_dialog, cutterlab_param_resets (_PARAM_RESETS_KEY)
 #   Widgets   — fine_details, cutter_width_mm, cutter_depth_ui, cutter_resistance_ui,
 #               stamp_width_mm, stamp_type, stamp_relief, stamp_handle_size,
@@ -502,6 +507,22 @@ def _reset_motif() -> None:
     _clear_preview()
 
 
+def _dismiss_adjustment_ui() -> None:
+    """Ferme le tiroir d'ajustement sans valider — avant changement de vue."""
+    st.session_state.adjust_drawing_open = False
+    st.session_state.correction_mode = False
+    st.session_state.use_manual_crop = False
+
+
+def _bump_ui_mount_epoch() -> None:
+    """Force un remontage propre des composants custom (cropper, chart)."""
+    st.session_state["_ui_mount_epoch"] = int(st.session_state.get("_ui_mount_epoch", 0)) + 1
+
+
+def _ui_widget_epoch() -> int:
+    return int(st.session_state.get("_ui_mount_epoch", 0))
+
+
 def _sync_raster_motif(
     polygons: list[Polygon],
     crop_box: dict | None,
@@ -547,7 +568,7 @@ def _sync_raster_motif(
         or prev_svg != new_svg
     ):
         _clear_preview()
-        st.session_state["_pending_preview_refresh"] = True
+        _bump_ui_mount_epoch()
 
 
 def _ensure_svg_motif(file_bytes: bytes) -> None:
@@ -595,7 +616,7 @@ def _ensure_motif_svg_matches_product() -> None:
     st.session_state.motif_product_type = product
     st.session_state.motif_stamp_mode = stamp_mode
     _clear_generation()
-    st.session_state["_pending_preview_refresh"] = True
+    _bump_ui_mount_epoch()
 
 
 def _sync_motif_svg_from_polygons() -> None:
@@ -830,29 +851,35 @@ def _render_correction_lissage_slider(
     help: str | None = None,
 ) -> float:
     """Slider adoucissement contour — panneau recadrage."""
-    st.markdown(
-        '<span class="cutterlab-correction-lissage" aria-hidden="true"></span>',
-        unsafe_allow_html=True,
-    )
-    col_slider, col_reset = st.columns([1, 0.07], gap="small")
-    with col_slider:
-        st.slider(
-            LABEL_CONTOUR_SMOOTH,
-            0,
-            8,
-            default,
-            step=1,
-            disabled=False,
-            help=help,
-            key=key,
+    with st.container(border=False):
+        st.markdown(
+            '<span class="cl-correction-lissage-panel cutterlab-correction-lissage" '
+            'aria-hidden="true"></span>',
+            unsafe_allow_html=True,
         )
-    with col_reset:
-        _param_reset_button(
-            key,
-            default,
-            reset_key=f"reset_{key}",
-            compact=True,
-        )
+        col_slider, col_reset = st.columns(_PARAM_WIDGET_COLS, gap="small")
+        with col_slider:
+            st.markdown(
+                '<span class="cutterlab-param-row" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            st.slider(
+                LABEL_CONTOUR_SMOOTH,
+                0,
+                8,
+                default,
+                step=1,
+                disabled=False,
+                help=help,
+                key=key,
+            )
+        with col_reset:
+            _param_reset_button(
+                key,
+                default,
+                reset_key=f"reset_{key}",
+                compact=True,
+            )
     return float(st.session_state[key])
 
 
@@ -894,26 +921,6 @@ def _param_number_input(
     return float(st.session_state[key])
 
 
-def _bump_session_number(
-    key: str,
-    *,
-    min_value: float,
-    max_value: float,
-    step: float,
-    delta: float,
-    fallback: float,
-) -> None:
-    """Incrémente ou décrémente un paramètre numérique (boutons + / −)."""
-    current = float(st.session_state.get(key, fallback))
-    if step >= 1:
-        next_val = round(current + delta)
-    else:
-        step_text = f"{step:.10f}".rstrip("0").rstrip(".")
-        decimals = len(step_text.split(".")[-1]) if "." in step_text else 0
-        next_val = round(current + delta, decimals)
-    st.session_state[key] = max(min_value, min(max_value, next_val))
-
-
 def _param_size_input(
     label: str,
     min_value: float,
@@ -924,63 +931,17 @@ def _param_size_input(
     key: str,
     help: str | None = None,
 ) -> float:
-    """Champ Taille avec petits boutons − / + de part et d'autre."""
-    col_minus, col_value, col_plus = st.columns([0.32, 1, 0.32], gap="small")
-    with col_minus:
-        st.markdown(
-            '<span class="cutterlab-size-step cutterlab-size-step--minus" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        st.button(
-            "−",
-            key=f"size_minus_{key}",
-            help=f"Diminuer ({step:g} mm)",
-            use_container_width=True,
-            on_click=_bump_session_number,
-            args=(key,),
-            kwargs={
-                "min_value": min_value,
-                "max_value": max_value,
-                "step": step,
-                "delta": -step,
-                "fallback": default,
-            },
-        )
-    with col_value:
-        st.markdown(
-            '<span class="cutterlab-size-control" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        st.number_input(
-            label,
-            min_value,
-            max_value,
-            default,
-            step,
-            help=help,
-            key=key,
-        )
-    with col_plus:
-        st.markdown(
-            '<span class="cutterlab-size-step cutterlab-size-step--plus" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        st.button(
-            "+",
-            key=f"size_plus_{key}",
-            help=f"Augmenter ({step:g} mm)",
-            use_container_width=True,
-            on_click=_bump_session_number,
-            args=(key,),
-            kwargs={
-                "min_value": min_value,
-                "max_value": max_value,
-                "step": step,
-                "delta": step,
-                "fallback": default,
-            },
-        )
-    return float(st.session_state[key])
+    """Champ Taille — stepper natif Streamlit (sans boutons ± doublons)."""
+    return _param_number_input(
+        label,
+        min_value,
+        max_value,
+        default,
+        step,
+        key=key,
+        help=help,
+        show_reset=False,
+    )
 
 
 def _param_selectbox(
@@ -1169,23 +1130,34 @@ def _process_motif_automatic(is_mobile: bool) -> None:
         return
 
     file_key = st.session_state.file_key or "motif"
-    if (
+    stored_crop = st.session_state.get("vector_crop_box")
+    stored_max_side = st.session_state.get("vector_crop_max_side")
+    if stored_crop and stored_max_side:
+        max_side = int(stored_max_side)
+        _, scale_x, scale_y = _display_crop_image(pil_full, max_side)
+        cropped_pil = _crop_full_from_box(
+            pil_full,
+            stored_crop,
+            scale_x,
+            scale_y,
+        )
+        crop_box = stored_crop
+    elif (
         st.session_state.get("correction_mode")
         and st.session_state.get("use_manual_crop")
-        and st.session_state.get("vector_crop_box")
+        and stored_crop
     ):
         max_side = int(
-            st.session_state.get("vector_crop_max_side")
-            or _correction_crop_max_side(is_mobile)
+            stored_max_side or _correction_crop_max_side(is_mobile)
         )
         _, scale_x, scale_y = _display_crop_image(pil_full, max_side)
         cropped_pil = _crop_full_from_box(
             pil_full,
-            st.session_state.vector_crop_box,
+            stored_crop,
             scale_x,
             scale_y,
         )
-        crop_box = st.session_state.vector_crop_box
+        crop_box = stored_crop
     else:
         cropped_pil, crop_box = _auto_crop_raster(pil_full)
 
@@ -1693,9 +1665,8 @@ def _visual_crop(
         return_type="both",
         box_algorithm=_fixed_box_algorithm(display_box),
         should_resize_image=False,
-        key=f"crop_{session_key}",
+        key=f"crop_{session_key}_{_ui_widget_epoch()}",
     )
-    st.markdown("</div>", unsafe_allow_html=True)
     if isinstance(crop_result, tuple):
         _, crop_box = crop_result
     else:
@@ -1857,6 +1828,7 @@ def _load_example_file(path: Path, display_name: str) -> None:
     st.session_state.source_type = source
     st.session_state.pop("main_file_uploader", None)
     _reset_all()
+    _bump_ui_mount_epoch()
 
 
 def _inject_mobile_styles() -> None:
@@ -1886,29 +1858,33 @@ def _render_footer() -> None:
         f"</footer>",
         unsafe_allow_html=True,
     )
-    components.html(
-        """
-<script>
-(function () {
-  const doc = window.parent.document;
-  function pinFooter() {
-    const footer = doc.querySelector("footer.cl-footer");
-    if (!footer) return;
-    footer.style.zIndex = "1000";
-    footer.style.position = "fixed";
-    if (footer.parentElement !== doc.body) {
-      doc.body.appendChild(footer);
-    }
-  }
-  pinFooter();
-  new doc.defaultView.MutationObserver(pinFooter).observe(doc.body, {
-    childList: true,
-    subtree: true,
-  });
-})();
-</script>
-        """,
-        height=0,
+
+
+def _adjust_shell_needs_clearance() -> bool:
+    """Panneau « Ajuster le dessin » ouvert — clearance CSS footer uniquement."""
+    if not st.session_state.get("adjust_drawing_open"):
+        return False
+    if not _has_uploaded_motif():
+        return False
+    if st.session_state.get("source_type") == "svg":
+        return False
+    return True
+
+
+def _render_page_shell_marker(view: str) -> None:
+    """Marqueur shell — clearance footer (CSS uniquement, sans logique métier)."""
+    classes = ["cl-page-shell"]
+    if view == _VIEW_CREATION:
+        classes.append("cl-page-shell--creation")
+        if _configurator_ready():
+            classes.append("cl-page-shell--with-dock")
+        elif _adjust_shell_needs_clearance():
+            classes.append("cl-page-shell--with-adjust")
+    else:
+        classes.append("cl-page-shell--marketing")
+    st.markdown(
+        f'<span class="{" ".join(classes)}" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
     )
 
 
@@ -1977,7 +1953,7 @@ def _handle_file_upload(uploaded) -> None:
     st.session_state.file_bytes = data
     st.session_state.source_type = detected
     _reset_all()
-    st.rerun()
+    _bump_ui_mount_epoch()
 
 
 def _import_photo_hint_html(*, compact: bool = False) -> str:
@@ -2273,35 +2249,73 @@ def _open_adjust_drawing() -> None:
     st.session_state.use_manual_crop = True
 
 
+def _validate_current_contour() -> bool:
+    """Valide le contour détecté en session — motif_unlocked si contour_ready."""
+    if not st.session_state.get("contour_ready"):
+        return False
+    st.session_state.motif_unlocked = True
+    return True
+
+
 def _validate_contour() -> None:
     """Confirme le contour détecté — débloque preview et personnalisation."""
-    if not st.session_state.get("contour_ready"):
+    _validate_current_contour()
+
+
+def _finalize_contour_validation(*, close_adjust: bool = False) -> None:
+    """Validation centralisée — depuis la scène ou le tiroir d'ajustement."""
+    if not _validate_current_contour():
         return
-    st.session_state.motif_unlocked = True
+    if close_adjust:
+        st.session_state.adjust_drawing_open = False
+        st.session_state.correction_mode = False
+
+
+def _validate_contour_and_close_adjust() -> None:
+    """Valide le contour depuis le tiroir d'ajustement — conserve le cadrage."""
+    _finalize_contour_validation(close_adjust=True)
 
 
 def _close_adjust_drawing() -> None:
+    """Ferme le tiroir sans valider — conserve le recadrage courant."""
     st.session_state.adjust_drawing_open = False
     st.session_state.correction_mode = False
     st.session_state.use_manual_crop = False
-    st.session_state.pop("vector_crop_box", None)
-    st.session_state.pop("vector_crop_max_side", None)
 
 
-def _render_adjust_drawing_header(*, show_close: bool) -> None:
-    header_col, close_col = st.columns([5, 1])
-    with header_col:
+def _adjust_drawing_replaces_stage() -> bool:
+    """L'ajustement remplace la scène « Contour détecté » (PNG/JPG, avant validation)."""
+    return (
+        st.session_state.get("adjust_drawing_open")
+        and st.session_state.get("source_type") != "svg"
+        and _contour_needs_validation()
+    )
+
+
+def _render_adjust_drawing_actions() -> None:
+    """Barre d'actions validation — en bas du tiroir, après le recadrage."""
+    with st.container(border=False):
         st.markdown(
-            f'<p class="cutterlab-section-heading">{LABEL_ADJUST_DRAWING}</p>',
+            '<span class="cutterlab-adjust-footer" aria-hidden="true"></span>'
+            '<span class="cutterlab-adjust-actions" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
-    if show_close:
+        close_col, validate_col = st.columns(2, gap="medium")
         with close_col:
             st.button(
-                "Fermer",
-                key="close_adjust_drawing",
+                LABEL_CLOSE_ADJUST_WITHOUT_VALIDATE,
+                key="close_adjust_without_validate",
+                type="secondary",
                 use_container_width=True,
                 on_click=_close_adjust_drawing,
+            )
+        with validate_col:
+            st.button(
+                CTA_VALIDATE_CONTOUR,
+                key="validate_contour_from_adjust",
+                type="primary",
+                use_container_width=True,
+                on_click=_validate_contour_and_close_adjust,
             )
 
 
@@ -2384,62 +2398,44 @@ def _render_stage_shape_detection_issue() -> None:
     _render_stage_adjust_cta(primary=True)
 
 
-def _render_stage_contour_validation(
-    is_mobile: bool, *, compact: bool = False
-) -> None:
+def _render_stage_contour_validation(is_mobile: bool) -> None:
     """Contour détecté — aperçu + validation avant preview 3D."""
-    lead = CONTOUR_DETECTED_ADJUST_LEAD if compact else CONTOUR_DETECTED_LEAD
-    validation_html = (
-        '<div class="cl-stage-contour-validation">'
-        f'<p class="cl-stage-contour-validation-title">'
-        f"{html.escape(CONTOUR_DETECTED_TITLE)}</p>"
-        f'<p class="cl-stage-contour-validation-lead">'
-        f"{html.escape(lead)}</p>"
-    )
-    if not compact:
-        validation_html += (
-            f'<p class="cl-stage-contour-validation-help">'
-            f"{html.escape(CONTOUR_DETECTED_HELP)}</p>"
-        )
-    validation_html += "</div>"
-    st.markdown(validation_html, unsafe_allow_html=True)
-    if compact:
-        return
-    preview_data = _contour_stage_preview_data()
-    if preview_data:
-        cropped_bgr, display_polys = preview_data
-        preview_max = (
-            CROP_DISPLAY_MAX_SIDE_MOBILE if is_mobile else CROP_DISPLAY_MAX_SIDE_DESKTOP
-        )
+    with st.container(border=False):
         st.markdown(
-            '<span class="cl-stage-contour-preview" aria-hidden="true"></span>',
+            '<span class="cl-contour-validation-inner" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
-        _render_detected_shape_preview(
-            cropped_bgr, display_polys, max_side=min(preview_max, 320)
+        validation_html = (
+            '<div class="cl-stage-contour-validation">'
+            f'<p class="cl-stage-contour-validation-title">'
+            f"{html.escape(CONTOUR_DETECTED_TITLE)}</p>"
+            f'<p class="cl-stage-contour-validation-lead">'
+            f"{html.escape(CONTOUR_DETECTED_LEAD)}</p>"
+            f'<p class="cl-stage-contour-validation-help">'
+            f"{html.escape(CONTOUR_DETECTED_HELP)}</p>"
+            "</div>"
         )
-    st.markdown(
-        '<span class="cl-stage-contour-validation-actions" aria-hidden="true"></span>',
-        unsafe_allow_html=True,
-    )
-    if is_mobile:
-        st.button(
-            CTA_VALIDATE_CONTOUR,
-            key="validate_contour",
-            type="primary",
-            use_container_width=True,
-            on_click=_validate_contour,
+        st.markdown(validation_html, unsafe_allow_html=True)
+        preview_data = _contour_stage_preview_data()
+        if preview_data:
+            cropped_bgr, display_polys = preview_data
+            preview_max = (
+                CROP_DISPLAY_MAX_SIDE_MOBILE
+                if is_mobile
+                else CROP_DISPLAY_MAX_SIDE_DESKTOP
+            )
+            st.markdown(
+                '<span class="cl-stage-contour-preview" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            _render_detected_shape_preview(
+                cropped_bgr, display_polys, max_side=min(preview_max, 320)
+            )
+        st.markdown(
+            '<span class="cl-stage-contour-validation-actions" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
         )
-        st.button(
-            LABEL_ADJUST_DRAWING,
-            key="adjust_contour_before_validate",
-            type="secondary",
-            use_container_width=True,
-            on_click=_open_adjust_drawing,
-        )
-    else:
-        validate_col, adjust_col = st.columns(2, gap="medium")
-        with validate_col:
+        if is_mobile:
             st.button(
                 CTA_VALIDATE_CONTOUR,
                 key="validate_contour",
@@ -2447,7 +2443,6 @@ def _render_stage_contour_validation(
                 use_container_width=True,
                 on_click=_validate_contour,
             )
-        with adjust_col:
             st.button(
                 LABEL_ADJUST_DRAWING,
                 key="adjust_contour_before_validate",
@@ -2455,11 +2450,29 @@ def _render_stage_contour_validation(
                 use_container_width=True,
                 on_click=_open_adjust_drawing,
             )
+        else:
+            validate_col, adjust_col = st.columns(2, gap="small")
+            with validate_col:
+                st.button(
+                    CTA_VALIDATE_CONTOUR,
+                    key="validate_contour",
+                    type="primary",
+                    use_container_width=True,
+                    on_click=_validate_contour,
+                )
+            with adjust_col:
+                st.button(
+                    LABEL_ADJUST_DRAWING,
+                    key="adjust_contour_before_validate",
+                    type="secondary",
+                    use_container_width=True,
+                    on_click=_open_adjust_drawing,
+                )
 
 
 def _render_stage_generation_issue() -> None:
     """Erreur de génération — message clair + ajuster si photo."""
-    err = str(st.session_state.get("last_gen_error") or "Erreur inconnue.")
+    err = _user_friendly_error_message(st.session_state.get("last_gen_error"))
     st.markdown(
         '<div class="cl-stage-shape-issue cl-stage-shape-issue--error">'
         '<p class="cl-stage-shape-issue-title">Impossible de préparer l&apos;outil</p>'
@@ -2486,7 +2499,7 @@ def _render_stage_preview_controls(is_mobile: bool) -> None:
         _render_structure_toggle()
         if is_photo:
             st.button(
-                "Fermer l'ajustement",
+                LABEL_CLOSE_ADJUST_WITHOUT_VALIDATE,
                 key="close_stage_adjust_drawing",
                 type="secondary",
                 use_container_width=True,
@@ -2507,22 +2520,35 @@ def _render_stage_preview_controls(is_mobile: bool) -> None:
         _render_adjust_drawing_prompt(key="open_stage_adjust_drawing")
 
 
-def _render_adjust_drawing_drawer(is_mobile: bool) -> None:
-    """Recadrage et détection — tiroir entre la scène et le dock bas."""
+def _render_adjust_drawing_panel(is_mobile: bool) -> None:
+    """Panneau d'ajustement — recadrage, aperçu et actions de validation."""
     if not _has_uploaded_motif():
         return
     if not st.session_state.get("adjust_drawing_open"):
         return
-    with st.container(border=True):
+    if st.session_state.get("source_type") == "svg":
+        return
+    with st.container(border=False):
         st.markdown(
             '<span class="cutterlab-adjust-drawer" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
-        _render_adjust_drawing_header(show_close=True)
-        _render_advanced_settings(is_mobile)
+        st.markdown(
+            '<div class="cl-adjust-drawing-head">'
+            f'<p class="cutterlab-section-heading">{html.escape(LABEL_ADJUST_DRAWING)}</p>'
+            f'<p class="cl-adjust-drawing-lead">{html.escape(ADJUST_DRAWING_LEAD)}</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<span class="cutterlab-adjust-body" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        _render_advanced_settings(is_mobile, in_adjust_panel=True)
+        _render_adjust_drawing_actions()
 
 
-def _render_advanced_settings(is_mobile: bool) -> None:
+def _render_advanced_settings(is_mobile: bool, *, in_adjust_panel: bool = False) -> None:
     """Recadrage et réglages de détection — panneau gauche."""
     if st.session_state.get("source_type") == "svg":
         svg_bytes = st.session_state.get("motif_svg_bytes") or st.session_state.get(
@@ -2533,7 +2559,6 @@ def _render_advanced_settings(is_mobile: bool) -> None:
             _render_svg_shape_preview(svg_bytes)
         return
 
-    _render_mvp_order_funnel_lead()
     st.markdown(
         '<span class="cutterlab-advanced-panel" aria-hidden="true"></span>'
         '<span class="cutterlab-correction-layout" aria-hidden="true"></span>',
@@ -2630,7 +2655,12 @@ def _render_correction_controls(is_mobile: bool) -> None:
             return True
 
         if is_mobile:
-            with st.container(border=True):
+            with st.container(border=False):
+                st.markdown(
+                    '<span class="cl-correction-mobile-pane cl-correction-mobile-pane--photo" '
+                    'aria-hidden="true"></span>',
+                    unsafe_allow_html=True,
+                )
                 st.caption("Recadrage")
                 cropped_pil, crop_box = _visual_crop(
                     pil_full,
@@ -2638,7 +2668,12 @@ def _render_correction_controls(is_mobile: bool) -> None:
                     max_side=_correction_crop_max_side(is_mobile),
                 )
                 photo_hint = st.empty()
-            with st.container(border=True):
+            with st.container(border=False):
+                st.markdown(
+                    '<span class="cl-correction-mobile-pane cl-correction-mobile-pane--shape" '
+                    'aria-hidden="true"></span>',
+                    unsafe_allow_html=True,
+                )
                 shape_ok = _render_shape_preview(cropped_pil, crop_box)
             if not shape_ok:
                 photo_hint.markdown(
@@ -2780,6 +2815,36 @@ def _render_price_strip() -> None:
     )
 
 
+def _looks_like_technical_error(text: str) -> bool:
+    """Heuristique — codes internes ou traces, pas les messages validation FR."""
+    lowered = text.lower()
+    if "traceback" in lowered or "exception" in lowered:
+        return True
+    if " " not in text.strip() and "_" in text and text.replace("_", "").isalnum():
+        return True
+    return False
+
+
+def _user_friendly_error_message(error: str | None) -> str:
+    """Message affiché à l'utilisateur — sans exposer les codes techniques."""
+    if error is None or not str(error).strip():
+        return ERROR_MSG_GENERIC
+
+    raw = str(error).strip()
+    lowered = raw.lower()
+
+    if "missing_generation_summary" in lowered:
+        return ERROR_MSG_MISSING_GENERATION_SUMMARY
+    if "generation_service_not_implemented" in lowered:
+        return ERROR_MSG_NOT_IMPLEMENTED
+    if _looks_like_technical_error(raw):
+        return ERROR_MSG_GENERATION_FAILED
+    if lowered in ("erreur inconnue.", "erreur inconnue"):
+        return ERROR_MSG_GENERIC
+
+    return raw
+
+
 def validate_customer_contact(prenom: str, email: str) -> tuple[bool, str | None]:
     """Valide prénom et e-mail avant envoi de la demande de commande."""
     if not prenom.strip():
@@ -2858,7 +2923,18 @@ def _submit_order(prenom: str, email: str) -> None:
 @st.dialog(ORDER_DIALOG_TITLE)
 def _order_dialog() -> None:
     """Pop-up prénom + e-mail avant enregistrement dans data/orders."""
+    st.markdown(
+        '<span class="sa-order-dialog" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
     st.markdown(ORDER_DIALOG_LEAD)
+    if config.MVP_MODE:
+        st.markdown(
+            '<div class="cl-mvp-order-trust">'
+            f"<p>{html.escape(ORDER_MVP_TRUST_MSG)}</p>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
     with st.form("order_dialog_form"):
         prenom = st.text_input("Prénom")
         email = st.text_input("E-mail")
@@ -2869,7 +2945,7 @@ def _order_dialog() -> None:
         )
 
     if st.button("Annuler", use_container_width=True, key="cancel_order_dialog"):
-        st.rerun()
+        return
 
     if submitted:
         prenom_clean = prenom.strip()
@@ -2880,21 +2956,19 @@ def _order_dialog() -> None:
             return
         try:
             _submit_order(prenom_clean, email_clean)
-            st.rerun()
         except ValueError as err:
-            st.error(str(err))
+            st.error(_user_friendly_error_message(str(err)))
         except Exception as err:
-            st.error(f"Impossible d'enregistrer la commande : {err}")
+            st.error(_user_friendly_error_message(str(err)))
 
 
-def _render_mvp_order_funnel_lead() -> None:
-    """Message de confiance MVP — près du CTA demande de commande."""
+def _render_mvp_order_dock_hint() -> None:
+    """Micro-réassurance MVP — discrète sous le CTA commande dans le dock."""
     if not config.MVP_MODE:
         return
     st.markdown(
-        '<div class="cl-mvp-order-trust">'
-        f"<p>{html.escape(ORDER_MVP_TRUST_MSG)}</p>"
-        "</div>",
+        f'<p class="cl-mvp-order-dock-hint">'
+        f"{html.escape(ORDER_MVP_DOCK_TRUST_HINT)}</p>",
         unsafe_allow_html=True,
     )
 
@@ -2920,7 +2994,6 @@ def _render_order_block() -> None:
         )
         return
 
-    _render_mvp_order_funnel_lead()
     st.markdown(
         '<span class="cutterlab-order-action" aria-hidden="true"></span>',
         unsafe_allow_html=True,
@@ -2933,11 +3006,12 @@ def _render_order_block() -> None:
         disabled=summary is None,
     ):
         _order_dialog()
+    _render_mvp_order_dock_hint()
 
 
 def _render_panel_settings_group(is_mobile: bool) -> None:
     """Réglages principaux — bloc visuellement délimité."""
-    with st.container(border=True):
+    with st.container(border=False):
         st.markdown(
             '<span class="cutterlab-panel-settings-group" aria-hidden="true"></span>'
             '<p class="cutterlab-panel-section-title">Personnalisation</p>',
@@ -3125,7 +3199,7 @@ def _render_product_preview(
     st.plotly_chart(
         preview_fig,
         use_container_width=True,
-        key=f"preview_{preview_key}_{'debug' if show_internal else 'clean'}",
+        key=f"preview_{preview_key}_{'debug' if show_internal else 'clean'}_{_ui_widget_epoch()}",
     )
 
 
@@ -3277,6 +3351,10 @@ def _set_view(view: str) -> None:
         if view == _VIEW_PROJECTS:
             st.session_state["_show_projects_disabled_notice"] = True
         view = _VIEW_CREATE
+    previous = config.normalize_app_view(st.session_state.get("app_view", config.VIEW_CREATE))
+    if previous == _VIEW_CREATION and view != _VIEW_CREATION:
+        _dismiss_adjustment_ui()
+        _bump_ui_mount_epoch()
     st.session_state.app_view = view
 
 
@@ -3328,6 +3406,7 @@ def _start_new_tool() -> None:
     st.session_state.source_type = None
     st.session_state.pop("main_file_uploader", None)
     _reset_motif()
+    _bump_ui_mount_epoch()
     st.session_state.app_view = _VIEW_CREATION
 
 
@@ -3734,16 +3813,15 @@ def _render_example_card(item: _HomeInspiration, *, col) -> None:
             description=item.kind,
             preview_uri=preview_uri,
             preview_alt=item.title,
-            action_hint_label="Essayer",
         )
         st.markdown(
             f'<div class="sa-product-card-slot sa-example-card sa-example-{item.id}">{card}</div>',
             unsafe_allow_html=True,
         )
         st.button(
-            "\u200b",
+            EXAMPLE_CARD_CTA,
             key=f"home_insp_{item.id}",
-            type="tertiary",
+            type="secondary",
             use_container_width=True,
             on_click=_open_home_inspiration,
             args=(item.id,),
@@ -4029,10 +4107,8 @@ def _render_stage_preview(is_mobile: bool) -> None:
         )
         _render_stage_preview_controls(is_mobile)
     elif _contour_needs_validation():
-        _render_stage_contour_validation(
-            is_mobile,
-            compact=st.session_state.get("adjust_drawing_open"),
-        )
+        if not st.session_state.get("adjust_drawing_open"):
+            _render_stage_contour_validation(is_mobile)
     elif _photo_needs_shape_help():
         _render_stage_shape_detection_issue()
     elif st.session_state.get("last_gen_error"):
@@ -4125,15 +4201,19 @@ def creation_view(is_mobile: bool) -> None:
         _run_pipeline(is_mobile)
 
     if _has_uploaded_motif():
-        with st.container(border=True):
-            st.markdown(
-                '<span class="cutterlab-creation-stage" aria-hidden="true"></span>',
-                unsafe_allow_html=True,
-            )
-            _render_stage_preview(is_mobile)
-        _render_adjust_drawing_drawer(is_mobile)
+        if _adjust_drawing_replaces_stage():
+            _render_adjust_drawing_panel(is_mobile)
+        else:
+            with st.container(border=False):
+                st.markdown(
+                    '<span class="cutterlab-creation-stage" aria-hidden="true"></span>',
+                    unsafe_allow_html=True,
+                )
+                _render_stage_preview(is_mobile)
+            if st.session_state.get("adjust_drawing_open"):
+                _render_adjust_drawing_panel(is_mobile)
         if _configurator_ready():
-            with st.container(border=True):
+            with st.container(border=False):
                 st.markdown(
                     '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
                     unsafe_allow_html=True,
@@ -4147,9 +4227,6 @@ def creation_view(is_mobile: bool) -> None:
                 unsafe_allow_html=True,
             )
             _render_stage_preview(is_mobile)
-
-    if st.session_state.pop("_pending_preview_refresh", False):
-        st.rerun()
 
 
 # ── Vue galerie ──────────────────────────────────────────────────────────────
@@ -4418,4 +4495,5 @@ elif _active_view == _VIEW_SHOP:
 else:
     render_create_view(is_mobile)
 
+_render_page_shell_marker(_active_view)
 _render_footer()

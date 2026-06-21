@@ -58,9 +58,11 @@ LABEL_STAMP_TYPE = "Empreinte"
 LABEL_STAMP_HANDLE = "Poignée"
 LABEL_FINE_DETAILS = "Petits détails"
 LABEL_ADJUST_DRAWING = "Ajuster le dessin"
+ADJUST_DRAWING_LEAD = "Cadrez la forme que vous voulez transformer en outil."
 LABEL_ADJUST_DRAWING_PROMPT = (
     "Le résultat n'est pas parfait ? Ajuster le dessin"
 )
+LABEL_CLOSE_ADJUST_WITHOUT_VALIDATE = "Revenir sans valider"
 CONTOUR_DETECTED_TITLE = "Contour détecté"
 CONTOUR_DETECTED_LEAD = (
     "Nous avons détecté cette forme dans votre image. "
@@ -188,13 +190,20 @@ PREVIEW_STATUS_READY = (
     "Aperçu prêt — vérifiez la forme avant d'envoyer votre demande."
 )
 
+ERROR_MSG_GENERIC = "Une erreur est survenue. Essayez à nouveau."
+ERROR_MSG_MISSING_GENERATION_SUMMARY = (
+    "L'aperçu n'est plus disponible. Relancez la génération avant d'envoyer "
+    "votre demande."
+)
+ERROR_MSG_NOT_IMPLEMENTED = "Cette action n'est pas encore disponible."
+ERROR_MSG_GENERATION_FAILED = (
+    "La génération a échoué. Essayez avec un dessin plus simple ou une image "
+    "plus nette. Si le problème persiste, contactez-nous."
+)
+
 ORDER_CTA_LABEL = "Envoyer une demande de commande"
 ORDER_DIALOG_TITLE = "Demande de commande"
-ORDER_DIALOG_LEAD = (
-    "Indiquez vos coordonnées pour envoyer votre demande. "
-    "Chaque demande est vérifiée manuellement avant fabrication. "
-    "Aucun paiement n'est demandé maintenant."
-)
+ORDER_DIALOG_LEAD = "Indiquez vos coordonnées pour envoyer votre demande."
 ORDER_PRICE_DISCLAIMER = (
     "Estimation indicative — aucun paiement n'est demandé maintenant."
 )
@@ -211,13 +220,17 @@ ORDER_MVP_VERIFY_LEAD = (
     "Chaque demande est vérifiée manuellement avant fabrication."
 )
 ORDER_MVP_FOLLOWUP_LEAD = (
-    "Si votre dessin pose problème, nous vous recontactons avant impression."
+    "Si votre dessin pose problème, nous vous recontactons avant fabrication."
 )
+ORDER_MVP_DOCK_TRUST_HINT = "Nous vérifions votre fichier avant fabrication."
+ORDER_MVP_DOCK_TRUST_MAIN = (
+    "Demande vérifiée manuellement. Aucun paiement maintenant."
+)
+ORDER_MVP_DOCK_TRUST_SUB = ORDER_MVP_FOLLOWUP_LEAD
 ORDER_MVP_TRUST_MSG = (
     "Chaque demande est vérifiée manuellement avant fabrication. "
     "Si votre dessin pose problème, nous vous recontactons avant impression. "
-    "Nous préparons le fichier de fabrication en interne après vérification "
-    "de votre dessin."
+    "Aucun paiement n'est demandé maintenant."
 )
 PREVIEW_STATUS_READY_MVP = (
     "Aperçu prêt — vérifiez la forme, puis envoyez votre demande de commande."
@@ -293,8 +306,44 @@ def theme_css() -> str:
   --cl-on-accent: #FFFFFF;
   --cl-border: #E7E2DC;
   --cl-border-strong: #D6D0C8;
-  --cl-radius: 8px;
+  /* Typographie — échelle Phase 11.2A */
+  --cl-text-xs: 0.75rem;
+  --cl-text-sm: 0.8125rem;
+  --cl-text-md: 0.875rem;
+  --cl-text-lg: 1rem;
+  --cl-text-xl: 1.125rem;
+  --cl-text-2xl: 2rem;
+  --cl-line-height-body: 1.55;
+  --cl-line-height-tight: 1.35;
+  --cl-line-height-heading: 1.15;
+  /* Espacement — échelle Phase 11.2A */
+  --cl-space-1: 0.25rem;
+  --cl-space-2: 0.5rem;
+  --cl-space-3: 0.75rem;
+  --cl-space-4: 1rem;
+  --cl-space-5: 1.25rem;
+  --cl-space-6: 1.5rem;
+  --cl-space-8: 2rem;
+  /* Composants — coque commune (Phase 11.3) */
+  --cl-card-padding: var(--cl-space-4);
+  --cl-panel-padding: var(--cl-space-4);
+  --cl-button-height: var(--cl-btn-h);
+  --cl-footer-clearance: var(--cl-page-clearance);
+  --cl-page-max-width: var(--cl-page-max);
+  --cl-border-width: 1.5px;
+  --cl-card-border: var(--cl-border-width) solid var(--cl-border-strong);
+  --cl-notice-padding: var(--cl-space-3) var(--cl-space-4);
+  --cl-notice-radius: var(--cl-radius-sm);
+  --cl-section-gap: var(--cl-space-5);
+  --cl-grid-gap: var(--cl-space-3);
+  --cl-stage-padding: var(--cl-space-5);
+  --cl-header-nav-size: var(--cl-text-md);
+  /* Rayons — échelle Phase 11.2A (--cl-radius = alias md) */
   --cl-radius-sm: 6px;
+  --cl-radius-md: 8px;
+  --cl-radius-lg: 12px;
+  --cl-radius-xl: 16px;
+  --cl-radius: var(--cl-radius-md);
   --cl-shadow: none;
   --cl-shadow-md: 0 4px 24px rgba(28, 25, 23, 0.06);
   --cl-shadow-card: 0 1px 0 rgba(28, 25, 23, 0.035), 0 2px 10px rgba(28, 25, 23, 0.05);
@@ -308,15 +357,158 @@ def theme_css() -> str:
   --cl-z-topnav: 1020;
   --cl-workspace-max: 100%;
   --cl-btn-h: 2.75rem;
+  --cl-btn-h-compact: 2.5rem;
+  --cl-btn-reset-size: 2.75rem;
+  --cl-btn-radius: var(--cl-radius-sm);
+  --cl-btn-font-size: var(--cl-text-md);
+  --cl-btn-font-weight: 600;
+  --cl-btn-padding-x: 1rem;
+  --cl-btn-transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   --cl-input-h: 2.75rem;
   --cl-nav-h: 2.5rem;
   --cl-page-max: 1140px;
   --cl-page-gutter: 1.25rem;
   --cl-header-height: 3.75rem;
   --cl-footer-h: 2.75rem;
+  /* Clearance page — espace au-dessus du footer fixe (Phase 11.2C) */
+  --cl-clearance-base: 2.5rem;
+  --cl-clearance-dock: 13rem;
+  --cl-clearance-adjust: 6.5rem;
+  --cl-clearance-adjust-mobile: 7.5rem;
+  --cl-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --cl-page-clearance: calc(var(--cl-clearance-base) + var(--cl-footer-h) + var(--cl-safe-bottom));
+  --cl-page-clearance-dock: calc(var(--cl-clearance-dock) + var(--cl-footer-h) + var(--cl-safe-bottom));
+  --cl-page-clearance-adjust: calc(var(--cl-clearance-adjust) + var(--cl-footer-h) + var(--cl-safe-bottom));
+  --cl-page-clearance-adjust-mobile: calc(var(--cl-clearance-adjust-mobile) + var(--cl-footer-h) + var(--cl-safe-bottom));
+  --cl-viewport-min: 100dvh;
+  --cl-shell-min-height: calc(var(--cl-viewport-min) - var(--cl-safe-bottom));
   --cl-gallery-card-h: 13rem;
   --cl-platform-card-body-h: 11rem;
   --cl-font: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Alertes Streamlit — teintes alignées palette */
+  --cl-alert-success-bg: rgba(34, 120, 80, 0.08);
+  --cl-alert-success-border: rgba(34, 120, 80, 0.28);
+  --cl-alert-success-text: #1a5c40;
+  --cl-alert-error-bg: rgba(185, 55, 45, 0.08);
+  --cl-alert-error-border: rgba(185, 55, 45, 0.28);
+  --cl-alert-error-text: #8f2f28;
+  --cl-alert-warning-bg: rgba(180, 120, 30, 0.1);
+  --cl-alert-warning-border: rgba(180, 120, 30, 0.32);
+  --cl-alert-warning-text: #7a5418;
+  --cl-alert-info-bg: var(--cl-accent-soft);
+  --cl-alert-info-border: var(--cl-border-strong);
+  --cl-alert-info-text: var(--cl-text);
+}
+
+/*
+ * Rôles typographiques (Phase 11.2A)
+ * - Titre page     : .sa-page-head h1
+ * - Titre section  : .cutterlab-step-desktop h3, .sa-shop-category-title
+ * - Titre carte    : .cl-stage-upload-title, .cl-stage-contour-validation-title
+ * - Corps          : .sa-lead, body par défaut (--cl-text-lg)
+ * - Texte d'aide   : .cl-correction-hint, [data-testid="stCaptionContainer"]
+ * - Microcopy      : .cl-stage-upload-formats, .cutterlab-panel-title
+ * - Footer         : .cl-footer
+ */
+
+/* ── Design system global (Phase 11.3) ─────────────────────────────────── */
+h2 {
+  font-size: var(--cl-text-xl) !important;
+  font-weight: 700 !important;
+  line-height: var(--cl-line-height-heading) !important;
+  color: var(--cl-text) !important;
+  margin: 0 0 var(--cl-space-3) 0 !important;
+}
+h3 {
+  font-size: var(--cl-text-lg) !important;
+  font-weight: 700 !important;
+  line-height: var(--cl-line-height-tight) !important;
+  color: var(--cl-text) !important;
+}
+
+/* Cartes — coque commune (Créer, exemples, galerie, import, outils) */
+.sa-product-card,
+.sa-platform-card,
+.cutterlab-tool-card,
+.cutterlab-product-card,
+.cl-gallery-card,
+.cutterlab-import-hint,
+.cutterlab-svg-preview {
+  border: var(--cl-card-border);
+  border-radius: var(--cl-radius-md);
+  background: var(--cl-surface);
+  box-shadow: var(--cl-shadow-card);
+  box-sizing: border-box;
+}
+
+/* Encarts / notices — commande, MVP, galerie, erreurs scène */
+.sa-mvp-banner,
+.sa-create-how-it-works,
+.cl-mvp-order-trust,
+.cl-projects-disabled-fallback,
+.cl-projects-unavailable,
+.cl-stage-preview-ready,
+.cl-gallery-empty,
+.cl-gallery-notice,
+.cl-stage-shape-issue {
+  padding: var(--cl-notice-padding);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-notice-radius);
+  background: var(--cl-accent-soft);
+  box-sizing: border-box;
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-body);
+  color: var(--cl-muted);
+}
+.cl-stage-shape-issue--error {
+  border-color: rgba(185, 55, 45, 0.28);
+  background: var(--cl-alert-error-bg);
+  color: var(--cl-alert-error-text);
+}
+.cl-gallery-notice--error {
+  border-color: var(--cl-alert-error-border);
+  background: var(--cl-alert-error-bg);
+  color: var(--cl-alert-error-text);
+}
+
+/* Typographie cartes — titres / descriptions homogènes */
+.sa-product-title,
+.cutterlab-tool-title,
+.cl-gallery-card-title {
+  font-size: var(--cl-text-md);
+  font-weight: 700;
+  color: var(--cl-text);
+  line-height: var(--cl-line-height-tight);
+}
+.sa-product-desc,
+.cutterlab-tool-desc,
+.cl-gallery-card-meta,
+.cl-gallery-action-hint {
+  font-size: var(--cl-text-sm);
+  color: var(--cl-muted);
+  line-height: var(--cl-line-height-body);
+}
+.sa-home-section-title,
+.cutterlab-product-card h4 {
+  font-size: var(--cl-text-xl);
+  font-weight: 700;
+  color: var(--cl-text);
+  line-height: var(--cl-line-height-heading);
+}
+
+/* Panels création — padding et radius unifiés */
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-panel-settings-group),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel) {
+  padding: var(--cl-panel-padding) !important;
+  border-radius: var(--cl-radius-md) !important;
+  box-sizing: border-box !important;
+}
+
+/* Espacement sections marketing */
+.sa-page-head,
+[data-testid="stVerticalBlock"]:has(.sa-create-tools-available),
+[data-testid="stVerticalBlock"]:has(.sa-home-examples) {
+  margin-bottom: var(--cl-section-gap);
 }
 
 /* ── Fond & typographie globale ─────────────────────────────────────────── */
@@ -326,6 +518,8 @@ body {
   font-family: var(--cl-font) !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  min-height: var(--cl-viewport-min) !important;
+  height: auto !important;
 }
 .stApp,
 [data-testid="stAppViewContainer"],
@@ -350,15 +544,15 @@ header[data-testid="stHeader"] {
   color: var(--cl-text) !important;
 }
 [data-testid="stVerticalBlock"] {
-  gap: 0.5rem !important;
+  gap: var(--cl-space-2) !important;
 }
 [data-testid="stHorizontalBlock"] {
-  gap: 0.5rem !important;
+  gap: var(--cl-space-2) !important;
 }
 .stApp p, .stApp li, .stApp span, .stApp label,
 .stMarkdown p, .stMarkdown span {
   color: inherit;
-  line-height: 1.55;
+  line-height: var(--cl-line-height-body);
 }
 h1, h2, h3, h4, h5, h6 {
   color: var(--cl-text) !important;
@@ -366,7 +560,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 h1 {
   letter-spacing: -0.025em !important;
-  font-size: 2rem !important;
+  font-size: var(--cl-text-2xl) !important;
+  line-height: var(--cl-line-height-heading) !important;
 }
 [data-testid="stWidgetLabel"] p,
 [data-testid="stWidgetLabel"] label,
@@ -374,16 +569,20 @@ h1 {
 .stTextInput label, .stCheckbox label {
   color: var(--cl-text) !important;
   font-weight: 600 !important;
+  font-size: var(--cl-text-md) !important;
 }
 [data-testid="stCaptionContainer"],
 .stCaption, [data-testid="stMarkdownContainer"] small {
   color: var(--cl-muted) !important;
+  font-size: var(--cl-text-sm) !important;
+  line-height: var(--cl-line-height-tight) !important;
 }
 [data-testid="stExpander"] summary,
 [data-testid="stExpander"] summary span,
 [data-testid="stExpander"] summary p {
   color: var(--cl-text) !important;
   font-weight: 600 !important;
+  font-size: var(--cl-text-md) !important;
 }
 .cutterlab-header-bar {
   position: fixed;
@@ -423,19 +622,19 @@ h1 {
   line-height: 1.1 !important;
 }
 .cutterlab-header-tagline {
-  font-size: 0.95rem;
+  font-size: var(--cl-text-lg);
   font-weight: 400;
   color: var(--cl-muted);
   margin: 0;
-  line-height: 1.2;
+  line-height: var(--cl-line-height-tight);
 }
 .cutterlab-panel-title {
-  font-size: 0.72rem;
+  font-size: var(--cl-text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--cl-muted);
-  margin: 0 0 0.65rem 0;
+  margin: 0 0 var(--cl-space-3) 0;
 }
 .cutterlab-panel {
   padding: 0.15rem 0;
@@ -452,26 +651,52 @@ h1 {
   color: var(--cl-text);
 }
 .cutterlab-hero-price .price-meta {
-  font-size: 0.9rem;
+  font-size: var(--cl-text-md);
   color: var(--cl-muted);
 }
 .cutterlab-hero-price .price-disclaimer {
   display: block;
-  font-size: 0.85rem;
+  font-size: var(--cl-text-sm);
   color: var(--cl-muted);
-  margin-top: 0.35rem;
-  line-height: 1.45;
+  margin-top: var(--cl-space-2);
+  line-height: var(--cl-line-height-tight);
 }
-.cutterlab-adjust-prompt [data-testid="stButton"] button {
-  background: transparent !important;
-  border: 1px dashed var(--cl-border-strong) !important;
-  color: var(--cl-muted) !important;
-  font-weight: 500 !important;
-  font-size: 0.8125rem !important;
-  min-height: 2.25rem !important;
+.cutterlab-adjust-prompt {
+  display: none !important;
+}
+[data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+[data-testid="stVerticalBlock"]:has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton > button,
+[data-testid="stVerticalBlock"]:has(.cutterlab-adjust-prompt)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton > button {
+  background: var(--cl-surface) !important;
+  border: var(--cl-card-border) !important;
+  color: var(--cl-text) !important;
+  font-weight: var(--cl-btn-font-weight) !important;
+  font-size: var(--cl-text-sm) !important;
+  min-height: var(--cl-btn-h-compact) !important;
+  height: auto !important;
+  border-radius: var(--cl-btn-radius) !important;
+  padding: 0 var(--cl-space-3) !important;
   box-shadow: none !important;
+  transition: var(--cl-btn-transition) !important;
+  white-space: normal !important;
+  line-height: 1.35 !important;
 }
-.cutterlab-adjust-prompt [data-testid="stButton"] button:hover {
+[data-testid="stVerticalBlock"]:has(.cutterlab-stage-preview-controls)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton > button:hover,
+[data-testid="stVerticalBlock"]:has(.cutterlab-adjust-prompt)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton > button:hover {
   border-color: var(--cl-accent) !important;
   color: var(--cl-accent) !important;
   background: var(--cl-accent-soft) !important;
@@ -479,7 +704,7 @@ h1 {
 [data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
   [data-testid="stDownloadButton"] > button {
   background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
+  border: var(--cl-card-border) !important;
   color: var(--cl-text) !important;
 }
 /* Resserre l'écart entre « Commander » et « Télécharger » dans le dock bas uniquement. */
@@ -501,17 +726,7 @@ h1 {
   visibility: visible !important;
   opacity: 1 !important;
   width: 100% !important;
-  min-height: var(--cl-btn-h) !important;
-  background: var(--cl-accent) !important;
-  border-color: var(--cl-accent) !important;
-  color: var(--cl-on-accent) !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  .stButton > button[kind="primary"]:hover,
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  .stButton > button[data-testid="baseButton-primary"]:hover {
-  background: var(--cl-accent-hover) !important;
-  border-color: var(--cl-accent-hover) !important;
+  white-space: nowrap !important;
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
   [data-testid="stElementContainer"]:has(.cutterlab-panel-row-actions)
@@ -574,17 +789,9 @@ h1 {
   min-height: var(--cl-btn-h) !important;
   visibility: visible !important;
   opacity: 1 !important;
-  font-size: 0.8125rem !important;
   white-space: normal !important;
   line-height: 1.25 !important;
-  padding: 0.45rem 0.65rem !important;
-}
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  .stButton > button[kind="primary"],
-[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
-  .stButton > button[data-testid="baseButton-primary"] {
-  font-size: 0.875rem !important;
-  white-space: nowrap !important;
+  padding: var(--cl-space-2) var(--cl-space-3) !important;
 }
 [data-testid="stElementContainer"]:has(.cutterlab-stl-download) {
   display: none !important;
@@ -611,7 +818,7 @@ h1 {
 }
 [data-testid="stFileUploader"] {
   border: 1.5px dashed var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) !important;
+  border-radius: var(--cl-radius-md) !important;
   background: var(--cl-surface) !important;
 }
 
@@ -624,83 +831,185 @@ h1 {
 }
 
 /* ── Cartes de contenu ───────────────────────────────────────────────────── */
-.cutterlab-product-card,
-.cutterlab-tool-card {
-  background: var(--cl-surface) !important;
-  border: 1px solid var(--cl-border) !important;
-  border-radius: var(--cl-radius);
-  box-shadow: var(--cl-shadow);
-}
 .cutterlab-step-desktop h3 {
-  font-size: 1.3rem !important;
+  font-size: var(--cl-text-xl) !important;
   font-weight: 700 !important;
   color: var(--cl-text) !important;
-  margin: 0 0 0.2rem 0 !important;
+  margin: 0 0 var(--cl-space-1) 0 !important;
   padding: 0 !important;
+  line-height: var(--cl-line-height-heading) !important;
 }
 .cutterlab-step-sub {
   color: var(--cl-muted) !important;
-  font-size: 0.95rem;
-  margin: 0 0 1.15rem 0;
-  line-height: 1.45;
+  font-size: var(--cl-text-lg);
+  margin: 0 0 var(--cl-space-5) 0;
+  line-height: var(--cl-line-height-tight);
 }
 
-/* ── Boutons : 3 niveaux unifiés ─────────────────────────────────────────── */
+/* ── Boutons — système unifié (Phase 11.2B) ─────────────────────────────── */
+/*
+ * Niveaux :
+ * - primary   : button[kind="primary"] / baseButton-primary
+ * - secondary : button par défaut / baseButton-secondary
+ * - tertiary  : .cutterlab-btn-tertiary (+ .is-active)
+ * - compact   : .cutterlab-adjust-prompt, [data-testid="stColumn"]:has(.sa-back-link)
+ * - reset     : .cutterlab-param-reset (+ --compact)
+ * - nav       : .sa-nav-item-wrap (lien texte, sans cadre)
+ * - card      : .cutterlab-tool-grid (cartes outil)
+ */
+
+/* Base — secondary */
 .stButton > button,
 .stDownloadButton > button,
+.stLinkButton > a,
 [data-testid="stFormSubmitButton"] button,
-[data-testid="baseButton-secondary"] {
+[data-testid="baseButton-secondary"],
+[data-testid="stBaseButton-secondary"] {
   min-height: var(--cl-btn-h) !important;
-  border-radius: var(--cl-radius) !important;
-  font-weight: 600 !important;
-  font-size: 0.95rem !important;
+  height: auto !important;
+  border-radius: var(--cl-btn-radius) !important;
+  font-family: var(--cl-font) !important;
+  font-size: var(--cl-btn-font-size) !important;
+  font-weight: var(--cl-btn-font-weight) !important;
   line-height: 1.3 !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
+  padding: 0 var(--cl-btn-padding-x) !important;
+  border: var(--cl-card-border) !important;
   background: var(--cl-surface) !important;
   color: var(--cl-text) !important;
   box-shadow: none !important;
-  transition: background 0.15s, border-color 0.15s, color 0.15s !important;
+  transition: var(--cl-btn-transition) !important;
 }
 .stButton > button:hover,
 .stDownloadButton > button:hover,
-[data-testid="stFormSubmitButton"] button:hover {
+.stLinkButton > a:hover,
+[data-testid="stFormSubmitButton"] button:hover,
+[data-testid="baseButton-secondary"]:hover,
+[data-testid="stBaseButton-secondary"]:hover {
   background: var(--cl-surface-alt) !important;
   border-color: var(--cl-border-strong) !important;
   color: var(--cl-text) !important;
 }
+
+/* Primary */
 .stButton > button[kind="primary"],
 .stButton > button[data-testid="baseButton-primary"],
-[data-testid="stFormSubmitButton"] button {
+.stButton > button[data-testid="stBaseButton-primary"],
+[data-testid="stFormSubmitButton"] button,
+.stLinkButton > a[kind="primary"],
+[data-testid="stLinkButton"] a[kind="primary"] {
   background: var(--cl-accent) !important;
   border-color: var(--cl-accent) !important;
   color: var(--cl-on-accent) !important;
 }
 .stButton > button[kind="primary"]:hover,
 .stButton > button[data-testid="baseButton-primary"]:hover,
-[data-testid="stFormSubmitButton"] button:hover {
+.stButton > button[data-testid="stBaseButton-primary"]:hover,
+[data-testid="stFormSubmitButton"] button:hover,
+.stLinkButton > a[kind="primary"]:hover,
+[data-testid="stLinkButton"] a[kind="primary"]:hover {
   background: var(--cl-accent-hover) !important;
   border-color: var(--cl-accent-hover) !important;
   color: var(--cl-on-accent) !important;
 }
+
+/* Disabled */
 .stButton > button:disabled,
-.stDownloadButton > button:disabled {
+.stDownloadButton > button:disabled,
+.stLinkButton > a:disabled,
+[data-testid="stFormSubmitButton"] button:disabled {
   opacity: 0.45 !important;
   cursor: not-allowed !important;
 }
 
-/* Tertiaire = secondaire compact, même palette */
+/* Tertiary — secondaire compact */
 .cutterlab-btn-tertiary [data-testid="stButton"] button {
-  min-height: 2.5rem !important;
-  font-size: 0.9rem !important;
-  font-weight: 600 !important;
+  min-height: var(--cl-btn-h-compact) !important;
+  height: auto !important;
+  font-size: var(--cl-btn-font-size) !important;
+  font-weight: var(--cl-btn-font-weight) !important;
+  border-radius: var(--cl-btn-radius) !important;
   background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
+  border: var(--cl-card-border) !important;
   color: var(--cl-text) !important;
+  transition: var(--cl-btn-transition) !important;
 }
 .cutterlab-btn-tertiary.is-active [data-testid="stButton"] button {
   border-color: var(--cl-accent) !important;
   color: var(--cl-accent) !important;
   background: var(--cl-surface) !important;
+}
+
+/* Compact — retour, prompts discrets */
+[data-testid="stColumn"]:has(.sa-back-link) .stButton > button {
+  min-height: var(--cl-btn-h-compact) !important;
+  height: auto !important;
+  width: auto !important;
+  font-size: var(--cl-text-sm) !important;
+  padding: 0 var(--cl-space-3) !important;
+}
+
+/* Reset ↺ — aligné via flex-end sur .cutterlab-param-row */
+[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) {
+  align-items: flex-end !important;
+  gap: var(--cl-space-2) !important;
+}
+[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) > [data-testid="stColumn"]:first-child {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: auto !important;
+}
+[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) > [data-testid="stColumn"]:last-child {
+  flex: 0 0 var(--cl-btn-reset-size) !important;
+  width: var(--cl-btn-reset-size) !important;
+  min-width: var(--cl-btn-reset-size) !important;
+  max-width: var(--cl-btn-reset-size) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
+  align-self: stretch !important;
+}
+[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stSlider"],
+[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stSlider"] > div {
+  width: 100% !important;
+}
+.cutterlab-param-reset [data-testid="stButton"],
+[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row)
+  [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
+  margin: 0 !important;
+  margin-top: 0 !important;
+  width: 100% !important;
+  max-width: var(--cl-btn-reset-size) !important;
+  flex: 0 0 auto !important;
+}
+.cutterlab-param-reset [data-testid="stButton"] button,
+[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row)
+  [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] button {
+  min-height: var(--cl-btn-reset-size) !important;
+  height: var(--cl-btn-reset-size) !important;
+  width: var(--cl-btn-reset-size) !important;
+  min-width: var(--cl-btn-reset-size) !important;
+  max-width: var(--cl-btn-reset-size) !important;
+  padding: 0 !important;
+  font-size: var(--cl-text-lg) !important;
+  line-height: 1 !important;
+  border-radius: var(--cl-btn-radius) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Tunnel principal — validation contour, ajustement, commande */
+[data-testid="stVerticalBlock"]:has(.cl-stage-contour-validation-actions)
+  .stButton > button,
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-footer)
+  .stButton > button,
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
+  .stButton > button,
+[data-testid="stVerticalBlock"]:has(.cutterlab-panel-row-actions)
+  [data-testid="stDownloadButton"] > button {
+  min-height: var(--cl-btn-h) !important;
+  font-size: var(--cl-btn-font-size) !important;
+  border-radius: var(--cl-btn-radius) !important;
 }
 
 /* Marqueurs HTML — spans invisibles (évite les divs ouverts autour des widgets) */
@@ -723,12 +1032,12 @@ h1 {
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-structure-toggle) [data-testid="stWidgetLabel"] p,
 [data-testid="stVerticalBlock"]:has(.cutterlab-structure-toggle) [data-testid="stWidgetLabel"] label {
-  font-size: 0.75rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 500 !important;
   color: var(--cl-muted) !important;
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-structure-toggle) [data-testid="stToggle"] label[data-baseweb="checkbox"] {
-  font-size: 0.82rem;
+  font-size: var(--cl-text-sm);
 }
 
 [data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
@@ -740,7 +1049,7 @@ h1 {
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
   [data-testid="stExpander"] summary {
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 600 !important;
   color: var(--cl-muted) !important;
   padding: 0.35rem 0 !important;
@@ -757,7 +1066,7 @@ h1 {
   [data-testid="stExpanderDetails"] [data-testid="stToggle"] [data-testid="stWidgetLabel"] p,
 [data-testid="stVerticalBlock"]:has(.cutterlab-technical-details-marker)
   [data-testid="stExpanderDetails"] [data-testid="stToggle"] [data-testid="stWidgetLabel"] label {
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 600 !important;
   color: var(--cl-text) !important;
   text-transform: none !important;
@@ -784,7 +1093,7 @@ h1 {
   min-height: 9.5rem;
   box-sizing: border-box;
   border: 1px solid var(--cl-border) !important;
-  border-radius: var(--cl-radius) !important;
+  border-radius: var(--cl-radius-md) !important;
   background: var(--cl-surface) !important;
   box-shadow: var(--cl-shadow);
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -798,10 +1107,12 @@ h1 {
   height: auto !important;
   white-space: pre-line !important;
   line-height: 1.35 !important;
-  font-weight: 700 !important;
-  font-size: 0.82rem !important;
+  font-weight: var(--cl-btn-font-weight) !important;
+  font-size: var(--cl-text-sm) !important;
+  border-radius: var(--cl-btn-radius) !important;
   color: var(--cl-text) !important;
   cursor: pointer !important;
+  transition: var(--cl-btn-transition) !important;
 }
 .cutterlab-tool-grid [data-testid="stButton"] button:hover {
   border-color: var(--cl-accent) !important;
@@ -819,16 +1130,10 @@ h1 {
 .cutterlab-tool-icon { font-size: 1.75rem; line-height: 1; }
 .cutterlab-tool-title {
   font-weight: 700;
-  font-size: 0.88rem;
-  color: var(--cl-text);
   margin: 0;
-  line-height: 1.25;
 }
 .cutterlab-tool-desc {
-  font-size: 0.78rem;
-  color: var(--cl-muted);
   margin: 0;
-  line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -836,7 +1141,7 @@ h1 {
 }
 .cutterlab-tool-badge {
   display: inline-block;
-  font-size: 0.65rem;
+  font-size: var(--cl-text-xs);
   font-weight: 700;
   color: var(--cl-muted);
   text-transform: uppercase;
@@ -849,34 +1154,32 @@ h1 {
 }
 /* ── Import ─────────────────────────────────────────────────────────────── */
 .cutterlab-import-hint {
-  margin: 0 0 0.65rem 0;
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius);
+  margin: 0 0 var(--cl-space-3) 0;
+  padding: var(--cl-notice-padding);
   background: var(--cl-surface-alt);
 }
 .cutterlab-import-hint-title {
-  font-size: 0.6875rem;
+  font-size: var(--cl-text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--cl-muted);
-  margin: 0 0 0.35rem 0;
+  margin: 0 0 var(--cl-space-2) 0;
 }
 .cutterlab-import-hint-list {
   margin: 0;
   padding-left: 1.1rem;
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   color: var(--cl-muted);
-  line-height: 1.45;
+  line-height: var(--cl-line-height-tight);
 }
 .cutterlab-import-hint-list li + li {
-  margin-top: 0.2rem;
+  margin-top: var(--cl-space-1);
 }
 .cutterlab-import-formats {
-  font-size: 0.78rem;
+  font-size: var(--cl-text-sm);
   color: var(--cl-muted);
-  margin: 0.55rem 0 0 0;
+  margin: var(--cl-space-2) 0 0 0;
 }
 
 /* ── Produit & preview ──────────────────────────────────────────────────── */
@@ -884,33 +1187,29 @@ h1 {
   gap: 0.65rem !important;
 }
 .cutterlab-product-card {
-  padding: 1.35rem 1.4rem;
-  margin: 0.5rem 0 0.75rem 0;
+  padding: var(--cl-card-padding) var(--cl-space-5);
+  margin: var(--cl-space-2) 0 var(--cl-space-3) 0;
 }
 .cutterlab-product-card h4 {
-  margin: 0 0 0.85rem 0;
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--cl-text);
+  margin: 0 0 var(--cl-space-3) 0;
 }
 .cutterlab-product-meta {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem 1.25rem;
+  gap: var(--cl-space-3) var(--cl-space-5);
 }
 .cutterlab-product-meta .meta-item {
-  font-size: 0.88rem;
   color: var(--cl-muted);
 }
 .cutterlab-product-meta .meta-item strong {
   display: block;
   color: var(--cl-text);
-  font-size: 1.08rem;
+  font-size: var(--cl-text-lg);
   font-weight: 700;
-  margin-top: 0.2rem;
+  margin-top: var(--cl-space-1);
 }
 .cutterlab-preview-frame {
-  border-radius: var(--cl-radius);
+  border-radius: var(--cl-radius-md);
   overflow: hidden;
   background: var(--cl-surface);
   border: 1px solid var(--cl-border);
@@ -922,7 +1221,7 @@ h1 {
   min-height: 400px !important;
 }
 [data-testid="stColumn"]:has(.cutterlab-crop-focus) [data-testid="stCustomComponentV1"] {
-  border-radius: var(--cl-radius);
+  border-radius: var(--cl-radius-md);
   overflow: hidden;
   border: 1px solid var(--cl-border);
   box-shadow: var(--cl-shadow);
@@ -965,7 +1264,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layou
 [data-testid="stColumn"]:has(.cl-correction-pane--shape) {
   background: var(--cl-surface) !important;
   border: 1px solid var(--cl-border) !important;
-  border-radius: var(--cl-radius) !important;
+  border-radius: var(--cl-radius-md) !important;
   padding: 0.75rem 0.85rem 0.95rem !important;
   box-sizing: border-box !important;
   box-shadow: var(--cl-shadow-card) !important;
@@ -977,7 +1276,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layou
 }
 [data-testid="stColumn"]:has(.cl-correction-pane--photo) [data-testid="stCaptionContainer"] p,
 [data-testid="stColumn"]:has(.cl-correction-pane--shape) [data-testid="stCaptionContainer"] p {
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 700 !important;
   color: var(--cl-text) !important;
   text-transform: none !important;
@@ -1031,9 +1330,9 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layou
 }
 .cl-correction-hint,
 .cl-correction-empty {
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   color: var(--cl-muted);
-  line-height: 1.55;
+  line-height: var(--cl-line-height-body);
   margin: 0;
   padding: 0;
   text-align: left;
@@ -1043,6 +1342,16 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layou
 }
 .cl-correction-empty {
   text-align: left;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-mobile-pane) {
+  background: var(--cl-surface) !important;
+  border: 1px solid var(--cl-border) !important;
+  border-radius: var(--cl-radius-md) !important;
+  padding: 0.75rem 0.85rem 0.95rem !important;
+  margin: 0 0 0.75rem 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  box-shadow: var(--cl-shadow-card) !important;
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layout)
   > [data-testid="stVerticalBlock"] {
@@ -1064,8 +1373,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-layou
 [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
   [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"]) {
   width: 100% !important;
-  align-items: center !important;
-  gap: 0.5rem !important;
+  align-items: flex-end !important;
+  gap: var(--cl-space-2) !important;
 }
 html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
   [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
@@ -1078,10 +1387,13 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissa
 html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage)
   [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
   > [data-testid="stColumn"]:last-child {
-  flex: 0 0 2.5rem !important;
-  width: 2.5rem !important;
-  min-width: 2.5rem !important;
-  max-width: 2.5rem !important;
+  flex: 0 0 var(--cl-btn-reset-size) !important;
+  width: var(--cl-btn-reset-size) !important;
+  min-width: var(--cl-btn-reset-size) !important;
+  max-width: var(--cl-btn-reset-size) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stSlider"],
 [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stSlider"] > div,
@@ -1091,7 +1403,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissa
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stWidgetLabel"] p,
 [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissage) [data-testid="stWidgetLabel"] label {
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 600 !important;
   color: var(--cl-text) !important;
   text-transform: none !important;
@@ -1109,46 +1421,6 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissa
   padding: 0 !important;
 }
 
-.cutterlab-param-reset [data-testid="stButton"],
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
-  margin-top: 1.85rem;
-  width: auto !important;
-  max-width: 2.5rem !important;
-  flex: 0 0 auto !important;
-}
-.cutterlab-param-reset--compact [data-testid="stButton"],
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
-  margin-top: 0.15rem;
-}
-.cutterlab-param-reset [data-testid="stButton"] button,
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] button {
-  min-height: 2rem !important;
-  height: 2rem !important;
-  width: 2.25rem !important;
-  min-width: 2.25rem !important;
-  max-width: 2.25rem !important;
-  padding: 0 !important;
-  font-size: 0.95rem !important;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) {
-  align-items: flex-end !important;
-  gap: 0.35rem !important;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) > [data-testid="stColumn"]:first-child {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-  width: auto !important;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) > [data-testid="stColumn"]:last-child {
-  flex: 0 0 2.25rem !important;
-  width: 2.25rem !important;
-  min-width: 2.25rem !important;
-  max-width: 2.25rem !important;
-}
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stSlider"],
-[data-testid="stHorizontalBlock"]:has(.cutterlab-param-row) [data-testid="stSlider"] > div {
-  width: 100% !important;
-}
 [data-testid="stElementContainer"]:has(.cutterlab-param-row),
 [data-testid="stElementContainer"]:has(.cutterlab-param-reset) {
   height: 0 !important;
@@ -1161,7 +1433,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissa
   padding: 0.75rem;
   background: var(--cl-surface);
   border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius);
+  border-radius: var(--cl-radius-md);
   box-shadow: var(--cl-shadow);
   display: flex;
   align-items: center;
@@ -1192,13 +1464,100 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissa
   box-shadow: 0 0 0 1px var(--cl-accent) !important;
 }
 
-/* ── Alertes Streamlit ──────────────────────────────────────────────────── */
-[data-testid="stAlert"] {
-  border-radius: var(--cl-radius) !important;
-  border: 1px solid var(--cl-border) !important;
+/* ── Alertes Streamlit (st.error / st.success / st.warning / st.info) ─── */
+[data-testid="stAlert"],
+[data-testid="stNotification"],
+[data-testid="stSuccess"],
+[data-testid="stException"],
+[data-testid="stWarning"],
+[data-testid="stInfo"] {
+  border-radius: var(--cl-notice-radius) !important;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: var(--cl-space-2) 0 !important;
+  font-size: var(--cl-text-sm) !important;
+  line-height: var(--cl-line-height-tight) !important;
 }
-[data-testid="stAlert"] p, [data-testid="stAlert"] div {
-  color: var(--cl-text) !important;
+[data-testid="stAlert"] > div,
+[data-testid="stNotification"] > div,
+[data-testid="stSuccess"] > div,
+[data-testid="stException"] > div,
+[data-testid="stWarning"] > div,
+[data-testid="stInfo"] > div,
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"],
+[data-testid="stNotification"] [data-testid="stMarkdownContainer"],
+[data-testid="stSuccess"] [data-testid="stMarkdownContainer"],
+[data-testid="stException"] [data-testid="stMarkdownContainer"],
+[data-testid="stWarning"] [data-testid="stMarkdownContainer"],
+[data-testid="stInfo"] [data-testid="stMarkdownContainer"] {
+  border-radius: var(--cl-notice-radius) !important;
+  border: 1px solid var(--cl-alert-info-border) !important;
+  background: var(--cl-alert-info-bg) !important;
+  padding: var(--cl-notice-padding) !important;
+  color: var(--cl-alert-info-text) !important;
+  font-size: var(--cl-text-sm) !important;
+  line-height: var(--cl-line-height-tight) !important;
+  box-shadow: none !important;
+}
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] div,
+[data-testid="stNotification"] p,
+[data-testid="stNotification"] div,
+[data-testid="stSuccess"] p,
+[data-testid="stSuccess"] div,
+[data-testid="stException"] p,
+[data-testid="stException"] div,
+[data-testid="stWarning"] p,
+[data-testid="stWarning"] div,
+[data-testid="stInfo"] p,
+[data-testid="stInfo"] div {
+  color: inherit !important;
+  font-size: inherit !important;
+}
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"]) > div,
+[data-testid="stNotification"]:has([data-testid="stIconMaterial"]) > div,
+[data-testid="stSuccess"] > div,
+[data-testid="stException"] > div,
+[data-testid="stWarning"] > div {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: var(--cl-space-2) !important;
+}
+/* Succès */
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"][aria-label*="check"]),
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"][aria-label*="Check"]),
+[data-testid="stNotification"]:has([data-testid="stIconMaterial"][aria-label*="check"]) > div,
+[data-testid="stNotification"]:has([data-testid="stIconMaterial"][aria-label*="Check"]) > div,
+div[data-testid="stAlert"][kind="success"] > div,
+[data-testid="stAlert"][data-baseweb="notification"][kind="positive"] > div,
+[data-testid="stSuccess"] > div {
+  background: var(--cl-alert-success-bg) !important;
+  border-color: var(--cl-alert-success-border) !important;
+  color: var(--cl-alert-success-text) !important;
+}
+/* Erreur */
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"][aria-label*="error"]),
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"][aria-label*="Error"]),
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"][aria-label*="close"]),
+[data-testid="stNotification"]:has([data-testid="stIconMaterial"][aria-label*="error"]) > div,
+div[data-testid="stAlert"][kind="error"] > div,
+[data-testid="stAlert"][data-baseweb="notification"][kind="negative"] > div,
+[data-testid="stException"] > div {
+  background: var(--cl-alert-error-bg) !important;
+  border-color: var(--cl-alert-error-border) !important;
+  color: var(--cl-alert-error-text) !important;
+}
+/* Avertissement */
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"][aria-label*="warning"]),
+[data-testid="stAlert"]:has([data-testid="stIconMaterial"][aria-label*="Warning"]),
+[data-testid="stNotification"]:has([data-testid="stIconMaterial"][aria-label*="warning"]) > div,
+div[data-testid="stAlert"][kind="warning"] > div,
+[data-testid="stAlert"][data-baseweb="notification"][kind="warning"] > div,
+[data-testid="stWarning"] > div {
+  background: var(--cl-alert-warning-bg) !important;
+  border-color: var(--cl-alert-warning-border) !important;
+  color: var(--cl-alert-warning-text) !important;
 }
 
 /* Feedback flottant — désactivé (déplacé dans le footer) */
@@ -1210,19 +1569,16 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.cutterlab-correction-lissa
 @media (max-width: 768px) {
   :root { --cl-page-gutter: 1rem; }
   [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stButton > button,
-  [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stDownloadButton > button {
+  [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stDownloadButton > button,
+  [data-testid="stVerticalBlock"]:not(:has(.cl-topnav)) .stLinkButton > a {
     width: 100% !important;
+    min-height: var(--cl-btn-h) !important;
   }
   [data-testid="stHorizontalBlock"]:has(.cutterlab-param-row)
     [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] > button {
-    width: 2.25rem !important;
-    min-width: 2.25rem !important;
-    max-width: 2.25rem !important;
-  }
-  .cutterlab-param-reset [data-testid="stButton"],
-  [data-testid="stHorizontalBlock"]:has(.cutterlab-param-row)
-    [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
-    margin-top: 1.55rem;
+    width: var(--cl-btn-reset-size) !important;
+    min-width: var(--cl-btn-reset-size) !important;
+    max-width: var(--cl-btn-reset-size) !important;
   }
 }
 @media (max-width: 959px) {
@@ -1250,17 +1606,45 @@ def modern_shell_css() -> str:
 /* ── Layout global ─────────────────────────────────────────────────────── */
 .stApp {
   overflow-x: clip !important;
+  min-height: var(--cl-shell-min-height) !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+[data-testid="stAppViewContainer"],
+[data-testid="stAppViewContainer"] > section,
+[data-testid="stAppViewContainer"] > section > div {
+  min-height: var(--cl-shell-min-height) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  transform: none !important;
+  filter: none !important;
+}
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {
+  position: relative !important;
+  z-index: var(--cl-z-content) !important;
+  min-height: var(--cl-shell-min-height) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
 }
 .block-container {
   max-width: var(--cl-page-max) !important;
   margin-left: auto !important;
   margin-right: auto !important;
   padding-top: 0 !important;
-  padding-bottom: calc(2.5rem + var(--cl-footer-h)) !important;
+  padding-bottom: 0 !important;
   padding-left: var(--cl-page-gutter) !important;
   padding-right: var(--cl-page-gutter) !important;
   position: relative !important;
   z-index: var(--cl-z-content) !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: var(--cl-shell-min-height) !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 [data-testid="stAppViewContainer"],
 [data-testid="stMain"],
@@ -1268,13 +1652,48 @@ def modern_shell_css() -> str:
   position: relative !important;
   z-index: var(--cl-z-content) !important;
 }
-.block-container:has(.cutterlab-panel-row) {
-  padding-bottom: calc(13rem + var(--cl-footer-h)) !important;
+/* Clearance footer — marqueur shell = espace réservé (pas de padding sous footer) */
+[data-testid="stElementContainer"]:has(.cl-page-shell),
+.cl-page-shell {
+  display: block !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: var(--cl-page-clearance) !important;
+  min-height: var(--cl-page-clearance) !important;
+  max-height: var(--cl-page-clearance) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
 }
-.block-container:has(.cutterlab-bottom-control-panel) {
-  padding-bottom: calc(13rem + var(--cl-footer-h)) !important;
+.block-container:has(.cl-page-shell--with-dock)
+  [data-testid="stElementContainer"]:has(.cl-page-shell),
+.block-container:has(.cl-page-shell--with-dock) .cl-page-shell {
+  height: var(--cl-page-clearance-dock) !important;
+  min-height: var(--cl-page-clearance-dock) !important;
+  max-height: var(--cl-page-clearance-dock) !important;
 }
-[data-testid="stVerticalBlock"] { gap: 0.35rem !important; }
+.block-container:has(.cl-page-shell--with-adjust):not(:has(.cl-page-shell--with-dock))
+  [data-testid="stElementContainer"]:has(.cl-page-shell),
+.block-container:has(.cl-page-shell--with-adjust):not(:has(.cl-page-shell--with-dock))
+  .cl-page-shell {
+  height: var(--cl-page-clearance-adjust) !important;
+  min-height: var(--cl-page-clearance-adjust) !important;
+  max-height: var(--cl-page-clearance-adjust) !important;
+}
+@media (max-width: 768px) {
+  .block-container:has(.cl-page-shell--with-adjust):not(:has(.cl-page-shell--with-dock))
+    [data-testid="stElementContainer"]:has(.cl-page-shell),
+  .block-container:has(.cl-page-shell--with-adjust):not(:has(.cl-page-shell--with-dock))
+    .cl-page-shell {
+    height: var(--cl-page-clearance-adjust-mobile) !important;
+    min-height: var(--cl-page-clearance-adjust-mobile) !important;
+    max-height: var(--cl-page-clearance-adjust-mobile) !important;
+  }
+}
+/* gap vertical — défini une seule fois dans theme_css() via --cl-space-2 */
 
 /* ── Header ────────────────────────────────────────────────────────────── */
 [data-testid="stVerticalBlock"]:has(.cl-topnav) {
@@ -1289,7 +1708,6 @@ def modern_shell_css() -> str:
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--cl-border) !important;
   --cl-header-logo-h: clamp(2rem, 4.5vw, 2.875rem);
-  --cl-header-nav-size: 0.9375rem;
 }
 [data-testid="stVerticalBlock"]:has(.cl-topnav)
   > [data-testid="stLayoutWrapper"]
@@ -1461,7 +1879,7 @@ def modern_shell_css() -> str:
   overflow: hidden !important;
 }
 .sa-nav-item {
-  font-size: var(--cl-header-nav-size, 0.9375rem);
+  font-size: var(--cl-header-nav-size);
   font-weight: 500;
   color: var(--cl-muted);
   line-height: 1;
@@ -1480,7 +1898,7 @@ def modern_shell_css() -> str:
   padding: 0 !important;
   margin: 0 !important;
   line-height: 1 !important;
-  font-size: var(--cl-header-nav-size, 0.9375rem) !important;
+  font-size: var(--cl-header-nav-size) !important;
   white-space: nowrap;
 }
 [data-testid="stColumn"]:has(.sa-nav-item-wrap) [data-testid="stElementContainer"]:has(.sa-nav-item),
@@ -1510,7 +1928,7 @@ def modern_shell_css() -> str:
   border: none !important;
   box-shadow: none !important;
   color: var(--cl-muted) !important;
-  font-size: var(--cl-header-nav-size, 0.9375rem) !important;
+  font-size: var(--cl-header-nav-size) !important;
   font-weight: 500 !important;
   line-height: 1 !important;
   min-height: 0 !important;
@@ -1633,37 +2051,32 @@ def modern_shell_css() -> str:
 
 /* ── Page Créer & grilles produit ──────────────────────────────────────── */
 .sa-mvp-banner {
-  margin: 0.25rem 0 1.25rem;
+  margin: var(--cl-space-1) 0 var(--cl-space-5);
   max-width: 44rem;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.8125rem;
   font-weight: 500;
-  line-height: 1.45;
-  color: var(--cl-muted);
-  background: var(--cl-accent-soft);
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-sm);
 }
 .sa-mvp-steps {
-  margin: 0 0 1.15rem;
-  max-width: 52rem;
+  margin: 0 0 var(--cl-space-5);
+  max-width: 100%;
+  width: 100%;
 }
 .sa-mvp-steps-list {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 0.35rem 0.65rem;
+  gap: var(--cl-space-2) var(--cl-space-3);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .sa-mvp-step {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.75rem;
-  line-height: 1.35;
+  align-items: flex-start;
+  gap: var(--cl-space-2);
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-tight);
   color: var(--cl-muted);
+  min-width: 0;
 }
 .sa-mvp-step-num {
   display: inline-flex;
@@ -1671,8 +2084,9 @@ def modern_shell_css() -> str:
   justify-content: center;
   width: 1.35rem;
   height: 1.35rem;
+  margin-top: 0.05rem;
   border-radius: 50%;
-  font-size: 0.6875rem;
+  font-size: var(--cl-text-xs);
   font-weight: 600;
   border: 1px solid var(--cl-border);
   background: var(--cl-surface);
@@ -1680,6 +2094,7 @@ def modern_shell_css() -> str:
 }
 .sa-mvp-step-label {
   max-width: 11rem;
+  min-width: 0;
 }
 .sa-mvp-step.is-active {
   color: var(--cl-text);
@@ -1695,12 +2110,35 @@ def modern_shell_css() -> str:
   border-color: var(--cl-border);
 }
 .sa-mvp-steps--vertical .sa-mvp-steps-list {
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.3rem;
 }
+/* Desktop — 5 étapes sur une seule ligne */
+@media (min-width: 641px) {
+  .sa-mvp-steps:not(.sa-mvp-steps--vertical) .sa-mvp-steps-list {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--cl-space-2) var(--cl-space-1);
+  }
+  .sa-mvp-step-label {
+    max-width: none;
+  }
+}
+@media (min-width: 641px) and (max-width: 960px) {
+  .sa-mvp-steps:not(.sa-mvp-steps--vertical) .sa-mvp-step {
+    font-size: var(--cl-text-xs);
+    gap: var(--cl-space-1);
+  }
+  .sa-mvp-steps:not(.sa-mvp-steps--vertical) .sa-mvp-steps-list {
+    gap: var(--cl-space-1) 0.35rem;
+  }
+}
 @media (max-width: 640px) {
   .sa-mvp-steps:not(.sa-mvp-steps--vertical) .sa-mvp-steps-list {
+    display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 0.3rem;
@@ -1710,20 +2148,20 @@ def modern_shell_css() -> str:
   }
 }
 .sa-page-head {
-  margin: 1.5rem 0 1.25rem;
+  margin: var(--cl-space-6) 0 var(--cl-space-5);
   max-width: 44rem;
 }
 .sa-page-head h1 {
-  font-size: 2.25rem !important;
+  font-size: clamp(1.75rem, 4vw + 0.5rem, 2.25rem) !important;
   font-weight: 800 !important;
   letter-spacing: -0.03em !important;
-  line-height: 1.15 !important;
-  margin: 0 0 0.85rem 0 !important;
+  line-height: var(--cl-line-height-heading) !important;
+  margin: 0 0 var(--cl-space-3) 0 !important;
   padding: 0 !important;
 }
 .sa-lead {
-  font-size: 1rem;
-  line-height: 1.65;
+  font-size: var(--cl-text-lg);
+  line-height: var(--cl-line-height-body);
   color: var(--cl-muted);
   margin: 0;
 }
@@ -1731,25 +2169,23 @@ def modern_shell_css() -> str:
   white-space: nowrap;
 }
 .sa-create-how-it-works {
-  margin: 0 0 1.35rem;
+  margin: 0 0 var(--cl-section-gap);
   max-width: 44rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-sm);
   background: color-mix(in srgb, var(--cl-surface) 92%, var(--cl-muted) 8%);
+  overflow: hidden;
 }
 .sa-create-how-it-works-title {
-  font-size: 0.875rem;
+  font-size: var(--cl-text-md);
   font-weight: 600;
   color: var(--cl-text);
-  margin: 0 0 0.45rem;
-  line-height: 1.35;
+  margin: 0 0 var(--cl-space-2);
+  line-height: var(--cl-line-height-tight);
 }
 .sa-create-how-it-works-steps {
   margin: 0;
   padding-left: 1.2rem;
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-body);
   color: var(--cl-muted);
 }
 .sa-create-how-it-works-steps li {
@@ -1761,27 +2197,27 @@ def modern_shell_css() -> str:
   font-weight: 500;
 }
 .sa-create-tools-available-label {
-  margin: 0 0 0.85rem;
-  font-size: 0.9375rem;
+  margin: 0 0 var(--cl-space-3);
+  font-size: var(--cl-text-md);
   font-weight: 600;
   color: var(--cl-text);
-  line-height: 1.35;
+  line-height: var(--cl-line-height-tight);
 }
 .sa-shop-category {
   margin: 1.75rem 0 0;
 }
 .sa-shop-category-title {
-  font-size: 1.0625rem;
+  font-size: var(--cl-text-xl);
   font-weight: 700;
-  margin: 0 0 0.35rem;
+  margin: 0 0 var(--cl-space-2);
   color: var(--cl-text);
-  line-height: 1.3;
+  line-height: var(--cl-line-height-tight);
 }
 .sa-shop-category-lead {
-  font-size: 0.875rem;
+  font-size: var(--cl-text-md);
   color: var(--cl-muted);
-  margin: 0 0 0.85rem;
-  line-height: 1.5;
+  margin: 0 0 var(--cl-space-3);
+  line-height: var(--cl-line-height-body);
 }
 .sa-shop-page-head {
   margin-bottom: 0.35rem;
@@ -1823,13 +2259,14 @@ def modern_shell_css() -> str:
 }
 [data-testid="stColumn"]:has(.sa-platform-card-slot)
   [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stButton) .stButton,
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton > button,
 [data-testid="stColumn"]:has(.sa-platform-card-slot)
   [data-testid="stElementContainer"]:has(.sa-product-card-slot)
-  + [data-testid="stElementContainer"]:has(.stLinkButton) .stLinkButton {
+  + [data-testid="stElementContainer"]:has(.stLinkButton) .stLinkButton > a {
   width: 100% !important;
-  height: auto !important;
-  margin: 0 !important;
+  min-height: var(--cl-btn-h) !important;
+  border-radius: var(--cl-btn-radius) !important;
+  font-size: var(--cl-btn-font-size) !important;
 }
 [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) .sa-platform-card,
 [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) .sa-platform-card,
@@ -1837,6 +2274,51 @@ def modern_shell_css() -> str:
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-platform-card {
   pointer-events: auto !important;
   cursor: default !important;
+}
+
+/* Cartes exemples — bouton « Essayer » visible sous la carte */
+[data-testid="stColumn"]:has(.sa-example-card) > [data-testid="stVerticalBlock"] {
+  gap: var(--cl-space-2) !important;
+  min-height: 0 !important;
+}
+[data-testid="stColumn"]:has(.sa-example-card)
+  [data-testid="stElementContainer"]:has(.sa-example-card) {
+  height: var(--cl-platform-card-body-h) !important;
+  min-height: var(--cl-platform-card-body-h) !important;
+  max-height: var(--cl-platform-card-body-h) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stColumn"]:has(.sa-example-card)
+  [data-testid="stElementContainer"]:has(.sa-example-card)
+  + [data-testid="stElementContainer"]:has(.stButton) {
+  position: static !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: var(--cl-space-1) 0 0 0 !important;
+  padding: 0 !important;
+}
+[data-testid="stColumn"]:has(.sa-example-card)
+  [data-testid="stElementContainer"]:has(.sa-example-card)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton > button {
+  width: 100% !important;
+  min-height: var(--cl-btn-h) !important;
+  border-radius: var(--cl-btn-radius) !important;
+  font-size: var(--cl-btn-font-size) !important;
+  font-weight: var(--cl-btn-font-weight) !important;
+  background: var(--cl-surface) !important;
+  border: var(--cl-card-border) !important;
+  color: var(--cl-text) !important;
+}
+[data-testid="stColumn"]:has(.sa-example-card)
+  [data-testid="stElementContainer"]:has(.sa-example-card)
+  + [data-testid="stElementContainer"]:has(.stButton) .stButton > button:hover {
+  background: var(--cl-surface-alt) !important;
+  border-color: var(--cl-border-strong) !important;
+}
+.sa-product-card--action .sa-product-action-hint {
+  display: none !important;
 }
 
 /* ── Grilles produit — colonnes égales, cartes HTML ─────────────────────── */
@@ -1848,7 +2330,7 @@ def modern_shell_css() -> str:
 [data-testid="stVerticalBlock"]:has(.sa-shop-grid) > [data-testid="stHorizontalBlock"],
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
 [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [data-testid="stHorizontalBlock"] {
-  gap: 0.875rem !important;
+  gap: var(--cl-grid-gap) !important;
   align-items: stretch !important;
   width: 100% !important;
   flex-wrap: nowrap !important;
@@ -1887,7 +2369,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 [data-testid="stVerticalBlock"]:has(.sa-create-tools-available) .sa-product-card,
 [data-testid="stVerticalBlock"]:has(.sa-create-tools-soon) .sa-product-card,
 [data-testid="stVerticalBlock"]:has(.sa-shop-grid) .sa-product-card,
-[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card {
+[data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) .sa-product-card,
+[data-testid="stColumn"]:has(.sa-example-card) .sa-product-card {
   height: var(--cl-platform-card-body-h) !important;
   min-height: var(--cl-platform-card-body-h) !important;
   max-height: var(--cl-platform-card-body-h) !important;
@@ -1895,21 +2378,13 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) !important;
-  background: var(--cl-surface) !important;
-  box-shadow: var(--cl-shadow-card) !important;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s !important;
   margin: 0 !important;
   pointer-events: none !important;
 }
 .sa-product-card {
   position: relative;
-  border: 1.5px solid var(--cl-border-strong);
-  border-radius: var(--cl-radius);
   overflow: hidden;
-  background: var(--cl-surface);
-  box-shadow: var(--cl-shadow-card);
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .sa-product-visual {
@@ -1929,7 +2404,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 .sa-product-card--soon,
 .sa-platform-card--soon {
   background: var(--cl-surface);
-  border: 1.5px solid var(--cl-border-strong);
+  border: var(--cl-card-border);
   border-style: solid;
   cursor: default;
   box-shadow: var(--cl-shadow-card);
@@ -1945,10 +2420,10 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 .sa-product-soon-badge {
   position: absolute;
-  top: 0.45rem;
-  right: 0.45rem;
+  top: var(--cl-space-2);
+  right: var(--cl-space-2);
   z-index: 1;
-  font-size: 0.625rem;
+  font-size: var(--cl-text-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1963,7 +2438,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   margin: 0.35rem 0 0;
   padding: 0.55rem 0.65rem;
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   font-weight: 500;
   color: var(--cl-muted);
   line-height: 1.35;
@@ -1976,7 +2451,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 .sa-create-tools-soon-label {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2011,19 +2486,12 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   height: 5.75rem;
 }
 .sa-product-title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--cl-text);
   margin: 0;
-  padding: 0.55rem 0.85rem 0.2rem;
-  line-height: 1.3;
+  padding: var(--cl-space-2) var(--cl-space-3) var(--cl-space-1);
 }
 .sa-product-desc {
-  font-size: 0.78rem;
-  color: var(--cl-muted);
   margin: 0;
-  padding: 0 0.85rem 0.75rem;
-  line-height: 1.4;
+  padding: 0 var(--cl-space-3) var(--cl-space-3);
 }
 
 @media (max-width: 768px) {
@@ -2054,23 +2522,18 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 
 /* Section exemples (accueil) */
 .sa-home-examples {
-  margin-top: 3rem;
-  padding-top: 2rem;
+  margin-top: var(--cl-space-8);
+  padding-top: var(--cl-space-8);
   border-top: 1px solid var(--cl-border);
 }
 .sa-home-section-title {
-  font-size: 1.125rem;
-  font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--cl-text);
-  margin: 0 0 0.35rem;
-  line-height: 1.3;
+  margin: 0 0 var(--cl-space-2);
 }
 .sa-home-section-lead {
-  font-size: 0.875rem;
-  line-height: 1.55;
+  line-height: var(--cl-line-height-body);
   color: var(--cl-muted);
-  margin: 0 0 1.25rem;
+  margin: 0 0 var(--cl-section-gap);
 }
 
 /* ── Mode création ─────────────────────────────────────────────────────── */
@@ -2092,13 +2555,13 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   opacity: 0.72;
 }
 .sa-topnav-back-hint {
-  font-size: 0.875rem;
+  font-size: var(--cl-text-md);
   font-weight: 500;
   color: var(--cl-muted);
   white-space: nowrap;
 }
 .sa-topnav-tool-sep {
-  font-size: 0.875rem;
+  font-size: var(--cl-text-md);
   font-weight: 500;
   color: var(--cl-border-strong);
 }
@@ -2128,8 +2591,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage) {
   width: 100% !important;
   max-width: var(--cl-workspace-max) !important;
-  padding: 1.25rem 1.25rem 1rem !important;
-  margin: 0.25rem 0 0 0 !important;
+  padding: var(--cl-stage-padding) var(--cl-stage-padding) var(--cl-space-4) !important;
+  margin: var(--cl-space-1) 0 0 0 !important;
   min-height: 45vh !important;
   display: flex !important;
   flex-direction: column !important;
@@ -2139,17 +2602,38 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload)) {
   background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) var(--cl-radius) 0 0 !important;
+  border: var(--cl-card-border) !important;
+  border-radius: var(--cl-radius-md) var(--cl-radius-md) 0 0 !important;
   border-bottom: none !important;
   box-shadow: none !important;
   margin-bottom: 0 !important;
+  overflow: hidden !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload))
   + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer),
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload))
   + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
   margin-top: 0 !important;
+}
+/* Scène seule — fermer le cadre quand pas de dock ni tiroir en dessous */
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload)):not(
+  :has(+ [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+):not(
+  :has(+ [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+) {
+  border-radius: var(--cl-radius-md) !important;
+  border-bottom: 1.5px solid var(--cl-border-strong) !important;
+  box-shadow: var(--cl-shadow-card) !important;
+  margin-bottom: 0.85rem !important;
+}
+/* Tiroir seul — fermer le bas quand pas de dock */
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer):not(
+  :has(+ [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+) {
+  border-radius: 0 0 var(--cl-radius-md) var(--cl-radius-md) !important;
+  border-bottom: 1.5px solid var(--cl-border-strong) !important;
+  box-shadow: var(--cl-shadow-card) !important;
+  margin-bottom: 0.85rem !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
   + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
@@ -2170,8 +2654,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   max-width: 28rem !important;
   width: calc(100% - 1rem) !important;
   margin: 0 auto !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) !important;
+  border: var(--cl-card-border) !important;
+  border-radius: var(--cl-radius-md) !important;
   background: var(--cl-surface) !important;
   box-shadow: var(--cl-shadow-card) !important;
   overflow: hidden !important;
@@ -2207,28 +2691,28 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 .cl-stage-upload-head {
   text-align: center;
   margin: 0;
-  padding: 1.5rem 1.5rem 1.25rem;
+  padding: var(--cl-space-6) var(--cl-space-6) var(--cl-space-5);
   background: var(--cl-visual-gradient);
   border-bottom: 1px solid var(--cl-border);
 }
 .cl-stage-upload-title {
-  font-size: 1.125rem;
+  font-size: var(--cl-text-xl);
   font-weight: 700;
-  margin: 0 0 0.35rem;
+  margin: 0 0 var(--cl-space-2);
   letter-spacing: -0.01em;
   color: var(--cl-text);
 }
 .cl-stage-upload-lead {
-  font-size: 0.875rem;
+  font-size: var(--cl-text-md);
   color: var(--cl-muted);
-  line-height: 1.5;
+  line-height: var(--cl-line-height-body);
   margin: 0;
 }
 .cl-stage-upload-formats {
   display: inline-block;
-  margin: 0.65rem 0 0;
-  padding: 0.2rem 0.55rem;
-  font-size: 0.75rem;
+  margin: var(--cl-space-3) 0 0;
+  padding: var(--cl-space-1) var(--cl-space-2);
+  font-size: var(--cl-text-xs);
   font-weight: 600;
   color: var(--cl-muted);
   letter-spacing: 0.02em;
@@ -2238,13 +2722,13 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
   [data-testid="stElementContainer"]:has([data-testid="stFileUploader"]) {
-  padding: 1rem 1.35rem 0.85rem !important;
+  padding: var(--cl-space-4) var(--cl-space-5) var(--cl-space-3) !important;
   margin: 0 !important;
   background: var(--cl-surface) !important;
 }
 .cl-stage-upload-foot {
   margin: 0;
-  padding: 0.85rem 1.35rem 1.15rem;
+  padding: var(--cl-space-3) var(--cl-space-5) var(--cl-space-4);
   border-top: 1px solid var(--cl-border);
   background: var(--cl-bg-soft);
 }
@@ -2255,7 +2739,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 .cl-stage-upload-tips {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   color: var(--cl-muted);
 }
 .cl-stage-upload-tips summary {
@@ -2265,22 +2749,23 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   list-style: none;
   user-select: none;
   padding: 0.1rem 0;
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
 }
 .cl-stage-upload-tips summary::-webkit-details-marker {
   display: none;
 }
 .cl-stage-upload-tips summary::before {
   content: "▸ ";
-  font-size: 0.75rem;
+  font-size: var(--cl-text-xs);
 }
 .cl-stage-upload-tips[open] summary::before {
   content: "▾ ";
 }
 .cl-stage-upload-tips .cutterlab-import-hint-list {
-  margin: 0.45rem 0 0;
+  margin: var(--cl-space-2) 0 0;
   padding-left: 1.1rem;
-  line-height: 1.5;
+  line-height: var(--cl-line-height-body);
+  font-size: var(--cl-text-sm);
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
   [data-testid="stFileUploader"] {
@@ -2311,7 +2796,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   content: "Glissez un fichier ici ou choisissez-le ci-dessous";
   display: block;
   text-align: center;
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   font-weight: 600;
   color: var(--cl-text);
   line-height: 1.45;
@@ -2350,19 +2835,19 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   align-items: center !important;
   justify-content: center !important;
   width: 100% !important;
-  min-height: 2.75rem !important;
+  min-height: var(--cl-btn-h) !important;
   margin: 0 !important;
-  padding: 0 1rem !important;
-  font-weight: 600 !important;
+  padding: 0 var(--cl-btn-padding-x) !important;
+  font-weight: var(--cl-btn-font-weight) !important;
   font-size: 0 !important;
   font-family: var(--cl-font) !important;
   background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius-sm) !important;
+  border: var(--cl-card-border) !important;
+  border-radius: var(--cl-btn-radius) !important;
   color: var(--cl-text) !important;
   box-shadow: none !important;
   text-align: center !important;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+  transition: var(--cl-btn-transition) !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
   [data-testid="stFileUploader"] button > div,
@@ -2380,9 +2865,9 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   content: "Choisir un fichier";
   display: block;
   width: 100%;
-  font-size: 0.9rem !important;
+  font-size: var(--cl-btn-font-size) !important;
   line-height: 1.3 !important;
-  font-weight: 600 !important;
+  font-weight: var(--cl-btn-font-weight) !important;
   text-align: center !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
@@ -2429,7 +2914,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   [data-testid="stToggle"] [data-testid="stWidgetLabel"] p,
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
   [data-testid="stToggle"] [data-testid="stWidgetLabel"] label {
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 600 !important;
   color: var(--cl-text) !important;
   text-transform: none !important;
@@ -2439,37 +2924,10 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
   + [data-testid="stElementContainer"] .stButton button,
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
-  + [data-testid="stElementContainer"] .stButton [data-testid="stBaseButton-secondary"],
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
-  + [data-testid="stElementContainer"] .stButton [data-testid="baseButton-secondary"],
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
   [data-testid="stColumn"] .stButton button,
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stColumn"] .stButton [data-testid="stBaseButton-secondary"],
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stElementContainer"]:has(.stButton) .stButton button,
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stElementContainer"]:has(.stButton) .stButton [data-testid="stBaseButton-secondary"] {
+  [data-testid="stElementContainer"]:has(.stButton) .stButton button {
   width: 100% !important;
-  min-height: 2.5rem !important;
-  background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  color: var(--cl-text) !important;
-  font-weight: 600 !important;
-  font-size: 0.8125rem !important;
-  box-shadow: none !important;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
-  + [data-testid="stElementContainer"] .stButton button:hover,
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stColumn"] .stButton button:hover,
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cutterlab-stage-preview-controls)
-  [data-testid="stElementContainer"]:has(.stButton) .stButton button:hover {
-  border-color: var(--cl-text) !important;
-  background: var(--cl-bg-soft) !important;
 }
 .cl-stage-empty-wrap {
   width: 100%;
@@ -2492,16 +2950,16 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   justify-content: center;
 }
 .cl-stage-empty-title {
-  font-size: 1.125rem;
+  font-size: var(--cl-text-xl);
   font-weight: 700;
-  margin: 0 0 0.35rem;
+  margin: 0 0 var(--cl-space-2);
   text-align: center;
   letter-spacing: -0.01em;
 }
 .cl-stage-empty-desc {
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   color: var(--cl-muted);
-  line-height: 1.5;
+  line-height: var(--cl-line-height-body);
   margin: 0 auto;
   text-align: center;
   max-width: 22rem;
@@ -2509,76 +2967,44 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 .cutterlab-stage-hint {
   text-align: center;
   color: var(--cl-muted);
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   font-weight: 500;
   margin: 0;
-  line-height: 1.5;
+  line-height: var(--cl-line-height-tight);
 }
 .cl-stage-preview-ready {
   max-width: 32rem;
-  margin: 0 auto 0.85rem;
-  padding: 0.45rem 0.65rem;
+  margin: 0 auto var(--cl-space-3);
   text-align: center;
-  font-size: 0.8125rem;
   font-weight: 500;
-  line-height: 1.5;
-  color: var(--cl-muted);
-  background: var(--cl-accent-soft);
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-sm);
 }
 .cl-mvp-order-trust {
   max-width: 28rem;
-  margin: 0 0 0.55rem;
-  padding: 0.4rem 0.6rem;
+  margin: 0 0 var(--cl-space-2);
   text-align: center;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  color: var(--cl-muted);
-  background: var(--cl-accent-soft);
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-sm);
 }
 .cl-mvp-order-trust p {
   margin: 0;
 }
+.cl-mvp-order-dock-hint {
+  margin: var(--cl-space-2) 0 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: var(--cl-text-xs);
+  line-height: var(--cl-line-height-body);
+  color: var(--cl-muted);
+  text-align: center;
+}
 .cl-projects-disabled-fallback,
 .cl-projects-unavailable {
   max-width: 32rem;
-  margin: 0 auto 1rem;
-  padding: 0.75rem 1rem;
+  margin: 0 auto var(--cl-space-4);
   text-align: center;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--cl-muted);
-  background: var(--cl-accent-soft);
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-sm);
+  font-size: var(--cl-text-md);
 }
 .cl-projects-unavailable p {
   margin: 0;
-}
-.cl-mvp-order-funnel-lead {
-  max-width: 28rem;
-  margin: 0 0 0.65rem;
-  padding: 0.45rem 0.65rem;
-  text-align: center;
-  background: var(--cl-accent-soft);
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-sm);
-}
-.cl-mvp-order-funnel-lead-main {
-  margin: 0 0 0.2rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--cl-text);
-}
-.cl-mvp-order-funnel-lead-sub {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--cl-muted);
 }
 .cutterlab-stage-loading {
   display: flex;
@@ -2641,11 +3067,9 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 .cl-stage-shape-issue {
   max-width: 26rem;
   margin: 0 auto;
-  padding: 1.25rem 1.15rem;
   text-align: center;
   background: var(--cl-bg-soft);
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius);
+  border-radius: var(--cl-radius-md);
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload))
   .cl-stage-shape-issue,
@@ -2662,67 +3086,135 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   background: rgba(184, 90, 62, 0.05);
 }
 .cl-stage-shape-issue-title {
-  margin: 0 0 0.45rem;
-  font-size: 1rem;
+  margin: 0 0 var(--cl-space-2);
+  font-size: var(--cl-text-lg);
   font-weight: 700;
   color: var(--cl-text);
   letter-spacing: -0.01em;
 }
 .cl-stage-shape-issue-lead {
   margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-body);
   color: var(--cl-muted);
 }
+.cl-contour-validation-inner {
+  display: none !important;
+}
 .cl-stage-contour-validation {
-  max-width: 28rem;
-  margin: 0 auto;
-  padding: 0.5rem 0.25rem 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
   text-align: center;
 }
 .cl-stage-contour-validation-title {
-  margin: 0 0 0.45rem;
-  font-size: 1.0625rem;
+  margin: 0 0 var(--cl-space-2);
+  font-size: var(--cl-text-xl);
   font-weight: 700;
   color: var(--cl-text);
   letter-spacing: -0.01em;
 }
 .cl-stage-contour-validation-lead {
-  margin: 0 0 0.5rem;
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  margin: 0 0 var(--cl-space-2);
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-body);
   color: var(--cl-muted);
 }
 .cl-stage-contour-validation-help {
-  margin: 0 0 1rem;
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  margin: 0 0 var(--cl-space-3);
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-body);
   color: var(--cl-muted);
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload))
-  .cl-stage-contour-validation {
+/* Carte « Contour détecté » — colonne centrale unique */
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.cl-contour-validation-inner) {
+  min-height: auto !important;
+  padding-top: var(--cl-space-4) !important;
+  padding-bottom: var(--cl-space-4) !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner) {
+  width: 100% !important;
+  max-width: 35rem !important;
+  margin-inline: auto !important;
+  padding: 0 !important;
+  gap: var(--cl-space-3) !important;
+  align-items: stretch !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
-[data-testid="stElementContainer"]:has(.cl-stage-contour-preview) {
-  display: flex;
-  justify-content: center;
-  margin: 0 auto 0.85rem !important;
-  max-width: 28rem;
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"] {
+  width: 100% !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
 }
-[data-testid="stElementContainer"]:has(.cl-stage-contour-preview) [data-testid="stImage"] {
-  margin: 0 auto;
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has(.cl-contour-validation-inner),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has(.cl-stage-contour-preview),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has(.cl-stage-contour-validation-actions),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has(.cutterlab-shape-preview) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
 }
-[data-testid="stElementContainer"]:has(.cl-stage-contour-preview) [data-testid="stImage"] img {
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has([data-testid="stImage"]) {
+  display: flex !important;
+  justify-content: center !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  [data-testid="stImage"] {
+  margin: 0 auto !important;
+  width: auto !important;
+  max-width: min(18rem, 100%) !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  [data-testid="stImage"] img {
+  display: block !important;
+  margin: 0 auto !important;
+  max-width: min(18rem, 100%) !important;
+  width: auto !important;
+  height: auto !important;
   border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-sm);
   background: #fff;
 }
-[data-testid="stVerticalBlock"]:has(.cl-stage-contour-validation-actions)
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has([data-testid="stHorizontalBlock"]) {
+  width: 100% !important;
+  margin: 0 !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
   [data-testid="stHorizontalBlock"] {
-  max-width: 28rem;
-  margin: 0 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  gap: var(--cl-space-2) !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+  > [data-testid="stElementContainer"]:has(.stButton) {
+  width: 100% !important;
+  margin: 0 !important;
+}
+@media (max-width: 640px) {
+  html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner) {
+    max-width: min(35rem, 100%) !important;
+  }
+  html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-contour-validation-inner)
+    > [data-testid="stElementContainer"]:has(.stButton)
+    + [data-testid="stElementContainer"]:has(.stButton) {
+    margin-top: var(--cl-space-2) !important;
+  }
 }
 [data-testid="stVerticalBlock"]:has(.cutterlab-stage-adjust-cta)
   [data-testid="stElementContainer"]:has(.cutterlab-stage-adjust-cta) {
@@ -2738,52 +3230,148 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   margin: 0.85rem auto 0 !important;
 }
 /* Tiroir « Ajuster le dessin » — entre scène et dock bas */
-[data-testid="stElementContainer"]:has(.cutterlab-adjust-drawer) {
+[data-testid="stElementContainer"]:has(.cutterlab-adjust-drawer),
+[data-testid="stElementContainer"]:has(.cutterlab-adjust-footer),
+[data-testid="stElementContainer"]:has(.cutterlab-adjust-body),
+[data-testid="stElementContainer"]:has(.cl-correction-lissage-panel) {
   display: none !important;
   height: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) {
+.cutterlab-adjust-drawer,
+.cutterlab-adjust-footer,
+.cutterlab-adjust-actions,
+.cutterlab-adjust-body,
+.cl-correction-lissage-panel {
+  display: none !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) {
   width: 100% !important;
   max-width: var(--cl-workspace-max) !important;
   background: var(--cl-bg-soft) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-top: 1px solid var(--cl-border) !important;
-  border-bottom: 1px solid var(--cl-border) !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 1rem 1.15rem 1.1rem !important;
-  margin: 0 !important;
-  max-height: min(62vh, 40rem) !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  -webkit-overflow-scrolling: touch;
+  border: var(--cl-card-border) !important;
+  border-radius: var(--cl-radius-md) !important;
+  box-shadow: var(--cl-shadow-card) !important;
+  padding: var(--cl-panel-padding) var(--cl-space-4) var(--cl-space-4) !important;
+  margin: 0 0 var(--cl-space-3) 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  display: block !important;
+  align-self: stretch !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) .cutterlab-section-heading {
-  font-size: 0.9375rem;
+.cl-adjust-drawing-head {
+  margin: 0 0 0.85rem 0;
+  padding: 0 0 0.85rem 0;
+  border-bottom: 1px solid var(--cl-border);
+}
+.cl-adjust-drawing-lead {
+  margin: var(--cl-space-2) 0 0;
+  font-size: var(--cl-text-sm);
+  line-height: var(--cl-line-height-body);
+  color: var(--cl-muted);
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-footer) {
+  position: relative !important;
+  z-index: 1 !important;
+  background: var(--cl-bg-soft) !important;
+  margin: var(--cl-space-4) 0 var(--cl-space-3) 0 !important;
+  padding: var(--cl-space-4) 0 var(--cl-space-4) 0 !important;
+  border-top: 1px solid var(--cl-border) !important;
+  box-sizing: border-box !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-footer)
+  [data-testid="stHorizontalBlock"] {
+  gap: 0.75rem !important;
+  margin: 0 !important;
+  width: 100% !important;
+  align-items: stretch !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+  .cutterlab-section-heading {
+  font-size: var(--cl-text-md);
   font-weight: 700;
   color: var(--cl-text);
   margin: 0;
-  line-height: 1.3;
+  line-height: var(--cl-line-height-tight);
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
-  [data-testid="stColumn"]:has(.stButton) .stButton button,
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
-  [data-testid="stColumn"]:has(.stButton) .stButton [data-testid="stBaseButton-tertiary"] {
-  min-height: 2rem !important;
-  height: 2rem !important;
-  font-size: 0.8125rem !important;
-  padding: 0 0.65rem !important;
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+  [data-testid="stColumn"]:has(.cl-correction-pane--photo),
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+  [data-testid="stColumn"]:has(.cl-correction-pane--shape) {
+  overflow: hidden !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+  [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-mobile-pane) {
+  margin-bottom: 0.75rem !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
+  [data-testid="stColumn"]:has(.stButton) .stButton button {
+  min-height: var(--cl-btn-h) !important;
+  height: auto !important;
+  font-size: var(--cl-btn-font-size) !important;
+  border-radius: var(--cl-btn-radius) !important;
+  padding: 0 var(--cl-btn-padding-x) !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel) {
+  margin: 0.85rem 0 0.25rem !important;
+  padding: 0.75rem 0.85rem 0.85rem !important;
+  border: 1px solid var(--cl-border) !important;
+  border-radius: var(--cl-radius-sm) !important;
+  background: var(--cl-surface) !important;
+  box-sizing: border-box !important;
+  max-width: 34rem !important;
+  overflow: hidden !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel)
+  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"]) {
+  align-items: flex-end !important;
+  gap: var(--cl-space-2) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel)
+  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
+  > [data-testid="stColumn"]:first-child {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel)
+  [data-testid="stHorizontalBlock"]:has([data-testid="stSlider"])
+  > [data-testid="stColumn"]:last-child {
+  flex: 0 0 var(--cl-btn-reset-size) !important;
+  width: var(--cl-btn-reset-size) !important;
+  min-width: var(--cl-btn-reset-size) !important;
+  max-width: var(--cl-btn-reset-size) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel)
+  [data-testid="stColumn"]:has(.cutterlab-param-reset) [data-testid="stButton"] {
+  margin-top: 0 !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel)
+  [data-testid="stWidgetLabel"] {
+  margin-bottom: 0.25rem !important;
+}
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel)
+  [data-testid="stTooltipIcon"],
+html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel)
+  [data-testid="stWidgetLabel"] [data-testid="stTooltipHoverTarget"] {
+  vertical-align: middle !important;
 }
 @media (max-width: 768px) {
   [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):not(:has(.sa-stage-upload)) {
     padding: 1.15rem 0.85rem 1.35rem !important;
   }
-  [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer) {
-    max-height: min(68vh, 42rem) !important;
-    margin-bottom: 0 !important;
+  html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cl-correction-lissage-panel) {
+    max-width: none !important;
   }
 }
 
@@ -2797,13 +3385,14 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   max-width: var(--cl-workspace-max) !important;
   background: var(--cl-surface) !important;
   backdrop-filter: none;
-  border: 1.5px solid var(--cl-border-strong) !important;
+  border: var(--cl-card-border) !important;
   border-top: 1px solid var(--cl-border) !important;
-  border-radius: 0 0 var(--cl-radius) var(--cl-radius) !important;
+  border-radius: 0 0 var(--cl-radius-md) var(--cl-radius-md) !important;
   box-shadow: var(--cl-shadow-card) !important;
-  padding: 1rem 1.25rem 1.15rem !important;
-  margin: 0 0 0.85rem 0 !important;
+  padding: var(--cl-panel-padding) var(--cl-space-5) var(--cl-space-5) !important;
+  margin: 0 0 var(--cl-space-4) 0 !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-drawer)
   + [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel) {
@@ -2811,14 +3400,74 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   [data-testid="stHorizontalBlock"] {
-  align-items: flex-end !important;
-  gap: 0.75rem !important;
+  align-items: flex-start !important;
+  gap: var(--cl-space-4) !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  .cutterlab-hero-price {
+  margin: 0 0 var(--cl-space-2) 0 !important;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--cl-space-2) var(--cl-space-3);
+  padding: var(--cl-space-3) var(--cl-space-4);
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-bg-soft);
+  box-sizing: border-box;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  .cutterlab-hero-price .price-disclaimer {
+  flex-basis: 100%;
+  margin-top: var(--cl-space-1);
+  font-size: var(--cl-text-xs);
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  .cutterlab-hero-price .price-value {
+  font-size: var(--cl-text-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  .cutterlab-hero-price .price-meta {
+  font-size: var(--cl-text-sm);
+  font-weight: 500;
+  color: var(--cl-muted);
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  .cl-mvp-order-dock-hint {
+  margin: var(--cl-space-2) 0 0 !important;
+  text-align: center !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-row-actions)
+  + [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: stretch !important;
+  gap: var(--cl-space-2) !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  [data-testid="stElementContainer"]:has(.cutterlab-panel-row-actions)
+  + [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.cutterlab-panel-price) {
+  align-items: flex-start !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  .cutterlab-adjust-prompt {
+  display: none !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
+  [data-testid="stElementContainer"]:has(.cutterlab-adjust-prompt)
+  + [data-testid="stElementContainer"] .stButton > button {
+  min-height: var(--cl-btn-h-compact) !important;
+  font-size: var(--cl-text-sm) !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   [data-testid="stWidgetLabel"] p,
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   [data-testid="stWidgetLabel"] label {
-  font-size: 0.75rem !important;
+  font-size: var(--cl-text-xs) !important;
   color: var(--cl-muted) !important;
   font-weight: 600 !important;
   text-transform: none !important;
@@ -2835,11 +3484,11 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   [data-baseweb="select"] > div {
   min-height: var(--cl-input-h) !important;
   border-radius: var(--cl-radius-sm) !important;
-  font-size: 0.9375rem !important;
+  font-size: var(--cl-text-md) !important;
   font-weight: 600 !important;
   color: var(--cl-text) !important;
   background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
+  border: var(--cl-card-border) !important;
   box-shadow: none !important;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease !important;
 }
@@ -2873,43 +3522,48 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 }
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step)) {
   align-items: flex-end !important;
-  gap: 0.3rem !important;
+  gap: var(--cl-space-2) !important;
   width: 100% !important;
 }
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
   > [data-testid="stColumn"]:first-child,
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
   > [data-testid="stColumn"]:last-child {
-  flex: 0 0 2.25rem !important;
-  width: 2.25rem !important;
-  min-width: 2.25rem !important;
-  max-width: 2.25rem !important;
+  flex: 0 0 var(--cl-btn-reset-size) !important;
+  width: var(--cl-btn-reset-size) !important;
+  min-width: var(--cl-btn-reset-size) !important;
+  max-width: var(--cl-btn-reset-size) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
+}
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
+  > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] {
+  margin-top: 0 !important;
+  width: 100% !important;
+}
+[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
+  > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] button {
+  min-height: var(--cl-btn-reset-size) !important;
+  height: var(--cl-btn-reset-size) !important;
+  width: var(--cl-btn-reset-size) !important;
+  min-width: var(--cl-btn-reset-size) !important;
+  max-width: var(--cl-btn-reset-size) !important;
+  padding: 0 !important;
+  font-size: var(--cl-text-xl) !important;
+  font-weight: var(--cl-btn-font-weight) !important;
+  line-height: 1 !important;
+  border-radius: var(--cl-btn-radius) !important;
+  background: var(--cl-surface) !important;
+  border: var(--cl-card-border) !important;
+  color: var(--cl-text) !important;
+  box-shadow: none !important;
+  transition: var(--cl-btn-transition) !important;
 }
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
   > [data-testid="stColumn"]:nth-child(2) {
   flex: 1 1 0 !important;
   min-width: 0 !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] {
-  margin-top: 1.85rem !important;
-}
-[data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
-  > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] button {
-  min-height: var(--cl-input-h) !important;
-  height: var(--cl-input-h) !important;
-  width: 2.25rem !important;
-  min-width: 2.25rem !important;
-  max-width: 2.25rem !important;
-  padding: 0 !important;
-  font-size: 1.125rem !important;
-  font-weight: 700 !important;
-  line-height: 1 !important;
-  background: var(--cl-surface) !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  color: var(--cl-text) !important;
-  box-shadow: none !important;
-  transition: background 0.15s ease, border-color 0.15s ease !important;
 }
 [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
   > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] button:hover {
@@ -2933,29 +3587,14 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 @media (max-width: 768px) {
   [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
     > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] {
-    margin-top: 1.55rem !important;
+    margin-top: 0 !important;
   }
   [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:has(.cutterlab-size-step))
     > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] > button {
-    width: 2.25rem !important;
-    min-width: 2.25rem !important;
-    max-width: 2.25rem !important;
+    width: var(--cl-btn-reset-size) !important;
+    min-width: var(--cl-btn-reset-size) !important;
+    max-width: var(--cl-btn-reset-size) !important;
   }
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .cutterlab-hero-price { margin: 0 !important; align-items: center; gap: 0.65rem; }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .cutterlab-hero-price .price-value {
-  font-size: 1.625rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .cutterlab-hero-price .price-meta {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--cl-muted);
 }
 .cutterlab-panel-settings-group {
   display: none !important;
@@ -2967,6 +3606,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   border-radius: var(--cl-radius-sm) !important;
   background: var(--cl-bg-soft) !important;
   box-shadow: none !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-panel-settings-group)
   [data-testid="stHorizontalBlock"] {
@@ -2979,12 +3620,12 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   .cutterlab-panel-section-title {
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   font-weight: 700;
   text-transform: none;
   letter-spacing: -0.01em;
   color: var(--cl-text);
-  margin: 0 0 0.35rem 0;
+  margin: 0 0 var(--cl-space-2) 0;
 }
 
 /* Réglages rapides empilés (mobile) */
@@ -3010,7 +3651,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 [data-testid="stVerticalBlock"]:has(.cutterlab-panel-settings-stacked)
   [data-testid="stHorizontalBlock"]:has(.cutterlab-size-step)
   > [data-testid="stColumn"]:has(.cutterlab-size-step) [data-testid="stButton"] {
-  margin-top: 1.85rem !important;
+  margin-top: 0 !important;
 }
 
 /* Petits détails — marqueur layout (masqué visuellement) */
@@ -3033,7 +3674,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   text-transform: none !important;
   letter-spacing: 0 !important;
   white-space: nowrap !important;
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 600 !important;
   color: var(--cl-text) !important;
 }
@@ -3067,7 +3708,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
 
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
   .cutterlab-section-heading {
-  font-size: 0.8125rem;
+  font-size: var(--cl-text-sm);
   font-weight: 700;
   color: var(--cl-text);
   margin: 0;
@@ -3077,7 +3718,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   [data-testid="stWidgetLabel"] p,
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-creation-stage):has(.sa-stage-upload)
   [data-testid="stWidgetLabel"] label {
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   font-weight: 600 !important;
   color: var(--cl-muted) !important;
 }
@@ -3085,20 +3726,11 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-home-examples-grid) > [
   [data-testid="stElementContainer"]:has([data-testid="stDownloadButton"]) {
   margin-top: 0 !important;
 }
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-bottom-control-panel)
-  .cutterlab-adjust-prompt [data-testid="stButton"] button {
-  min-height: 2rem !important;
-  font-size: 0.8125rem !important;
-  font-weight: 500 !important;
-  background: transparent !important;
-  border: 1px dashed var(--cl-border) !important;
-  color: var(--cl-muted) !important;
-}
 
 /* ── Galerie ───────────────────────────────────────────────────────────── */
 [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
 [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-testid="stHorizontalBlock"] {
-  gap: 0.875rem !important;
+  gap: var(--cl-grid-gap) !important;
   align-items: stretch !important;
   width: 100% !important;
   flex-wrap: nowrap !important;
@@ -3160,10 +3792,6 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
-  border: 1.5px solid var(--cl-border-strong) !important;
-  border-radius: var(--cl-radius) !important;
-  background: var(--cl-surface) !important;
-  box-shadow: var(--cl-shadow-card) !important;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s !important;
   margin: 0 !important;
   pointer-events: none !important;
@@ -3204,7 +3832,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 .cl-gallery-card-kicker {
   margin: 0 !important;
   padding: 0 !important;
-  font-size: 0.75rem !important;
+  font-size: var(--cl-text-xs) !important;
   font-weight: 600 !important;
   color: var(--cl-muted) !important;
   line-height: 1.35 !important;
@@ -3214,7 +3842,7 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 .cl-gallery-card-title {
   margin: 0 !important;
   padding: 0 !important;
-  font-size: 0.9375rem !important;
+  font-size: var(--cl-text-md) !important;
   font-weight: 700 !important;
   color: var(--cl-text) !important;
   line-height: 1.35 !important;
@@ -3225,15 +3853,15 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 .cl-gallery-card-meta {
   margin: 0 !important;
   padding: 0 !important;
-  font-size: 0.8125rem !important;
+  font-size: var(--cl-text-sm) !important;
   color: var(--cl-muted) !important;
   line-height: 1.35 !important;
 }
 .cl-gallery-status-badge {
   display: inline-block !important;
-  margin-top: 0.2rem !important;
-  padding: 0.15rem 0.45rem !important;
-  font-size: 0.72rem !important;
+  margin-top: var(--cl-space-1) !important;
+  padding: var(--cl-space-1) var(--cl-space-2) !important;
+  font-size: var(--cl-text-xs) !important;
   font-weight: 600 !important;
   color: var(--cl-text) !important;
   background: var(--cl-accent-soft) !important;
@@ -3244,10 +3872,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 .cl-gallery-action-hint {
   flex: 0 0 auto !important;
   display: block !important;
-  font-size: 0.78rem !important;
   font-weight: 600 !important;
-  color: var(--cl-muted) !important;
-  padding: 0 0.85rem 0.55rem !important;
+  padding: 0 var(--cl-space-3) var(--cl-space-2) !important;
   transition: color 0.15s, transform 0.15s, opacity 0.15s !important;
 }
 .cl-gallery-action-hint::after {
@@ -3256,17 +3882,16 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
 .cl-gallery-empty,
 .cl-gallery-notice {
   text-align: center;
-  border-radius: var(--cl-radius);
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--cl-section-gap);
 }
 .cl-gallery-empty {
-  padding: 3rem 1.5rem;
+  padding: var(--cl-space-8) var(--cl-space-6);
   background: var(--cl-surface);
-  border: 1px solid var(--cl-border-strong);
+  border: var(--cl-card-border);
   box-shadow: var(--cl-shadow-card);
 }
 .cl-gallery-notice {
-  padding: 1.25rem 1.5rem;
+  padding: var(--cl-panel-padding) var(--cl-space-6);
   background: var(--cl-surface);
   border: 1px solid var(--cl-border);
   box-shadow: var(--cl-shadow-card);
@@ -3282,8 +3907,8 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   color: var(--cl-text);
 }
 .cl-gallery-notice--error {
-  border-color: rgba(184, 90, 62, 0.35);
-  background: rgba(184, 90, 62, 0.05);
+  border-color: var(--cl-alert-error-border);
+  background: var(--cl-alert-error-bg);
 }
 [data-testid="stVerticalBlock"]:has(.cl-gallery-head-row) > [data-testid="stHorizontalBlock"] {
   align-items: flex-start !important;
@@ -3325,12 +3950,12 @@ html body .stApp [data-testid="stVerticalBlock"]:has(.sa-gallery-grid) > [data-t
   }
 }
 
-/* Dialog Contact — centré viewport */
+/* Dialog Contact — centré viewport, clearance safe-area */
 div[data-testid="stDialog"]:has(.sa-contact-dialog) {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 1.5rem !important;
+  padding: 1.5rem 1.5rem calc(1.5rem + var(--cl-safe-bottom)) !important;
   box-sizing: border-box !important;
 }
 div[data-testid="stDialog"]:has(.sa-contact-dialog) > div {
@@ -3344,17 +3969,56 @@ div[data-testid="stDialog"]:has(.sa-contact-dialog) div[role="dialog"] {
   margin: 0 !important;
   max-width: min(28rem, calc(100vw - 3rem)) !important;
   width: 100% !important;
+  max-height: calc(100vh - 3rem - var(--cl-safe-bottom)) !important;
+  overflow-y: auto !important;
+  border: var(--cl-card-border) !important;
+  border-radius: var(--cl-radius-md) !important;
+  background: var(--cl-surface) !important;
+  box-shadow: var(--cl-shadow-card) !important;
+  box-sizing: border-box !important;
 }
 
-/* ── Footer ────────────────────────────────────────────────────────────── */
+/* Dialog commande — même cohérence visuelle que Contact */
+div[data-testid="stDialog"]:has(.sa-order-dialog) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 1.5rem 1.5rem calc(1.5rem + var(--cl-safe-bottom)) !important;
+  box-sizing: border-box !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) > div {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-height: 100% !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) div[role="dialog"] {
+  margin: 0 !important;
+  max-width: min(28rem, calc(100vw - 3rem)) !important;
+  width: 100% !important;
+  max-height: calc(100vh - 3rem - var(--cl-safe-bottom)) !important;
+  overflow-y: auto !important;
+  border: var(--cl-card-border) !important;
+  border-radius: var(--cl-radius-md) !important;
+  background: var(--cl-surface) !important;
+  box-shadow: var(--cl-shadow-card) !important;
+  box-sizing: border-box !important;
+}
+
+/* ── Footer — fixed viewport + flex push (pages courtes) ─────────────── */
 [data-testid="stElementContainer"]:has(.cl-footer),
 [data-testid="stMarkdownContainer"]:has(.cl-footer) {
   height: 0 !important;
+  min-height: 0 !important;
   margin: 0 !important;
+  margin-top: auto !important;
   padding: 0 !important;
   overflow: visible !important;
   position: static !important;
-  z-index: auto !important;
+  z-index: var(--cl-z-footer) !important;
+  flex: 0 0 0 !important;
+  pointer-events: none !important;
 }
 footer.cl-footer,
 .cl-footer {
@@ -3364,20 +4028,23 @@ footer.cl-footer,
   bottom: 0 !important;
   top: auto !important;
   width: 100% !important;
+  max-width: 100% !important;
+  min-height: var(--cl-footer-h) !important;
   z-index: var(--cl-z-footer) !important;
   margin: 0 !important;
-  padding: 0.65rem var(--cl-page-gutter)
-    calc(0.65rem + env(safe-area-inset-bottom, 0px)) !important;
+  padding: var(--cl-space-3) var(--cl-page-gutter) calc(var(--cl-space-3) + var(--cl-safe-bottom)) !important;
   border-top: 1px solid var(--cl-border) !important;
   background: var(--cl-bg-veil-solid) !important;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   text-align: center;
-  font-size: 0.82rem;
+  font-size: var(--cl-text-md);
+  line-height: var(--cl-line-height-tight);
   color: var(--cl-muted);
   box-sizing: border-box;
   pointer-events: auto !important;
   isolation: isolate;
+  transform: none !important;
 }
 .cl-footer a {
   color: var(--cl-muted) !important;
@@ -3387,36 +4054,11 @@ footer.cl-footer,
 .cl-footer a:hover { color: var(--cl-text) !important; }
 .cl-footer-dot { margin: 0 0.35rem; opacity: 0.4; }
 
-/* ── Boutons ───────────────────────────────────────────────────────────── */
-.stButton > button,
-.stDownloadButton > button {
-  min-height: var(--cl-btn-h) !important;
-  height: var(--cl-btn-h) !important;
-  border-radius: var(--cl-radius-sm) !important;
-  font-size: 0.9rem !important;
-  font-weight: 600 !important;
-}
-[data-testid="stColumn"]:has(.sa-back-link) .stButton > button {
-  min-height: 2rem !important;
-  height: 2rem !important;
-  width: auto !important;
-}
-.stButton > button[kind="primary"],
-.stButton > button[data-testid="baseButton-primary"] {
-  background: var(--cl-accent) !important;
-  border-color: var(--cl-accent) !important;
-  color: var(--cl-on-accent) !important;
-}
-.stButton > button[kind="primary"]:hover,
-.stButton > button[data-testid="baseButton-primary"]:hover {
-  background: var(--cl-accent-hover) !important;
-  border-color: var(--cl-accent-hover) !important;
-}
+/* Boutons — styles de base dans theme_css() (Phase 11.2B) */
 
 /* Dock bas — masqué tant qu'aucun dessin n'est importé (géré côté Python) */
 
 @media (max-width: 768px) {
-  .sa-page-head h1 { font-size: 1.75rem !important; }
   .sa-creation-title { text-align: right; margin-top: 0; }
   [data-testid="stVerticalBlock"]:has(.cl-topnav)
     > [data-testid="stLayoutWrapper"]
@@ -3430,7 +4072,7 @@ footer.cl-footer,
   }
   [data-testid="stColumn"]:has(.sa-nav-item-wrap) .stButton > button,
   [data-testid="stColumn"]:has(.sa-nav-item-wrap) .sa-nav-item.is-active {
-    font-size: 0.82rem !important;
+    font-size: var(--cl-text-sm) !important;
   }
 }
 """

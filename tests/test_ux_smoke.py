@@ -28,7 +28,7 @@ REQUIRED_APP_FUNCTIONS = (
     "_render_stage_shape_detection_issue",
     "_render_stage_contour_validation",
     "_render_stage_generation_issue",
-    "_render_adjust_drawing_drawer",
+    "_render_adjust_drawing_panel",
     "_render_panel_inputs",
     "_render_panel_actions",
     "_render_panel_settings_group",
@@ -39,7 +39,7 @@ REQUIRED_APP_FUNCTIONS = (
     "_preparation_message",
     "_render_mvp_step_progress",
     "_resolve_mvp_step_index",
-    "_render_mvp_order_funnel_lead",
+    "_render_mvp_order_dock_hint",
     "_render_projects_disabled_fallback",
 )
 
@@ -78,8 +78,12 @@ def test_ui_theme() -> None:
     import ui_theme
 
     assert ui_theme.ORDER_MVP_TRUST_MSG == (
-        "Votre fichier sera vérifié avant impression. "
-        "Si un ajustement est nécessaire, nous vous contacterons avant fabrication."
+        "Chaque demande est vérifiée manuellement avant fabrication. "
+        "Si votre dessin pose problème, nous vous recontactons avant impression. "
+        "Aucun paiement n'est demandé maintenant."
+    )
+    assert ui_theme.ORDER_MVP_DOCK_TRUST_HINT == (
+        "Nous vérifions votre fichier avant fabrication."
     )
     assert ui_theme.ORDER_CTA_LABEL == "Envoyer une demande de commande"
     mvp_user_text = " ".join(
@@ -96,7 +100,6 @@ def test_ui_theme() -> None:
         " stl",
         "fichier à imprimer",
         "stripe",
-        "paiement",
     ):
         assert forbidden not in mvp_user_text, f"mot interdit MVP: {forbidden}"
     download_labels = " ".join(
@@ -113,7 +116,7 @@ def test_ui_theme() -> None:
     progress_html = ui_theme.mvp_step_progress_html(ui_theme.STEP_TITLES, 2)
     assert "sa-mvp-step is-active" in progress_html
     assert "Vérifiez le contour" in progress_html
-    assert "vérifions votre fichier" in ui_theme.ORDER_CONFIRMED_MSG.lower()
+    assert "recontactons par e-mail" in ui_theme.ORDER_CONFIRMED_MSG.lower()
     order_text = " ".join(
         (
             ui_theme.ORDER_CTA_LABEL,
@@ -161,11 +164,12 @@ def test_ui_theme() -> None:
         "sa-nav-item-wrap",
         "sa-create-how-it-works",
         "cl-stage-contour-validation",
+        "cl-contour-validation-inner",
         "cl-stage-preview-ready",
         "cl-mvp-order-trust",
+        "cl-mvp-order-dock-hint",
         "cl-projects-disabled-fallback",
         "cl-projects-unavailable",
-        "cl-mvp-order-funnel-lead",
         "sa-mvp-steps",
     ):
         assert marker in css, f"marqueur CSS absent: {marker}"
@@ -228,12 +232,12 @@ def test_public_stl_download_guards() -> None:
     order_start = source.index("def _render_order_block")
     order_end = source.index("\ndef ", order_start + 1)
     order_block = source[order_start:order_end]
-    assert "_render_mvp_order_funnel_lead()" in order_block
-    trust_start = source.index("def _render_mvp_order_funnel_lead")
+    assert "_render_mvp_order_dock_hint()" in order_block
+    trust_start = source.index("def _render_mvp_order_dock_hint")
     trust_end = source.index("\ndef ", trust_start + 1)
     trust_block = source[trust_start:trust_end]
     assert "config.MVP_MODE" in trust_block
-    assert "ORDER_MVP_TRUST_MSG" in trust_block
+    assert "ORDER_MVP_DOCK_TRUST_HINT" in trust_block
     print("  OK 1.3.2 — 2 download_button gardés, jamais rendus si flag False")
 
 
