@@ -8,6 +8,7 @@ order_system.create_tool_order — ne pas importer depuis app.py pour l'instant.
 Étape 2.5 : contrats GenerationRequest / GenerationResult / generate_product.
 Étape 4.2 : PreviewGenerationRequest / PreviewGenerationResult (contrat preview léger).
 Étape 4.3 : generate_preview délègue à order_system.generate_preview_tool.
+Étape 4.6 : OrderRequest / OrderRequestResult / submit_order_request (stub).
 Contrats legacy PreviewRequest / PreviewResult conservés pour migration future.
 TODO (Phase 2+) : déplacer l'implémentation sans réécrire les moteurs 3D.
 """
@@ -157,6 +158,40 @@ def generate_preview(
 
 
 @dataclass
+class OrderRequest:
+    """Demande de commande — contrat léger sans dépendance UI."""
+
+    preview_result: PreviewGenerationResult | None = None
+    legacy_summary: object | None = None
+    customer_name: str = ""
+    customer_email: str = ""
+    customer_message: str | None = None
+    source_name: str | None = None
+
+
+@dataclass
+class OrderRequestResult:
+    """Résultat d'une demande de commande."""
+
+    ok: bool
+    order_id: str | None = None
+    order_dir: str | None = None
+    email_sent: bool | None = None
+    error: str | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
+def submit_order_request(request: OrderRequest) -> OrderRequestResult:
+    """
+    Finalise une demande de commande — branchement non implémenté.
+
+    Implémentation future : délégation à order_system / email_notify.
+    """
+    del request
+    return OrderRequestResult(ok=False, error="order_request_not_implemented")
+
+
+@dataclass
 class PreviewRequest:
     """Entrée normalisée pour une génération preview (sans dépendance UI)."""
 
@@ -256,8 +291,11 @@ def create_order(request: CreateOrderRequest) -> SavedOrderResult:
 __all__ = (
     "GenerationRequest",
     "GenerationResult",
+    "OrderRequest",
+    "OrderRequestResult",
     "PreviewGenerationRequest",
     "PreviewGenerationResult",
     "generate_preview",
     "generate_product",
+    "submit_order_request",
 )
