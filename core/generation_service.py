@@ -320,6 +320,7 @@ def submit_order_request(request: OrderRequest) -> OrderRequestResult:
             order_dir,
             request.customer_name,
             request.customer_email,
+            message=(request.customer_message or "").strip(),
         )
         email_ok, email_msg = send_order_email(order_dir, updated_config)
 

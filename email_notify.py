@@ -109,6 +109,19 @@ def _format_body(config: dict) -> str:
         "-" * 32,
         f"Prénom          : {customer.get('prenom', '') or '—'}",
         f"E-mail          : {customer.get('email', '') or '—'}",
+    ]
+    customer_message = (customer.get("message") or "").strip()
+    if customer_message:
+        lines.extend(
+            [
+                "",
+                "Message client",
+                "-" * 32,
+                customer_message,
+            ]
+        )
+    lines.extend(
+        [
         "",
         "Produit",
         "-" * 32,
@@ -128,7 +141,8 @@ def _format_body(config: dict) -> str:
         "",
         "Réglages techniques",
         "-" * 32,
-    ]
+        ]
+    )
     for key, value in settings.items():
         lines.append(f"{key:<16}: {value}")
     lines.append("")

@@ -12,14 +12,16 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import nearest_points, unary_union
 from svg_utils import load_all_closed_polygons
 
+from brand_badge import attach_cutter_handle_badge
+
 
 # ---------------------------------------------------------------------------
 # Presets pour l'interface simplifiee
 # ---------------------------------------------------------------------------
 
 DEPTH_PRESETS = {
-    "Faible": 8.0,
-    "Standard": 12.0,
+    "Faible": 6.0,
+    "Standard": 9.0,
     "Profonde": 16.0,
 }
 
@@ -56,13 +58,13 @@ class CutterParams:
     """Parametres reglables du cutter (unites : mm)."""
 
     blade_thickness: float = 1.0
-    blade_height: float = 12.0
+    blade_height: float = 9.0
     rim_thickness: float = 4.0
     rim_height: float = 4.0
     base_height: float = 3.0
     rib_width: float = 2.0
     rib_penetration: float = 0.5
-    rib_extend_below: float = 6.0
+    rib_extend_below: float = 3.0
     min_cavity_area: float = 300.0
     min_cavity_width: float = 8.0
     min_island_area: float = 10.0
@@ -358,6 +360,13 @@ def build_cutter_parts(outer, params: CutterParams, blade_thickness: float | Non
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
     wall = build_wall(outer, params, blade)
     handle = build_handle(outer, params, blade)
+    handle_top_z = rim_z_start(params) + params.rim_height
+    handle = attach_cutter_handle_badge(
+        handle,
+        outer.centroid.x,
+        outer.centroid.y,
+        handle_top_z,
+    )
     try:
         return [union_meshes([wall, handle])]
     except Exception:

@@ -307,14 +307,26 @@ def persist_draft_order(
     return order_dir
 
 
-def update_order_customer(order_dir: Path, prenom: str, email: str) -> dict:
+def update_order_customer(
+    order_dir: Path,
+    prenom: str,
+    email: str,
+    message: str = "",
+) -> dict:
     """Met à jour config.json avec les coordonnées client."""
     config_path = order_dir / "config.json"
     config = read_json(config_path)
 
     config["status"] = "ordered"
     config["ordered_at"] = datetime.now(timezone.utc).isoformat()
-    config["customer"] = {"prenom": prenom.strip(), "email": email.strip()}
+    customer: dict[str, str] = {
+        "prenom": prenom.strip(),
+        "email": email.strip(),
+    }
+    message_clean = message.strip()
+    if message_clean:
+        customer["message"] = message_clean
+    config["customer"] = customer
 
     write_json(config_path, config)
 

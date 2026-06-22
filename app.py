@@ -107,8 +107,13 @@ from ui_theme import (
     HELP_FINE_DETAILS,
     HELP_IMPORT_FILE,
     IMPORT_FILE_FORMATS,
+    IMPORT_MOBILE_TIP_BODY,
+    IMPORT_MOBILE_TIP_HEADLINE,
+    IMPORT_MOBILE_TIP_SHORT,
+    IMPORT_MOBILE_TIP_TITLE,
     IMPORT_PHOTO_HINT_ITEMS,
     IMPORT_PHOTO_HINT_TITLE,
+    IMPORT_STAGE_SUBTITLE,
     HELP_RESISTANCE,
     help_size_text,
     HELP_STAMP_HANDLE,
@@ -143,6 +148,7 @@ from ui_theme import (
     PROJECTS_DISABLED_CTA,
     CREATE_PAGE_TITLE,
     CREATE_PAGE_LEAD,
+    CREATE_PAGE_LEAD_MOBILE,
     CREATE_MVP_BANNER_MSG,
     ERROR_MSG_GENERIC,
     ERROR_MSG_GENERATION_FAILED,
@@ -156,6 +162,7 @@ from ui_theme import (
     CREATE_EXAMPLES_SECTION_LEAD,
     EXAMPLE_CARD_CTA,
     STEP_TITLES,
+    mvp_step_progress_compact_html,
     mvp_step_progress_html,
     PREVIEW_STATUS_PREPARING,
     PREVIEW_STATUS_GENERATING,
@@ -164,7 +171,6 @@ from ui_theme import (
     ORDER_DIALOG_TITLE,
     ORDER_DIALOG_TRUST_LINE,
     ORDER_DIALOG_FOLLOWUP,
-    ORDER_PRICE_DISCLAIMER,
     ORDER_CONFIRMED_MSG,
     ORDER_CONFIRMED_EMAIL_FALLBACK,
     ORDER_NEW_TOOL_CTA,
@@ -179,14 +185,14 @@ VECTORIZE_MAX_SIDE = 1600
 PHOTO_PREVIEW_MAX_SIDE = 720
 CROP_DISPLAY_MAX_SIDE_MOBILE = 320
 CROP_DISPLAY_MAX_SIDE_DESKTOP = 700
-CORRECTION_CROP_MAX_SIDE_MOBILE = 280
+CORRECTION_CROP_MAX_SIDE_MOBILE = 320
 CORRECTION_CROP_MAX_SIDE_DESKTOP = 380
 CORRECTION_SHAPE_PREVIEW_MAX = 200
 CORRECTION_HINT = (
     "Serrez le cadre vert autour du dessin pour détecter la forme."
 )
 PREVIEW_STAGE_HEIGHT_DESKTOP = 520
-PREVIEW_STAGE_HEIGHT_MOBILE = 340
+PREVIEW_STAGE_HEIGHT_MOBILE = 320
 
 # Seuil MVP : tampon > 70 mm → poignée Large (sans choix utilisateur).
 _STAMP_HANDLE_LARGE_WIDTH_MM = 70.0
@@ -1955,13 +1961,31 @@ def _handle_file_upload(uploaded) -> None:
     _bump_ui_mount_epoch()
 
 
-def _import_photo_hint_html(*, compact: bool = False) -> str:
+def _import_mobile_tip_html() -> str:
+    """Bloc compact mobile — prise de photo d'un dessin papier."""
+    return (
+        '<div class="cl-import-mobile-tip">'
+        f'<p class="cl-import-mobile-tip-kicker">{html.escape(IMPORT_MOBILE_TIP_TITLE)}</p>'
+        f'<p class="cl-import-mobile-tip-headline">'
+        f"{html.escape(IMPORT_MOBILE_TIP_HEADLINE)}</p>"
+        f'<p class="cl-import-mobile-tip-body">{html.escape(IMPORT_MOBILE_TIP_BODY)}</p>'
+        f'<p class="cl-import-mobile-tip-short">{html.escape(IMPORT_MOBILE_TIP_SHORT)}</p>'
+        "</div>"
+    )
+
+
+def _import_photo_hint_html(*, compact: bool = False, is_mobile: bool = False) -> str:
     items = "".join(f"<li>{item}</li>" for item in IMPORT_PHOTO_HINT_ITEMS)
     if compact:
+        tips_class = (
+            "cl-stage-upload-tips cl-stage-upload-tips--mobile"
+            if is_mobile
+            else "cl-stage-upload-tips"
+        )
         return (
             '<div class="cl-stage-upload-foot">'
-            '<details class="cl-stage-upload-tips">'
-            '<summary>Conseils pour une photo de dessin</summary>'
+            f'<details class="{tips_class}">'
+            f"<summary>{html.escape(IMPORT_PHOTO_HINT_TITLE)}</summary>"
             f'<ul class="cutterlab-import-hint-list">{items}</ul>'
             "</details>"
             "</div>"
@@ -2014,8 +2038,16 @@ def _render_stage_loading() -> None:
     )
 
 
-def _render_stage_upload() -> None:
+def _render_stage_upload(*, is_mobile: bool = False) -> None:
     """Import du dessin — carte unique centrée dans la scène."""
+    if is_mobile:
+        formats_html = (
+            f'<p class="cl-stage-upload-intro">{html.escape(IMPORT_STAGE_SUBTITLE)}</p>'
+        )
+    else:
+        formats_html = (
+            f'<p class="cl-stage-upload-formats">{html.escape(IMPORT_FILE_FORMATS)}</p>'
+        )
     with st.container(border=False):
         st.markdown(
             '<span class="sa-stage-upload" aria-hidden="true"></span>',
@@ -2025,10 +2057,12 @@ def _render_stage_upload() -> None:
             '<div class="cl-stage-upload-head">'
             '<p class="cl-stage-upload-title">Importez votre dessin</p>'
             f'<p class="cl-stage-upload-lead">{_stage_upload_lead()}</p>'
-            f'<p class="cl-stage-upload-formats">{IMPORT_FILE_FORMATS}</p>'
+            f"{formats_html}"
             "</div>",
             unsafe_allow_html=True,
         )
+        if is_mobile:
+            st.markdown(_import_mobile_tip_html(), unsafe_allow_html=True)
         uploaded = st.file_uploader(
             "Importer un dessin",
             type=["svg", "png", "jpg", "jpeg"],
@@ -2036,7 +2070,10 @@ def _render_stage_upload() -> None:
             help=HELP_IMPORT_FILE,
             key="main_file_uploader",
         )
-        st.markdown(_import_photo_hint_html(compact=True), unsafe_allow_html=True)
+        st.markdown(
+            _import_photo_hint_html(compact=True, is_mobile=is_mobile),
+            unsafe_allow_html=True,
+        )
     _handle_file_upload(uploaded)
 
 
@@ -2291,7 +2328,7 @@ def _adjust_drawing_replaces_stage() -> bool:
     )
 
 
-def _render_adjust_drawing_actions() -> None:
+def _render_adjust_drawing_actions(is_mobile: bool) -> None:
     """Barre d'actions validation — en bas du tiroir, après le recadrage."""
     with st.container(border=False):
         st.markdown(
@@ -2299,6 +2336,22 @@ def _render_adjust_drawing_actions() -> None:
             '<span class="cutterlab-adjust-actions" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
+        if is_mobile:
+            st.button(
+                LABEL_CLOSE_ADJUST_WITHOUT_VALIDATE,
+                key="close_adjust_without_validate",
+                type="secondary",
+                use_container_width=True,
+                on_click=_close_adjust_drawing,
+            )
+            st.button(
+                CTA_VALIDATE_CONTOUR,
+                key="validate_contour_from_adjust",
+                type="primary",
+                use_container_width=True,
+                on_click=_validate_contour_and_close_adjust,
+            )
+            return
         close_col, validate_col = st.columns(2, gap="medium")
         with close_col:
             st.button(
@@ -2546,7 +2599,7 @@ def _render_adjust_drawing_panel(is_mobile: bool) -> None:
             unsafe_allow_html=True,
         )
         _render_advanced_settings(is_mobile, in_adjust_panel=True)
-        _render_adjust_drawing_actions()
+        _render_adjust_drawing_actions(is_mobile)
 
 
 def _render_advanced_settings(is_mobile: bool, *, in_adjust_panel: bool = False) -> None:
@@ -2590,11 +2643,7 @@ def _render_correction_controls(is_mobile: bool) -> None:
 
         _fine = bool(st.session_state.get("fine_details", FINE_DETAILS_DEFAULT))
 
-        shape_max = (
-            CORRECTION_SHAPE_PREVIEW_MAX
-            if is_mobile
-            else _correction_crop_max_side(is_mobile)
-        )
+        shape_max = _correction_crop_max_side(is_mobile)
 
         def _render_shape_preview(cropped_pil: Image.Image, crop_box: dict) -> bool:
             _base_area = max(
@@ -2656,6 +2705,10 @@ def _render_correction_controls(is_mobile: bool) -> None:
             return True
 
         if is_mobile:
+            st.markdown(
+                '<span class="cl-correction-mobile-stack" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
             with st.container(border=False):
                 st.markdown(
                     '<span class="cl-correction-mobile-pane cl-correction-mobile-pane--photo" '
@@ -2810,7 +2863,6 @@ def _render_price_strip() -> None:
         f'<div class="cutterlab-hero-price">'
         f'<span class="price-value">{format_price(summary.price_eur)}</span>'
         f'<span class="price-meta">{summary.width_mm:.0f} mm · {delivery}</span>'
-        f'<span class="cl-notice cl-notice--inline price-disclaimer">{html.escape(ORDER_PRICE_DISCLAIMER)}</span>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2855,7 +2907,11 @@ def validate_customer_contact(prenom: str, email: str) -> tuple[bool, str | None
     return True, None
 
 
-def _submit_order(prenom: str, email: str) -> None:
+def _submit_order(
+    prenom: str,
+    email: str,
+    customer_message: str = "",
+) -> None:
     """Finalise une commande — réutilise le brouillon enregistré si possible.
 
     1.3.3 / 1.4.5 : indépendant de ENABLE_PUBLIC_STL_DOWNLOAD et ENABLE_PROJECTS —
@@ -2886,11 +2942,13 @@ def _submit_order(prenom: str, email: str) -> None:
         if width_err:
             raise ValueError(width_err)
 
+    message_clean = customer_message.strip()
     result = submit_order_request(
         OrderRequest(
             legacy_summary=_get_preview(),
             customer_name=prenom,
             customer_email=email,
+            customer_message=message_clean or None,
             source_name=st.session_state.file_name or "motif",
             saved_order_dir=saved_dir,
             svg_bytes=st.session_state.motif_svg_bytes,
@@ -2929,12 +2987,10 @@ def _order_dialog() -> None:
         unsafe_allow_html=True,
     )
     st.markdown(
-        '<p class="cl-order-dialog-trust">'
-        f"{html.escape(ORDER_DIALOG_TRUST_LINE)}</p>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        f'<p class="cl-order-dialog-followup">{html.escape(ORDER_DIALOG_FOLLOWUP)}</p>',
+        '<div class="cl-order-dialog-copy">'
+        f'<p class="cl-order-dialog-copy-main">{html.escape(ORDER_DIALOG_TRUST_LINE)}</p>'
+        f'<p class="cl-order-dialog-copy-sub">{html.escape(ORDER_DIALOG_FOLLOWUP)}</p>'
+        "</div>",
         unsafe_allow_html=True,
     )
     with st.form("order_dialog_form"):
@@ -2944,6 +3000,16 @@ def _order_dialog() -> None:
         )
         prenom = st.text_input("Prénom")
         email = st.text_input("E-mail")
+        customer_message = st.text_area(
+            "Message ou précision",
+            placeholder=(
+                "Ex. usage prévu, détail à vérifier, préférence particulière…"
+            ),
+            help="Optionnel — nous le lirons avant fabrication.",
+            max_chars=800,
+            height=100,
+            key="order_customer_message",
+        )
         st.markdown(
             '<div class="cl-order-dialog-actions" aria-hidden="true"></div>',
             unsafe_allow_html=True,
@@ -2952,6 +3018,7 @@ def _order_dialog() -> None:
             ORDER_CTA_LABEL,
             type="primary",
             use_container_width=True,
+            key="submit_order_dialog",
         )
         cancelled = st.form_submit_button(
             "Annuler",
@@ -2961,6 +3028,7 @@ def _order_dialog() -> None:
         )
 
     if cancelled:
+        st.rerun()
         return
 
     if submitted:
@@ -2971,11 +3039,14 @@ def _order_dialog() -> None:
             st.error(err or "Indiquez votre prénom et une adresse e-mail valide.")
             return
         try:
-            _submit_order(prenom_clean, email_clean)
+            _submit_order(prenom_clean, email_clean, customer_message)
         except ValueError as err:
             st.error(_user_friendly_error_message(str(err)))
+            return
         except Exception as err:
             st.error(_user_friendly_error_message(str(err)))
+            return
+        st.rerun()
 
 
 def _render_order_block() -> None:
@@ -3016,7 +3087,7 @@ def _render_order_block() -> None:
 def _render_panel_settings_group(is_mobile: bool) -> None:
     """Réglages principaux — bloc visuellement délimité."""
     st.markdown(
-        '<span class="cutterlab-panel-settings-group cl-final-settings-card" aria-hidden="true"></span>'
+        '<span class="cutterlab-panel-settings-group" aria-hidden="true"></span>'
         '<p class="cutterlab-panel-section-title">Personnalisation</p>',
         unsafe_allow_html=True,
     )
@@ -3622,63 +3693,58 @@ def _sync_upload_from_session() -> None:
     _handle_file_upload(uploaded)
 
 
-def _render_header_row() -> None:
+def _temp_brand_logo_html() -> str:
+    """Logo temporaire header — hexagone à sommet plat (aligné sur brand_badge)."""
+    return (
+        '<span class="cl-temp-logo" aria-hidden="true">'
+        '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" '
+        'focusable="false" aria-hidden="true">'
+        '<polygon points="16.93,14.5 10,18.5 3.07,14.5 3.07,5.5 10,1.5 16.93,5.5" '
+        'fill="currentColor"/>'
+        "</svg>"
+        "</span>"
+    )
+
+
+def _render_header_row(is_mobile: bool) -> None:
     """Ligne header — logo, catégorie active, navigation."""
     view = _resolve_app_view()
     nav_view = _active_nav_view()
     header_mod = " cl-topnav--creation" if view == _VIEW_CREATION else ""
+    if is_mobile:
+        header_mod += " cl-header--mobile"
     st.markdown(
         f'<span class="cl-topnav cl-header cl-topbar{header_mod}" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
-    c_brand, c_nav = st.columns([1, 1], gap="medium", vertical_alignment="center")
-    with c_brand:
-        brand_html = (
-            '<div class="cl-header-brand cl-brand-group">'
-            f'<span class="sa-logo cl-header-logo cl-brand-logo">{html.escape(config.APP_TITLE)}</span>'
+
+    brand_html = (
+        '<div class="cl-header-brand cl-brand-group">'
+        f"{_temp_brand_logo_html()}"
+        f'<span class="sa-logo cl-header-logo cl-brand-logo">{html.escape(config.APP_TITLE)}</span>'
+    )
+    brand_marker = "cl-brand-wrap cl-header-brand-marker"
+    if view == _VIEW_CREATION:
+        tool = get_tool_by_id(
+            st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
         )
-        brand_marker = "cl-brand-wrap cl-header-brand-marker"
-        if view == _VIEW_CREATION:
-            tool = get_tool_by_id(
-                st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID)
-            )
-            tool_label = html.escape(tool.label if tool else "Outil")
-            brand_html += (
-                '<span class="cl-header-meta">'
-                '<span class="cl-header-sep cl-brand-separator sa-topnav-tool-sep" aria-hidden="true">·</span>'
-                f'<span class="cl-header-category cl-brand-context sa-topnav-tool-title">{tool_label}</span>'
-                "</span>"
-            )
-            brand_marker += " sa-topnav-creation-marker"
-        brand_html += "</div>"
-        st.markdown(
-            f'<span class="{brand_marker}" aria-hidden="true"></span>{brand_html}',
-            unsafe_allow_html=True,
+        tool_label = html.escape(tool.label if tool else "Outil")
+        brand_html += (
+            '<span class="cl-header-meta">'
+            '<span class="cl-header-sep cl-brand-separator sa-topnav-tool-sep" aria-hidden="true">·</span>'
+            f'<span class="cl-header-category cl-brand-context sa-topnav-tool-title">{tool_label}</span>'
+            "</span>"
         )
-        if view == _VIEW_CREATION:
-            st.button(
-                "\u200b",
-                key="creation_back",
-                type="tertiary",
-                on_click=_set_view,
-                args=(_VIEW_CREATE,),
-                help="Retour à Créer",
-            )
-        else:
-            st.button(
-                "\u200b",
-                key="nav_brand",
-                type="tertiary",
-                on_click=_set_view,
-                args=(_VIEW_CREATE,),
-                help=config.APP_TITLE,
-            )
-    with c_nav:
+        brand_marker += " sa-topnav-creation-marker"
+    brand_html += "</div>"
+
+    nav_items = _visible_nav_items()
+
+    def _render_nav_items() -> None:
         st.markdown(
             '<span class="sa-nav-actions cl-header-nav-marker cl-header-nav" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
-        nav_items = _visible_nav_items()
         nav_cols = st.columns(len(nav_items), gap="small", vertical_alignment="center")
         for col, item in zip(nav_cols, nav_items):
             with col:
@@ -3708,6 +3774,59 @@ def _render_header_row() -> None:
                         args=(item.view,),
                     )
 
+    if is_mobile:
+        st.markdown(
+            f'<span class="{brand_marker}" aria-hidden="true"></span>{brand_html}',
+            unsafe_allow_html=True,
+        )
+        if view == _VIEW_CREATION:
+            st.button(
+                "\u200b",
+                key="creation_back",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help="Retour à Créer",
+            )
+        else:
+            st.button(
+                "\u200b",
+                key="nav_brand",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help=config.APP_TITLE,
+            )
+        _render_nav_items()
+        return
+
+    c_brand, c_nav = st.columns([1, 1], gap="medium", vertical_alignment="center")
+    with c_brand:
+        st.markdown(
+            f'<span class="{brand_marker}" aria-hidden="true"></span>{brand_html}',
+            unsafe_allow_html=True,
+        )
+        if view == _VIEW_CREATION:
+            st.button(
+                "\u200b",
+                key="creation_back",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help="Retour à Créer",
+            )
+        else:
+            st.button(
+                "\u200b",
+                key="nav_brand",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help=config.APP_TITLE,
+            )
+    with c_nav:
+        _render_nav_items()
+
 
 def _topbar_shows_steps() -> bool:
     if not config.MVP_MODE:
@@ -3721,7 +3840,7 @@ def _render_topbar(is_mobile: bool) -> None:
         '<span class="cl-topbar-zone" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
-    _render_header_row()
+    _render_header_row(is_mobile)
     if _topbar_shows_steps():
         _render_mvp_step_progress(is_mobile)
     st.markdown(
@@ -3956,15 +4075,22 @@ def _resolve_mvp_step_index() -> int:
 
 def _render_mvp_step_progress(is_mobile: bool) -> None:
     """Progression du parcours MVP — informative, non cliquable."""
+    del is_mobile  # desktop/mobile stepbar : media queries CSS (viewport), pas User-Agent
     if not config.MVP_MODE:
         return
+    step_index = _resolve_mvp_step_index()
+    desktop_html = mvp_step_progress_html(
+        STEP_TITLES,
+        step_index,
+        vertical=False,
+    )
+    mobile_html = mvp_step_progress_compact_html(STEP_TITLES, step_index)
     st.markdown(
+        '<div class="cl-step-progress-wrap">'
         '<span class="cl-stepbar-marker" aria-hidden="true"></span>'
-        + mvp_step_progress_html(
-            STEP_TITLES,
-            _resolve_mvp_step_index(),
-            vertical=is_mobile,
-        ),
+        f'<div class="cl-step-progress cl-step-progress--desktop">{desktop_html}</div>'
+        f'<div class="cl-step-progress cl-step-progress--mobile">{mobile_html}</div>'
+        "</div>",
         unsafe_allow_html=True,
     )
 
@@ -4002,6 +4128,10 @@ def _render_projects_disabled_fallback(is_mobile: bool) -> None:
 
 def render_create_view(is_mobile: bool) -> None:
     """Créer — outils personnalisables disponibles et à venir."""
+    st.markdown(
+        '<span class="sa-create-page" aria-hidden="true"></span>',
+        unsafe_allow_html=True,
+    )
     if st.session_state.pop("_show_projects_disabled_notice", False):
         _render_projects_disabled_fallback(is_mobile)
     if config.MVP_MODE:
@@ -4010,10 +4140,11 @@ def render_create_view(is_mobile: bool) -> None:
             f"{html.escape(CREATE_MVP_BANNER_MSG)}</p>",
             unsafe_allow_html=True,
         )
+    page_lead = CREATE_PAGE_LEAD_MOBILE if is_mobile else CREATE_PAGE_LEAD
     st.markdown(
-        '<div class="sa-page-head">'
+        '<div class="sa-page-head sa-create-page-head">'
         f"<h1>{html.escape(CREATE_PAGE_TITLE)}</h1>"
-        f'<p class="sa-lead">{html.escape(CREATE_PAGE_LEAD)}</p>'
+        f'<p class="sa-lead">{html.escape(page_lead)}</p>'
         "</div>",
         unsafe_allow_html=True,
     )
@@ -4141,11 +4272,11 @@ def _render_stage_preview(is_mobile: bool) -> None:
     elif st.session_state.get("last_gen_error"):
         _render_stage_generation_issue()
         if not _has_uploaded_motif():
-            _render_stage_upload()
+            _render_stage_upload(is_mobile=is_mobile)
     elif st.session_state.get("motif_unlocked"):
         _render_stage_loading()
     else:
-        _render_stage_upload()
+        _render_stage_upload(is_mobile=is_mobile)
 
 
 def _render_panel_inputs(is_mobile: bool) -> None:
@@ -4170,12 +4301,15 @@ def _render_panel_actions(is_mobile: bool) -> None:
     show_stl = config.public_stl_download_enabled()
 
     st.markdown(
-        '<span class="cl-final-bottom-row cutterlab-panel-row cutterlab-panel-row-actions" '
-        'aria-hidden="true"></span>'
+        '<span class="cutterlab-panel-row cutterlab-panel-row-actions" aria-hidden="true"></span>'
         '<span class="cl-creation-panel-actions" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
     if is_mobile:
+        st.markdown(
+            '<span class="cl-mobile-panel-actions" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
         _render_price_strip()
         if show_order:
             _render_order_block()
@@ -4183,23 +4317,23 @@ def _render_panel_actions(is_mobile: bool) -> None:
             _render_stl_download()
         return
 
-    cols = st.columns([12, 8], gap="small")
+    cols = st.columns([3, 2], gap="medium", vertical_alignment="center")
     with cols[0]:
         st.markdown(
-            '<span class="cutterlab-panel-price cl-final-price-card"></span>',
+            '<span class="cutterlab-panel-price"></span>',
             unsafe_allow_html=True,
         )
         _render_price_strip()
     with cols[1]:
         st.markdown(
-            '<span class="cl-panel-cta-zone cl-final-cta-card" aria-hidden="true"></span>',
+            '<span class="cl-panel-cta-zone" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
         if show_order and show_stl:
-            btn_cols = st.columns(2, gap="small")
+            btn_cols = st.columns(2, gap="small", vertical_alignment="center")
             with btn_cols[0]:
                 st.markdown(
-                    '<span class="cutterlab-panel-action-btn cl-final-cta-button"></span>',
+                    '<span class="cutterlab-panel-action-btn"></span>',
                     unsafe_allow_html=True,
                 )
                 _render_order_block()
@@ -4211,7 +4345,7 @@ def _render_panel_actions(is_mobile: bool) -> None:
                 _render_stl_download()
         elif show_order:
             st.markdown(
-                '<span class="cutterlab-panel-action-btn cl-final-cta-button"></span>',
+                '<span class="cutterlab-panel-action-btn"></span>',
                 unsafe_allow_html=True,
             )
             _render_order_block()
@@ -4224,19 +4358,14 @@ def _render_panel_actions(is_mobile: bool) -> None:
 
 
 def _render_final_panel(is_mobile: bool) -> None:
-    """Panneau final — personnalisation, prix et CTA (flux DOM dédié)."""
+    """Panneau bas — personnalisation, prix et commande."""
     with st.container(border=False):
         st.markdown(
-            '<span class="cl-final-panel-zone" aria-hidden="true"></span>'
-            '<span class="cl-final-panel cutterlab-bottom-control-panel" aria-hidden="true"></span>',
+            '<span class="cutterlab-bottom-control-panel" aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
         _render_panel_inputs(is_mobile)
         _render_panel_actions(is_mobile)
-        st.markdown(
-            '<span class="cl-final-panel-end" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
 
 
 def creation_view(is_mobile: bool) -> None:

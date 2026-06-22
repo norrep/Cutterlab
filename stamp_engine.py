@@ -8,6 +8,7 @@ Deux modes :
 Empilement Z (poignee sur le plateau) avec chevauchements volontaires entre pieces.
 """
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -18,21 +19,35 @@ from shapely.ops import unary_union
 from svg_utils import load_all_closed_polygons
 
 
+# Branding tampon — méplat discret + hexagone gravé (désactivé par défaut).
+STAMP_HANDLE_BRANDING_ENABLED = False
+STAMP_HANDLE_BRANDING_DEBUG = False
+STAMP_HANDLE_FLAT_SIZE = 15.0
+STAMP_HANDLE_FLAT_CORNER_RADIUS = 1.8
+STAMP_HANDLE_FLAT_CUT_DEPTH = 1.2
+STAMP_HANDLE_HEX_RADIUS = 4.5
+STAMP_HANDLE_HEX_ENGRAVE_DEPTH = 0.30
+
+
 # ---------------------------------------------------------------------------
 # Presets
 # ---------------------------------------------------------------------------
 
 RELIEF_PRESETS = {
-    "Faible": 1.0,
-    "Standard": 1.8,
-    "Profond": 2.5,
+    "Faible": 2.0,
+    "Standard": 3.2,
+    "Profond": 4.4,
 }
 
 OUTLINE_HEIGHT_PRESETS = {
-    "Faible": 2.0,
-    "Standard": 3.0,
-    "Profond": 4.0,
+    "Faible": 2.6,
+    "Standard": 4.0,
+    "Profond": 5.5,
 }
+
+# Plafond « Profond » si petits détails (évite de casser les traits fins).
+RELIEF_FINE_DETAILS_DEEP_CAP_MM = 3.9
+OUTLINE_FINE_DETAILS_DEEP_CAP_MM = 4.9
 
 HANDLE_SIZE_PRESETS = {
     "Standard": {"handle_diameter": 24.0, "handle_height": 28.0},
@@ -51,6 +66,8 @@ DEFAULT_HEAD_MARGIN = 5.0
 DEFAULT_PART_OVERLAP = 0.75
 DEFAULT_OUTLINE_WALL = 1.5
 DEFAULT_NECK_TOP_SCALE = 1.0
+# Marge minimale socle / contour (mode outline) — emprise XY, pas hauteur Z.
+OUTLINE_HEAD_SAFETY_MARGIN = 2.0
 
 # Ergonomie + FDM sans support
 DEFAULT_MAX_OVERHANG_ANGLE = 45.0
@@ -150,8 +167,8 @@ class StampParams:
     """Parametres du tampon (mm)."""
 
     stamp_mode: str = STAMP_MODE_FULL
-    relief_height: float = 1.8
-    outline_height: float = 3.0
+    relief_height: float = 3.2
+    outline_height: float = 4.0
     outline_wall_thickness: float = DEFAULT_OUTLINE_WALL
     head_thickness: float = DEFAULT_HEAD_THICKNESS
     handle_diameter: float = 24.0
@@ -215,6 +232,13 @@ def build_params_from_simple(
     params.outline_height = OUTLINE_HEIGHT_PRESETS.get(
         relief, OUTLINE_HEIGHT_PRESETS["Standard"]
     )
+    if fine_details and relief == "Profond":
+        params.relief_height = min(
+            params.relief_height, RELIEF_FINE_DETAILS_DEEP_CAP_MM
+        )
+        params.outline_height = min(
+            params.outline_height, OUTLINE_FINE_DETAILS_DEEP_CAP_MM
+        )
     params.handle_size = handle_size
 
     # Presets poignee remplaces en assemble par apply_adaptive_handle_params().
@@ -800,10 +824,160 @@ def check_part_connections(
 # Construction modulaire
 # ---------------------------------------------------------------------------
 
-def head_radii(layout: dict, params: StampParams) -> tuple[float, float]:
+def _max_radius_from_footprint(
+    footprint: Polygon,
+    cx: float,
+    cy: float,
+) -> float:
+    """Distance max centre -> contour (coins inclus)."""
+    max_r = 0.0
+    geoms = (
+        footprint.geoms
+        if footprint.geom_type == "MultiPolygon"
+        else [footprint]
+    )
+    for geom in geoms:
+        if geom.is_empty:
+            continue
+        for x, y in geom.exterior.coords:
+            dist = float(np.hypot(x - cx, y - cy))
+            max_r = max(max_r, dist)
+    if max_r <= 0.0:
+        minx, miny, maxx, maxy = footprint.bounds
+        for x, y in ((minx, miny), (maxx, miny), (maxx, maxy), (minx, maxy)):
+            max_r = max(max_r, float(np.hypot(x - cx, y - cy)))
+    return max_r
+
+
+def head_radii(
+    layout: dict,
+    params: StampParams,
+    polygons: list[Polygon] | None = None,
+) -> tuple[float, float]:
+    cx, cy = layout["center"]
     rx = layout["width"] / 2.0 + params.head_margin
     ry = layout["depth"] / 2.0 + params.head_margin
-    return rx, ry
+
+    if params.stamp_mode != STAMP_MODE_OUTLINE or not polygons:
+        return rx, ry
+
+    footprint = _outline_relief_footprint(polygons, params)
+    if footprint.is_empty:
+        return rx, ry
+
+    min_r = _max_radius_from_footprint(footprint, cx, cy) + OUTLINE_HEAD_SAFETY_MARGIN
+    return max(rx, min_r), max(ry, min_r)
+
+
+def _stamp_handle_hex_polygon(radius: float) -> Polygon:
+    """Hexagone a sommet plat — meme orientation que brand_badge."""
+    angles = np.linspace(0.0, 2.0 * math.pi, 7)[:-1] + math.pi / 6.0
+    pts = [(radius * math.cos(a), radius * math.sin(a)) for a in angles]
+    return Polygon(pts)
+
+
+def _rounded_square_polygon(half_size: float, corner_radius: float) -> Polygon:
+    """Carré aux coins adoucis — emprise visuelle du méplat (~15 mm)."""
+    core = max(half_size - corner_radius, half_size * 0.55)
+    square = Polygon(
+        [
+            (-core, -core),
+            (core, -core),
+            (core, core),
+            (-core, core),
+        ]
+    )
+    return square.buffer(corner_radius, resolution=12)
+
+
+def _extrude_yz_profile_along_x(
+    profile: Polygon,
+    x_start: float,
+    depth: float,
+    center_y: float,
+    center_z: float,
+) -> trimesh.Trimesh:
+    """Extrude un profil YZ le long de +X (outil de coupe latéral)."""
+    cutter = trimesh.creation.extrude_polygon(profile, height=depth + 0.08)
+    rot = trimesh.transformations.rotation_matrix(math.pi / 2.0, [0.0, 1.0, 0.0])
+    cutter.apply_transform(rot)
+    cutter.apply_translation([x_start, center_y, center_z])
+    return cutter
+
+
+def _mesh_boolean_difference(
+    base: trimesh.Trimesh,
+    cutter: trimesh.Trimesh,
+    *,
+    operation: str = "difference",
+) -> trimesh.Trimesh:
+    """Soustraction booléenne — ne masque pas silencieusement un échec."""
+    before_faces = len(base.faces)
+    before_bounds = base.bounds.copy()
+    try:
+        result = trimesh.boolean.difference([base, cutter], engine="manifold")
+        result.fix_normals()
+        changed = (
+            len(result.faces) != before_faces
+            or not np.allclose(result.bounds, before_bounds, atol=0.02)
+        )
+        if STAMP_HANDLE_BRANDING_DEBUG:
+            print(
+                f"[stamp_engine] boolean {operation}: "
+                f"faces {before_faces} -> {len(result.faces)}, "
+                f"changed={changed}"
+            )
+        if not changed and STAMP_HANDLE_BRANDING_DEBUG:
+            print(
+                f"[stamp_engine] boolean {operation} n'a pas modifié le mesh "
+                "(cutter hors volume ou booléenne no-op)."
+            )
+        return result
+    except Exception as err:
+        if STAMP_HANDLE_BRANDING_DEBUG:
+            print(f"[stamp_engine] boolean {operation} échouée: {err}")
+        # Retour au mesh d'origine — branding non appliqué, génération préservée.
+        return base
+
+
+def _apply_stamp_handle_branding(
+    handle_mesh: trimesh.Trimesh,
+    center_x: float,
+    center_y: float,
+    handle_radius: float,
+    badge_z: float,
+) -> trimesh.Trimesh:
+    """
+    Marquage tampon intégré : méplat local (+X) + hexagone gravé en creux.
+    Aucune pastille, disque ou volume rapporté — tout reste dans la matière.
+    """
+    surf_x = center_x + handle_radius
+    flat_cut_depth = STAMP_HANDLE_FLAT_CUT_DEPTH
+    half_flat = STAMP_HANDLE_FLAT_SIZE / 2.0
+    flat_profile = _rounded_square_polygon(half_flat, STAMP_HANDLE_FLAT_CORNER_RADIUS)
+    flat_cutter = _extrude_yz_profile_along_x(
+        flat_profile,
+        surf_x - flat_cut_depth,
+        flat_cut_depth + 0.2,
+        center_y,
+        badge_z,
+    )
+    handle = _mesh_boolean_difference(
+        handle_mesh,
+        flat_cutter,
+        operation="stamp_flat",
+    )
+
+    engrave_depth = STAMP_HANDLE_HEX_ENGRAVE_DEPTH
+    hex_profile = _stamp_handle_hex_polygon(STAMP_HANDLE_HEX_RADIUS)
+    hex_cutter = _extrude_yz_profile_along_x(
+        hex_profile,
+        surf_x - flat_cut_depth - engrave_depth,
+        engrave_depth + 0.12,
+        center_y,
+        badge_z,
+    )
+    return _mesh_boolean_difference(handle, hex_cutter, operation="stamp_hex")
 
 
 def build_handle_stem(
@@ -829,7 +1003,12 @@ def build_handle_stem(
             )
         )
     top_r = float(r_levels[-1])
-    return union_meshes(parts), top_r
+    handle = union_meshes(parts)
+    mid_z = float(z_levels[len(z_levels) // 2])
+    mid_r = float(r_levels[len(r_levels) // 2])
+    if STAMP_HANDLE_BRANDING_ENABLED:
+        handle = _apply_stamp_handle_branding(handle, cx, cy, mid_r, mid_z)
+    return handle, top_r
 
 
 @dataclass
@@ -951,6 +1130,7 @@ def build_stem_neck_and_subbase(
     layout: dict,
     params: StampParams,
     handle_r: float | None = None,
+    polygons: list[Polygon] | None = None,
 ) -> tuple[trimesh.Trimesh, trimesh.Trimesh, NeckBuildInfo]:
     """Poignee adaptative + col autoportant (inclut la sous-base progressive)."""
     dims = apply_adaptive_handle_params(params, layout["width"])
@@ -959,7 +1139,7 @@ def build_stem_neck_and_subbase(
 
     handle, neck_start_r = build_handle_stem(cx, cy, dims)
 
-    rx, ry = head_radii(layout, params)
+    rx, ry = head_radii(layout, params, polygons)
     head_profile = _ellipse_polygon(cx, cy, rx, ry)
     neck, info = build_self_supporting_adaptive_neck(
         head_profile,
@@ -977,12 +1157,13 @@ def build_stamp_head(
     stack: StackPositions,
     layout: dict,
     params: StampParams,
+    polygons: list[Polygon] | None = None,
 ) -> trimesh.Trimesh:
     """
     Chapeau plein de la tete au-dessus de la sous-base.
     L'extrusion verticale evite tout surplomb lateral.
     """
-    rx, ry = head_radii(layout, params)
+    rx, ry = head_radii(layout, params, polygons)
     profile = _ellipse_polygon(cx, cy, rx, ry)
     height = stack.head_top - stack.head_bottom
     if height <= 1e-6:
@@ -1009,6 +1190,40 @@ def _adaptive_outline_wall(polygon: Polygon, params: StampParams) -> float:
     wall = params.outline_wall_thickness
     char_r = (max(polygon.area, 0.01) / 3.14159) ** 0.5
     return max(0.35, min(wall, char_r * 0.38))
+
+
+def _outline_relief_footprint(
+    polygons: list[Polygon],
+    params: StampParams,
+) -> Polygon:
+    """Emprise XY reelle du contour (paroi + arrondi) avant calcul du socle."""
+    rings: list[Polygon] = []
+    for polygon in polygons:
+        ring = _rounded_outline_ring(polygon, params)
+        if ring is not None and not ring.is_empty:
+            rings.append(ring)
+    if rings:
+        return unary_union(rings)
+    return unary_union(polygons)
+
+
+def _footprint_bbox_center(footprint: Polygon) -> tuple[float, float]:
+    """Centre visuel stable pour le socle — milieu de la bbox de l'empreinte finale."""
+    minx, miny, maxx, maxy = footprint.bounds
+    return (minx + maxx) / 2.0, (miny + maxy) / 2.0
+
+
+def _layout_for_outline_stamp(
+    layout: dict,
+    polygons: list[Polygon],
+    params: StampParams,
+) -> dict:
+    """Re-centre le repere tampon contour sur l'empreinte finale du relief."""
+    footprint = _outline_relief_footprint(polygons, params)
+    if footprint.is_empty:
+        return layout
+    cx, cy = _footprint_bbox_center(footprint)
+    return {**layout, "center": (cx, cy)}
 
 
 def _rounded_outline_ring(polygon: Polygon, params: StampParams) -> Polygon | None:
@@ -1077,11 +1292,13 @@ def assemble_stamp(
     Assemble toutes les pieces avec chevauchements puis union booleenne.
     """
     layout = motif_layout(polygons)
+    if params.stamp_mode == STAMP_MODE_OUTLINE:
+        layout = _layout_for_outline_stamp(layout, polygons, params)
     cx, cy = layout["center"]
-    rx, ry = head_radii(layout, params)
+    rx, ry = head_radii(layout, params, polygons)
 
     handle, neck, neck_info = build_stem_neck_and_subbase(
-        cx, cy, layout, params
+        cx, cy, layout, params, polygons=polygons
     )
 
     neck_start_r = params.handle_top_diameter / 2.0
@@ -1089,7 +1306,7 @@ def assemble_stamp(
     stack, stack_msgs, _ = compute_stack(
         params, rx, ry, neck_start_r, head_bottom=head_bottom
     )
-    head = build_stamp_head(cx, cy, stack, layout, params)
+    head = build_stamp_head(cx, cy, stack, layout, params, polygons=polygons)
 
     if params.stamp_mode == STAMP_MODE_OUTLINE:
         relief = build_outline_relief(polygons, stack, params)

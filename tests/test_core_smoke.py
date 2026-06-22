@@ -533,12 +533,20 @@ def test_submit_order_request_reuses_draft_order(
             return {"status": "draft", "order_id": "order_test_draft"}
         return None
 
-    def _update_customer(path: Path, prenom: str, email: str) -> dict:
+    def _update_customer(
+        path: Path,
+        prenom: str,
+        email: str,
+        message: str = "",
+    ) -> dict:
         assert path == order_dir
+        customer = {"prenom": prenom, "email": email}
+        if message.strip():
+            customer["message"] = message.strip()
         return {
             "order_id": "order_test_draft",
             "status": "ordered",
-            "customer": {"prenom": prenom, "email": email},
+            "customer": customer,
         }
 
     def _send_email(path: Path, config: dict) -> tuple[bool, str]:
@@ -575,6 +583,87 @@ def test_submit_order_request_reuses_draft_order(
     assert create_called["value"] is False
 
 
+def test_submit_order_request_forwards_customer_message(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """customer_message est transmis à update_order_customer."""
+    import order_system
+    from core.generation_service import OrderRequest, submit_order_request
+
+    order_dir = tmp_path / "order_test_msg"
+    order_dir.mkdir()
+    captured: dict[str, str] = {}
+
+    def _load_order_config(path: Path) -> dict | None:
+        if path == order_dir:
+            return {"status": "draft", "order_id": "order_test_msg"}
+        return None
+
+    def _update_customer(
+        path: Path,
+        prenom: str,
+        email: str,
+        message: str = "",
+    ) -> dict:
+        captured["message"] = message
+        return {
+            "order_id": "order_test_msg",
+            "status": "ordered",
+            "customer": {
+                "prenom": prenom,
+                "email": email,
+                "message": message,
+            },
+        }
+
+    monkeypatch.setattr(order_system, "load_order_config", _load_order_config)
+    monkeypatch.setattr(order_system, "update_order_customer", _update_customer)
+    monkeypatch.setattr(
+        "email_notify.send_order_email",
+        lambda _path, _config: (True, "ok"),
+    )
+
+    result = submit_order_request(
+        OrderRequest(
+            legacy_summary=object(),
+            saved_order_dir=str(order_dir),
+            customer_name="Alice",
+            customer_email="alice@example.com",
+            customer_message="Merci de vérifier les petits détails.",
+        )
+    )
+
+    assert result.ok is True
+    assert captured["message"] == "Merci de vérifier les petits détails."
+
+
+def test_email_format_body_includes_customer_message() -> None:
+    from email_notify import _format_body
+
+    body = _format_body(
+        {
+            "order_id": "order_test",
+            "customer": {
+                "prenom": "Alice",
+                "email": "alice@example.com",
+                "message": "Pouvez-vous vérifier les petits détails ?",
+            },
+            "tool_settings": {},
+        }
+    )
+    assert "Message client" in body
+    assert "Pouvez-vous vérifier les petits détails ?" in body
+
+    body_empty = _format_body(
+        {
+            "order_id": "order_test",
+            "customer": {"prenom": "Alice", "email": "alice@example.com"},
+            "tool_settings": {},
+        }
+    )
+    assert "Message client" not in body_empty
+
+
 def test_submit_order_request_create_path(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -597,11 +686,19 @@ def test_submit_order_request_create_path(
         assert kwargs["params"] is not None
         return created
 
-    def _update_customer(path: Path, prenom: str, email: str) -> dict:
+    def _update_customer(
+        path: Path,
+        prenom: str,
+        email: str,
+        message: str = "",
+    ) -> dict:
+        customer = {"prenom": prenom, "email": email}
+        if message.strip():
+            customer["message"] = message.strip()
         return {
             "order_id": "order_test_new",
             "status": "ordered",
-            "customer": {"prenom": prenom, "email": email},
+            "customer": customer,
         }
 
     def _send_email(_path: Path, _config: dict) -> tuple[bool, str]:

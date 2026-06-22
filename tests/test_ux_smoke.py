@@ -117,6 +117,9 @@ def test_ui_theme() -> None:
     progress_html = ui_theme.mvp_step_progress_html(ui_theme.STEP_TITLES, 2)
     assert "sa-mvp-step is-active" in progress_html
     assert "Vérifiez" in progress_html
+    compact_html = ui_theme.mvp_step_progress_compact_html(ui_theme.STEP_TITLES, 2)
+    assert "Étape 3/5" in compact_html
+    assert "Vérifiez" in compact_html
     assert "recontactons par e-mail" in ui_theme.ORDER_CONFIRMED_MSG.lower()
     order_text = " ".join(
         (
