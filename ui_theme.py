@@ -134,20 +134,25 @@ HELP_IMPORT_FILE = (
 )
 IMPORT_PHOTO_HINT_TITLE = "Conseils photo"
 IMPORT_PHOTO_HINT_ITEMS = (
-    "Feuille blanche bien à plat",
-    "Trait foncé et net",
-    "Dessin centré avec de la marge",
+    "Feuille blanche",
+    "Trait foncé",
+    "Dessin centré",
     "Photo de face, sans ombre",
 )
 IMPORT_FILE_FORMATS = "Formats acceptés : SVG, PNG ou JPG."
-IMPORT_STAGE_SUBTITLE = "Importez un SVG, une image, ou une photo de votre dessin."
+IMPORT_STAGE_SUBTITLE = (
+    "Pas besoin de SVG : dessinez sur papier, prenez une photo, importez l'image."
+)
 IMPORT_MOBILE_TIP_TITLE = "Astuce mobile"
 IMPORT_MOBILE_TIP_HEADLINE = "Prenez votre dessin en photo"
 IMPORT_MOBILE_TIP_BODY = (
+    "Sur mobile, dessinez sur une feuille blanche, prenez la photo, "
+    "puis importez l'image ici."
+)
+IMPORT_MOBILE_TIP_SHORT = (
     "Sur mobile : prenez votre dessin en photo sur fond blanc, "
     "puis importez l'image ici."
 )
-IMPORT_MOBILE_TIP_SHORT = "Feuille blanche, trait foncé, photo de face."
 
 # ── Galerie « Mes projets » ──────────────────────────────────────────────────
 # Affichées seulement si config.projects_public_enabled() (hors MVP).
@@ -818,7 +823,7 @@ h1 {
 
 /* ── Séparation entre étapes ─────────────────────────────────────────────── */
 .cutterlab-step-rule {
-  margin: 2.25rem 0 1.35rem 0;
+  margin: 0.35rem 0 !important;
   height: 0;
   border: none;
   border-top: 1px solid var(--cl-border);
@@ -1763,9 +1768,9 @@ def modern_shell_css() -> str:
   min-height: 0 !important;
   --cl-header-logo-h: var(--cl-header-logo-size);
 }
-.block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):not(:has(> [data-testid="stElementContainer"] .cl-stepbar-marker))
+.block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):not(:has(> [data-testid="stElementContainer"] .cl-step-progress-wrap))
   > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker),
-.block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):not(:has(> [data-testid="stElementContainer"] .cl-stepbar-marker))
+.block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):not(:has(> [data-testid="stElementContainer"] .cl-step-progress-wrap))
   > [data-testid="stLayoutWrapper"]
   > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker) {
   border-bottom: 1px solid var(--cl-border) !important;
@@ -2205,7 +2210,7 @@ def modern_shell_css() -> str:
 .sa-mvp-steps,
 .cl-stepbar {
   margin: 0 !important;
-  padding: 0.45rem 0 !important;
+  padding: 0.35rem 0 !important;
   max-width: 100%;
   width: 100%;
   border: 0 !important;
@@ -2225,7 +2230,7 @@ def modern_shell_css() -> str:
 .sa-mvp-step {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   min-width: 0;
   min-height: 0 !important;
   margin: 0 !important;
@@ -2233,14 +2238,6 @@ def modern_shell_css() -> str:
   font-size: 0.85rem;
   line-height: 1.2;
   color: var(--cl-muted);
-  flex: 1 1 0;
-  justify-content: center;
-}
-.sa-mvp-step:first-child {
-  justify-content: flex-start;
-}
-.sa-mvp-step:last-child {
-  justify-content: flex-end;
 }
 .sa-mvp-step-num {
   display: inline-flex;
@@ -2350,7 +2347,7 @@ def modern_shell_css() -> str:
 }
 .cl-step-progress {
   width: 100%;
-  margin: 0.35rem 0 0.5rem;
+  margin: 0;
   padding: 0;
   min-height: 0;
   box-sizing: border-box;
@@ -2360,13 +2357,10 @@ def modern_shell_css() -> str:
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  position: relative;
-  margin: 0.35rem 0 0.5rem;
-  padding: 0 0 0.45rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--cl-border) 45%, transparent);
-}
-.cl-step-progress-wrap .cl-step-progress {
-  margin: 0;
+  margin: 0.25rem 0 0.75rem !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
 }
 .cl-step-progress--desktop {
   display: block;
@@ -2375,14 +2369,16 @@ def modern_shell_css() -> str:
   display: none;
 }
 @media (max-width: 768px) {
+  .cl-step-progress-wrap {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
   .cl-step-progress--desktop {
     display: none !important;
     height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     overflow: hidden !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
   }
   .cl-step-progress--desktop .sa-mvp-steps,
   .cl-step-progress--desktop .cl-stepbar {
@@ -2395,14 +2391,29 @@ def modern_shell_css() -> str:
   .cl-step-progress--mobile {
     display: block !important;
     height: auto !important;
-    margin: 0 !important;
+    margin: 0.25rem 0 0.65rem !important;
     padding: 0 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
   }
-  .cl-step-progress-wrap {
-    margin: 0.35rem 0 0.5rem !important;
-    padding: 0 0 0.35rem !important;
+  .cl-mobile-step-wrap {
+    margin: 0 !important;
+  }
+  .cl-mobile-step-indicator {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--cl-border);
+    border-radius: 999px;
+    background: var(--cl-surface);
+    font-size: 0.82rem;
+    line-height: 1.2;
+    max-width: 100%;
+    width: fit-content;
+    box-sizing: border-box;
+  }
+  .cl-mobile-step-progress {
+    height: 3px;
+    margin-top: 0.35rem;
   }
 }
 @media (min-width: 769px) {
@@ -2412,8 +2423,6 @@ def modern_shell_css() -> str:
     margin: 0 !important;
     padding: 0 !important;
     overflow: hidden !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
   }
   .cl-step-progress--mobile .cl-mobile-step-wrap {
     display: none !important;
@@ -3075,38 +3084,66 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   line-height: var(--cl-line-height-tight);
 }
 .cl-import-mobile-tip {
-  margin: 0;
-  padding: var(--cl-space-3) var(--cl-space-5);
-  background: color-mix(in srgb, var(--cl-accent-soft) 72%, var(--cl-surface) 28%);
-  border-bottom: 1px solid var(--cl-border);
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-md);
+  background: var(--cl-surface);
+  box-sizing: border-box;
 }
-.cl-import-mobile-tip-kicker {
-  margin: 0 0 0.2rem;
-  font-size: var(--cl-text-xs);
+.cl-import-mobile-tip-title {
+  font-size: 0.9rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cl-accent);
-}
-.cl-import-mobile-tip-headline {
-  margin: 0 0 0.15rem;
-  font-size: var(--cl-text-sm);
-  font-weight: 700;
+  margin: 0 0 0.25rem;
   color: var(--cl-text);
-  line-height: var(--cl-line-height-tight);
+  line-height: 1.2;
 }
 .cl-import-mobile-tip-body {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--cl-muted);
   margin: 0;
-  font-size: var(--cl-text-sm);
-  color: var(--cl-muted);
-  line-height: var(--cl-line-height-body);
 }
-.cl-import-mobile-tip-short {
-  margin: 0.35rem 0 0;
-  font-size: var(--cl-text-xs);
-  font-weight: 500;
+.cl-import-mobile-tip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+.cl-import-mobile-tip-pill {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  padding: 0.25rem 0.45rem;
+  border-radius: 999px;
+  background: var(--cl-accent-soft);
   color: var(--cl-muted);
-  line-height: var(--cl-line-height-tight);
+}
+.cl-stage-upload-intro--desktop {
+  margin-top: 0.35rem !important;
+  font-size: var(--cl-text-sm) !important;
+  color: var(--cl-muted) !important;
+  line-height: 1.35 !important;
+}
+@media (min-width: 769px) {
+  .cl-import-mobile-tip {
+    margin: 0.35rem 0 0.55rem;
+    padding: 0.55rem 0.65rem;
+  }
+  .cl-import-mobile-tip-title {
+    font-size: 0.85rem;
+  }
+  .cl-import-mobile-tip-body {
+    font-size: 0.82rem;
+  }
+  .cl-import-mobile-tip-list {
+    margin-top: 0.35rem;
+  }
+}
+@media (max-width: 768px) {
+  .cl-import-mobile-tip {
+    margin: 0.45rem 0 0.65rem;
+    padding: 0.65rem 0.75rem;
+  }
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
   [data-testid="stElementContainer"]:has(.cl-import-mobile-tip) {

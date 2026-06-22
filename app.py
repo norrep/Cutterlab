@@ -109,8 +109,6 @@ from ui_theme import (
     IMPORT_FILE_FORMATS,
     IMPORT_MOBILE_TIP_BODY,
     IMPORT_MOBILE_TIP_HEADLINE,
-    IMPORT_MOBILE_TIP_SHORT,
-    IMPORT_MOBILE_TIP_TITLE,
     IMPORT_PHOTO_HINT_ITEMS,
     IMPORT_PHOTO_HINT_TITLE,
     IMPORT_STAGE_SUBTITLE,
@@ -1962,14 +1960,17 @@ def _handle_file_upload(uploaded) -> None:
 
 
 def _import_mobile_tip_html() -> str:
-    """Bloc compact mobile — prise de photo d'un dessin papier."""
+    """Bloc compact — prise de photo d'un dessin papier (mobile + desktop discret)."""
+    pills = "".join(
+        f'<span class="cl-import-mobile-tip-pill">{html.escape(item)}</span>'
+        for item in IMPORT_PHOTO_HINT_ITEMS
+    )
     return (
         '<div class="cl-import-mobile-tip">'
-        f'<p class="cl-import-mobile-tip-kicker">{html.escape(IMPORT_MOBILE_TIP_TITLE)}</p>'
-        f'<p class="cl-import-mobile-tip-headline">'
+        f'<p class="cl-import-mobile-tip-title">'
         f"{html.escape(IMPORT_MOBILE_TIP_HEADLINE)}</p>"
         f'<p class="cl-import-mobile-tip-body">{html.escape(IMPORT_MOBILE_TIP_BODY)}</p>'
-        f'<p class="cl-import-mobile-tip-short">{html.escape(IMPORT_MOBILE_TIP_SHORT)}</p>'
+        f'<div class="cl-import-mobile-tip-list">{pills}</div>'
         "</div>"
     )
 
@@ -2047,6 +2048,8 @@ def _render_stage_upload(*, is_mobile: bool = False) -> None:
     else:
         formats_html = (
             f'<p class="cl-stage-upload-formats">{html.escape(IMPORT_FILE_FORMATS)}</p>'
+            f'<p class="cl-stage-upload-intro cl-stage-upload-intro--desktop">'
+            f"{html.escape(IMPORT_STAGE_SUBTITLE)}</p>"
         )
     with st.container(border=False):
         st.markdown(
@@ -2061,8 +2064,7 @@ def _render_stage_upload(*, is_mobile: bool = False) -> None:
             "</div>",
             unsafe_allow_html=True,
         )
-        if is_mobile:
-            st.markdown(_import_mobile_tip_html(), unsafe_allow_html=True)
+        st.markdown(_import_mobile_tip_html(), unsafe_allow_html=True)
         uploaded = st.file_uploader(
             "Importer un dessin",
             type=["svg", "png", "jpg", "jpeg"],
@@ -4087,9 +4089,12 @@ def _render_mvp_step_progress(is_mobile: bool) -> None:
     mobile_html = mvp_step_progress_compact_html(STEP_TITLES, step_index)
     st.markdown(
         '<div class="cl-step-progress-wrap">'
-        '<span class="cl-stepbar-marker" aria-hidden="true"></span>'
-        f'<div class="cl-step-progress cl-step-progress--desktop">{desktop_html}</div>'
-        f'<div class="cl-step-progress cl-step-progress--mobile">{mobile_html}</div>'
+        '<div class="cl-step-progress cl-step-progress--desktop">'
+        f"{desktop_html}"
+        "</div>"
+        '<div class="cl-step-progress cl-step-progress--mobile">'
+        f"{mobile_html}"
+        "</div>"
         "</div>",
         unsafe_allow_html=True,
     )
