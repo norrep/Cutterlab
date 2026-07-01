@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   createDefaultWorkshopDraft,
-  WORKSHOP_DEPTH,
   WORKSHOP_STORAGE_KEY,
+  type UseCaseId,
   type WorkshopDraft,
 } from "@/features/workshop/workshop-types";
 import type { ToolChoiceId } from "@/features/home/mock-data";
@@ -14,7 +14,7 @@ function readStoredDraft(): WorkshopDraft | null {
   try {
     const raw = window.localStorage.getItem(WORKSHOP_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as WorkshopDraft;
+    const parsed = JSON.parse(raw) as Partial<WorkshopDraft>;
     return { ...createDefaultWorkshopDraft(), ...parsed };
   } catch {
     return null;
@@ -36,71 +36,35 @@ export function useWorkshopDraft() {
     window.localStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify(draft));
   }, [draft, hydrated]);
 
-  const importDrawing = useCallback((label = "Mon dessin") => {
+  const selectTool = useCallback((toolType: ToolChoiceId) => {
+    setDraft((prev) => ({ ...prev, toolType }));
+  }, []);
+
+  const selectUseCase = useCallback((useCase: UseCaseId) => {
+    setDraft((prev) => ({ ...prev, useCase }));
+  }, []);
+
+  const updateDraft = useCallback((patch: Partial<WorkshopDraft>) => {
+    setDraft((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const replaceDrawing = useCallback((label = "Feuille botanique") => {
     setDraft((prev) => ({
       ...prev,
       hasDrawing: true,
       drawingLabel: label,
-      previewStage: "drawing",
-    }));
-  }, []);
-
-  const replaceDrawing = useCallback(() => {
-    setDraft((prev) => ({
-      ...prev,
-      hasDrawing: false,
-      drawingLabel: "",
-      previewStage: "idle",
-    }));
-  }, []);
-
-  const selectTool = useCallback((toolType: ToolChoiceId) => {
-    setDraft((prev) => ({
-      ...prev,
-      toolType,
-      depthMm: WORKSHOP_DEPTH[toolType].default,
-      previewStage: prev.hasDrawing ? "contour" : prev.previewStage,
-    }));
-  }, []);
-
-  const updateDraft = useCallback((patch: Partial<WorkshopDraft>) => {
-    setDraft((prev) => {
-      const next = { ...prev, ...patch };
-      if (prev.hasDrawing && patch.previewStage === undefined) {
-        if (
-          patch.sizeCm !== undefined ||
-          patch.depthMm !== undefined ||
-          patch.solidity !== undefined ||
-          patch.detailLevel !== undefined ||
-          patch.brandMark !== undefined
-        ) {
-          next.previewStage = "preview3d";
-        }
-      }
-      return next;
-    });
-  }, []);
-
-  const setPreviewStage = useCallback((previewStage: WorkshopDraft["previewStage"]) => {
-    setDraft((prev) => ({ ...prev, previewStage }));
-  }, []);
-
-  const prepareOrder = useCallback(() => {
-    setDraft((prev) => ({
-      ...prev,
-      previewStage: prev.hasDrawing ? "final" : prev.previewStage,
+      projectName: label,
+      analysisReady: true,
     }));
   }, []);
 
   return {
     draft,
     hydrated,
-    importDrawing,
-    replaceDrawing,
     selectTool,
+    selectUseCase,
     updateDraft,
-    setPreviewStage,
-    prepareOrder,
+    replaceDrawing,
   };
 }
 

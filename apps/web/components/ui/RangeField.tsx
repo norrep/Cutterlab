@@ -1,6 +1,6 @@
 interface RangeFieldProps {
   id: string;
-  label: string;
+  label?: string;
   hint?: string;
   value: number;
   min: number;
@@ -26,10 +26,14 @@ export function RangeField({
   return (
     <div data-component="range-field" className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-foreground">
-          {label}
-        </label>
-        <span className="text-sm font-semibold tabular-nums text-foreground/80">
+        {label ? (
+          <label htmlFor={id} className="text-sm font-medium text-foreground">
+            {label}
+          </label>
+        ) : (
+          <span className="sr-only">{id}</span>
+        )}
+        <span className="ml-auto text-sm font-semibold tabular-nums text-foreground/80">
           {display}
         </span>
       </div>

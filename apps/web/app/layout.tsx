@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import { SiteHeader } from "@/components/layout/SiteHeader";
+import { HeaderSwitcher } from "@/components/layout/HeaderSwitcher";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,7 +22,7 @@ export default function RootLayout({
   return (
     <html lang="fr" className={`${geistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-background text-foreground">
-        <SiteHeader />
+        <HeaderSwitcher />
         <main className="flex flex-1 flex-col">{children}</main>
       </body>
     </html>

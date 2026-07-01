@@ -2,11 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { ImportZone } from "@/components/ui/ImportZone";
+import { createDefaultWorkshopDraft, WORKSHOP_STORAGE_KEY } from "@/features/workshop/workshop-types";
 
 export function HeroImport() {
   const router = useRouter();
 
   function goToWorkshop() {
+    const draft = createDefaultWorkshopDraft();
+    window.localStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify(draft));
     router.push("/workshop");
   }
 
