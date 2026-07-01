@@ -25,6 +25,10 @@ from shapely.geometry import Polygon
 
 import config
 from core.validation_service import (
+    HEIC_UNSUPPORTED_MESSAGE,
+    UPLOAD_FORMATS_MESSAGE,
+    is_heic_upload,
+    resolve_upload_format,
     validate_product_type,
     validate_uploaded_file,
     validate_width,
@@ -93,6 +97,7 @@ from ui_theme import (
     CUT_DEPTH_OPTIONS,
     CUT_DEPTH_TO_DEPTH,
     ADJUST_DRAWING_LEAD,
+    ADJUST_DRAWING_REGEN_HINT,
     LABEL_ADJUST_DRAWING,
     LABEL_ADJUST_DRAWING_PROMPT,
     LABEL_CLOSE_ADJUST_WITHOUT_VALIDATE,
@@ -106,9 +111,7 @@ from ui_theme import (
     HELP_CUT_DEPTH,
     HELP_FINE_DETAILS,
     HELP_IMPORT_FILE,
-    IMPORT_FILE_FORMATS,
-    IMPORT_MOBILE_TIP_BODY,
-    IMPORT_MOBILE_TIP_HEADLINE,
+    IMPORT_MOBILE_TIP_SHORT,
     IMPORT_PHOTO_HINT_ITEMS,
     IMPORT_PHOTO_HINT_TITLE,
     IMPORT_STAGE_SUBTITLE,
@@ -170,8 +173,14 @@ from ui_theme import (
     ORDER_DIALOG_TRUST_LINE,
     ORDER_DIALOG_FOLLOWUP,
     ORDER_CONFIRMED_MSG,
+    ORDER_CONFIRMED_MSG_MAIN,
+    ORDER_CONFIRMED_MSG_SUB,
     ORDER_CONFIRMED_EMAIL_FALLBACK,
     ORDER_NEW_TOOL_CTA,
+    ORDER_SUCCESS_CREATE_CUTTER_CTA,
+    ORDER_SUCCESS_CREATE_STAMP_CTA,
+    ORDER_SUCCESS_DIALOG_TITLE,
+    ORDER_SUCCESS_HOME_CTA,
     preview_status_ready_text,
     LABEL_DOWNLOAD_PRINT,
     modern_shell_css,
@@ -354,8 +363,19 @@ def _clear_generation() -> None:
     _clear_preview()
 
 
+def _is_adjusting_drawing() -> bool:
+    """True pendant le recadrage / ajustement — masque preview et panneau commande."""
+    return bool(
+        st.session_state.get("adjust_drawing_open")
+        or st.session_state.get("correction_mode")
+        or st.session_state.get("use_manual_crop")
+    )
+
+
 def _get_preview() -> GenerationSummary | None:
     """Retourne le GenerationSummary courant (preview ; repli legacy generation)."""
+    if _is_adjusting_drawing():
+        return None
     return st.session_state.get("preview") or st.session_state.get("generation")
 
 
@@ -448,6 +468,8 @@ def _resolve_stl_bytes() -> bytes | None:
 
 def _configurator_ready() -> bool:
     """Motif validé ou preview prêt — affiche les réglages du panneau bas."""
+    if _is_adjusting_drawing():
+        return False
     return bool(
         _get_preview() or st.session_state.get("motif_unlocked")
     )
@@ -1201,6 +1223,8 @@ def _full_generation_fingerprint(config_fp: str) -> str:
 
 def _auto_preview() -> None:
     """Preview 3D via generate_preview ; brouillon interne via persist_draft_order."""
+    if _is_adjusting_drawing():
+        return
     if not st.session_state.get("motif_unlocked"):
         return
     if not st.session_state.get("motif_svg_bytes"):
@@ -1380,10 +1404,17 @@ def _normalize_photo_bytes(data: bytes) -> bytes:
     """Valide et normalise une photo mobile (JPEG stable pour la session)."""
     if len(data) < 64:
         raise ValueError("Fichier photo vide ou trop petit.")
+    if is_heic_upload(None, data):
+        raise ValueError(HEIC_UNSUPPORTED_MESSAGE)
     try:
         pil = _safe_exif_transpose(Image.open(BytesIO(data))).convert("RGB")
     except Exception as exc:
-        raise ValueError("Impossible de lire la photo.") from exc
+        if is_heic_upload(None, data):
+            raise ValueError(HEIC_UNSUPPORTED_MESSAGE) from exc
+        raise ValueError(
+            "Impossible de lire cette image. Formats acceptés : PNG, JPG ou JPEG. "
+            "Sur iPhone, évitez le format HEIC."
+        ) from exc
     out = BytesIO()
     pil.save(out, format="JPEG", quality=92)
     return out.getvalue()
@@ -1719,16 +1750,15 @@ def _is_raster_source(source_type: str | None) -> bool:
 def _upload_validation_error(uploaded) -> str | None:
     """Erreur métier sur le fichier importé (core), ou None si la base est valide."""
     data = uploaded.getvalue()
-    result = validate_uploaded_file(uploaded.name, data)
+    result = validate_uploaded_file(
+        uploaded.name,
+        data,
+        mime_type=getattr(uploaded, "type", None),
+    )
     if not result.ok:
         return result.issues[0].message if result.issues else "Fichier invalide."
     if len(data) < 64:
         return "Le fichier est vide ou illisible."
-    if detect_uploaded_file_type(uploaded) == "unknown":
-        return (
-            "Format non pris en charge. "
-            "Formats acceptés : SVG, PNG, JPG, JPEG."
-        )
     return None
 
 
@@ -1765,19 +1795,13 @@ def detect_uploaded_file_type(uploaded_file) -> str:
     Détecte le type de fichier uploadé.
     Retourne : "svg", "image" ou "unknown".
     """
-    name = (uploaded_file.name or "").lower()
-    mime = (getattr(uploaded_file, "type", None) or "").lower()
-
-    if name.endswith(".svg") or mime == "image/svg+xml":
+    data = uploaded_file.getvalue() if hasattr(uploaded_file, "getvalue") else b""
+    mime = getattr(uploaded_file, "type", None)
+    fmt = resolve_upload_format(uploaded_file.name, data, mime_type=mime)
+    if fmt == "svg":
         return "svg"
-
-    if name.endswith((".png", ".jpg", ".jpeg")) or mime in (
-        "image/png",
-        "image/jpeg",
-        "image/jpg",
-    ):
+    if fmt == "image":
         return "image"
-
     return "unknown"
 
 
@@ -1959,52 +1983,65 @@ def _handle_file_upload(uploaded) -> None:
     _bump_ui_mount_epoch()
 
 
-def _import_mobile_tip_html() -> str:
-    """Bloc compact — prise de photo d'un dessin papier (mobile + desktop discret)."""
-    pills = "".join(
-        f'<span class="cl-import-mobile-tip-pill">{html.escape(item)}</span>'
-        for item in IMPORT_PHOTO_HINT_ITEMS
-    )
-    return (
-        '<div class="cl-import-mobile-tip">'
-        f'<p class="cl-import-mobile-tip-title">'
-        f"{html.escape(IMPORT_MOBILE_TIP_HEADLINE)}</p>"
-        f'<p class="cl-import-mobile-tip-body">{html.escape(IMPORT_MOBILE_TIP_BODY)}</p>'
-        f'<div class="cl-import-mobile-tip-list">{pills}</div>'
-        "</div>"
-    )
+IMPORT_IPHONE_FORMAT_TIP = (
+    "Sur iPhone, si la photo ne passe pas, choisissez « Formats les plus compatibles » "
+    "dans Réglages > Appareil photo > Formats, ou envoyez une capture JPG/PNG."
+)
 
 
-def _import_photo_hint_html(*, compact: bool = False, is_mobile: bool = False) -> str:
-    items = "".join(f"<li>{item}</li>" for item in IMPORT_PHOTO_HINT_ITEMS)
-    if compact:
-        tips_class = (
-            "cl-stage-upload-tips cl-stage-upload-tips--mobile"
-            if is_mobile
-            else "cl-stage-upload-tips"
+def _render_stage_upload(*, is_mobile: bool = False) -> None:
+    """Import du dessin — carte unique centrée dans la scène."""
+    with st.container(border=False):
+        st.markdown(
+            '<span class="sa-stage-upload" aria-hidden="true"></span>',
+            unsafe_allow_html=True,
         )
-        return (
-            '<div class="cl-stage-upload-foot">'
-            f'<details class="{tips_class}">'
-            f"<summary>{html.escape(IMPORT_PHOTO_HINT_TITLE)}</summary>"
-            f'<ul class="cutterlab-import-hint-list">{items}</ul>'
-            "</details>"
-            "</div>"
+        st.markdown(
+            '<div class="cl-stage-upload-head">'
+            '<p class="cl-stage-upload-title">Importez votre dessin</p>'
+            f'<p class="cl-stage-upload-formats">{html.escape(IMPORT_STAGE_SUBTITLE)}</p>'
+            f'<p class="cl-mobile-only cl-stage-upload-mobile-tip">'
+            f"{html.escape(IMPORT_MOBILE_TIP_SHORT)}</p>"
+            "</div>",
+            unsafe_allow_html=True,
         )
-    return (
-        '<div class="cutterlab-import-hint">'
-        f'<p class="cutterlab-import-hint-title">{IMPORT_PHOTO_HINT_TITLE}</p>'
-        f"<ul class=\"cutterlab-import-hint-list\">{items}</ul>"
-        f'<p class="cutterlab-import-formats">{IMPORT_FILE_FORMATS}</p>'
-        "</div>"
-    )
-
-
-def _stage_upload_lead() -> str:
-    """Sous-titre contextualisé selon l'outil en cours de création."""
-    tool = get_tool_by_id(st.session_state.get("selected_tool_id", config.DEFAULT_TOOL_ID))
-    tool_label = html.escape((tool.label if tool else "outil").lower())
-    return f"Votre {tool_label} apparaîtra ici."
+        uploaded = st.file_uploader(
+            "Importer un dessin",
+            type=["svg", "png", "jpg", "jpeg", "webp"],
+            label_visibility="collapsed",
+            help=HELP_IMPORT_FILE,
+            key="main_file_uploader",
+        )
+        st.caption(IMPORT_IPHONE_FORMAT_TIP)
+        if not config.MVP_MODE and uploaded is not None:
+            with st.expander("Debug import", expanded=False):
+                ext = Path(uploaded.name or "").suffix.lower() or "(sans extension)"
+                st.write(
+                    {
+                        "name": uploaded.name,
+                        "type": getattr(uploaded, "type", None),
+                        "size_mb": round(len(uploaded.getvalue()) / 1024 / 1024, 2),
+                        "extension": ext,
+                        "detected": resolve_upload_format(
+                            uploaded.name,
+                            uploaded.getvalue(),
+                            mime_type=getattr(uploaded, "type", None),
+                        ),
+                    }
+                )
+        with st.expander(IMPORT_PHOTO_HINT_TITLE, expanded=is_mobile):
+            st.markdown(
+                '<span class="cl-stage-upload-hints" aria-hidden="true"></span>',
+                unsafe_allow_html=True,
+            )
+            items = "".join(
+                f"<li>{html.escape(item)}</li>" for item in IMPORT_PHOTO_HINT_ITEMS
+            )
+            st.markdown(
+                f'<ul class="cutterlab-import-hint-list cl-import-hint-list">{items}</ul>',
+                unsafe_allow_html=True,
+            )
+    _handle_file_upload(uploaded)
 
 
 def _preview_status_message(
@@ -2037,46 +2074,6 @@ def _render_stage_loading() -> None:
         "</div>",
         unsafe_allow_html=True,
     )
-
-
-def _render_stage_upload(*, is_mobile: bool = False) -> None:
-    """Import du dessin — carte unique centrée dans la scène."""
-    if is_mobile:
-        formats_html = (
-            f'<p class="cl-stage-upload-intro">{html.escape(IMPORT_STAGE_SUBTITLE)}</p>'
-        )
-    else:
-        formats_html = (
-            f'<p class="cl-stage-upload-formats">{html.escape(IMPORT_FILE_FORMATS)}</p>'
-            f'<p class="cl-stage-upload-intro cl-stage-upload-intro--desktop">'
-            f"{html.escape(IMPORT_STAGE_SUBTITLE)}</p>"
-        )
-    with st.container(border=False):
-        st.markdown(
-            '<span class="sa-stage-upload" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            '<div class="cl-stage-upload-head">'
-            '<p class="cl-stage-upload-title">Importez votre dessin</p>'
-            f'<p class="cl-stage-upload-lead">{_stage_upload_lead()}</p>'
-            f"{formats_html}"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-        st.markdown(_import_mobile_tip_html(), unsafe_allow_html=True)
-        uploaded = st.file_uploader(
-            "Importer un dessin",
-            type=["svg", "png", "jpg", "jpeg"],
-            label_visibility="collapsed",
-            help=HELP_IMPORT_FILE,
-            key="main_file_uploader",
-        )
-        st.markdown(
-            _import_photo_hint_html(compact=True, is_mobile=is_mobile),
-            unsafe_allow_html=True,
-        )
-    _handle_file_upload(uploaded)
 
 
 def _render_fine_details_toggle(*, compact: bool = False) -> bool:
@@ -2285,6 +2282,8 @@ def _open_adjust_drawing() -> None:
     st.session_state.adjust_drawing_open = True
     st.session_state.correction_mode = True
     st.session_state.use_manual_crop = True
+    _clear_preview()
+    st.session_state.pop("order_dialog_success", None)
 
 
 def _validate_current_contour() -> bool:
@@ -2307,6 +2306,7 @@ def _finalize_contour_validation(*, close_adjust: bool = False) -> None:
     if close_adjust:
         st.session_state.adjust_drawing_open = False
         st.session_state.correction_mode = False
+        st.session_state.use_manual_crop = False
 
 
 def _validate_contour_and_close_adjust() -> None:
@@ -2322,12 +2322,10 @@ def _close_adjust_drawing() -> None:
 
 
 def _adjust_drawing_replaces_stage() -> bool:
-    """L'ajustement remplace la scène « Contour détecté » (PNG/JPG, avant validation)."""
-    return (
-        st.session_state.get("adjust_drawing_open")
-        and st.session_state.get("source_type") != "svg"
-        and _contour_needs_validation()
-    )
+    """L'ajustement remplace la scène (photo — avant ou après preview)."""
+    if st.session_state.get("source_type") == "svg":
+        return False
+    return bool(st.session_state.get("adjust_drawing_open"))
 
 
 def _render_adjust_drawing_actions(is_mobile: bool) -> None:
@@ -2593,6 +2591,7 @@ def _render_adjust_drawing_panel(is_mobile: bool) -> None:
             '<div class="cl-adjust-drawing-head">'
             f'<p class="cutterlab-section-heading">{html.escape(LABEL_ADJUST_DRAWING)}</p>'
             f'<p class="cl-adjust-drawing-lead">{html.escape(ADJUST_DRAWING_LEAD)}</p>'
+            f'<p class="cl-adjust-drawing-regen-hint">{html.escape(ADJUST_DRAWING_REGEN_HINT)}</p>'
             "</div>",
             unsafe_allow_html=True,
         )
@@ -2972,12 +2971,145 @@ def _submit_order(
     if result.order_dir:
         st.session_state.saved_order_dir = result.order_dir
     st.session_state.order_confirmed = True
+    st.session_state.order_confirmed_product_type = product_type
     st.session_state.customer_prenom = prenom.strip()
     st.session_state.order_email_sent = result.email_sent
     st.session_state.order_email_msg = (
         result.warnings[0]
         if result.warnings
         else ("E-mail de commande envoyé." if result.email_sent else None)
+    )
+
+
+def _start_new_project(product_type: str | None = None) -> None:
+    """Réinitialise le tunnel et démarre un nouveau projet propre."""
+    for key in (
+        "source_type",
+        "file_key",
+        "file_name",
+        "file_bytes",
+        "contour_ready",
+        "motif_unlocked",
+        "motif_svg_bytes",
+        "motif_product_type",
+        "motif_stamp_mode",
+        "vector_polygons_wkt",
+        "vector_fingerprint",
+        "vector_core_fingerprint",
+        "vector_crop_box",
+        "vector_crop_max_side",
+        "use_manual_crop",
+        "correction_mode",
+        "adjust_drawing_open",
+        "preview",
+        "generation",
+        "preview_mesh",
+        "preview_info",
+        "config_fingerprint",
+        "generated_fingerprint",
+        "last_gen_error",
+        "saved_order_dir",
+        "show_structure",
+        "order_confirmed",
+        "order_email_sent",
+        "order_email_msg",
+        "order_dialog_success",
+        "order_confirmed_product_type",
+        "order_customer_message",
+        "customer_prenom",
+        "vector_polygons",
+        "motif_preview_png",
+        "advanced_settings_toggle",
+    ):
+        st.session_state.pop(key, None)
+
+    st.session_state.pop("main_file_uploader", None)
+
+    st.session_state.order_confirmed = False
+    st.session_state.order_email_sent = False
+    st.session_state.order_email_msg = ""
+    st.session_state.show_structure = False
+    st.session_state.contour_ready = False
+    st.session_state.motif_unlocked = False
+    st.session_state.file_key = None
+    st.session_state.file_name = None
+    st.session_state.file_bytes = None
+    st.session_state.source_type = None
+
+    if product_type == "stamp":
+        st.session_state.selected_tool_id = "stamp"
+        st.session_state.product_type = "stamp"
+    elif product_type == "cutter":
+        st.session_state.selected_tool_id = "cutter"
+        st.session_state.product_type = "cutter"
+    else:
+        st.session_state.selected_tool_id = config.DEFAULT_TOOL_ID
+        st.session_state.product_type = config.DEFAULT_PRODUCT_TYPE
+
+    _ensure_session_product_type()
+    _sync_mvp_solidity_session()
+    _sync_mvp_stamp_handle_session()
+    _bump_ui_mount_epoch()
+
+    if product_type in ("stamp", "cutter"):
+        st.session_state.app_view = _VIEW_CREATION
+    else:
+        st.session_state.app_view = _VIEW_CREATE
+
+
+def _order_success_start_stamp() -> None:
+    _start_new_project("stamp")
+
+
+def _order_success_start_cutter() -> None:
+    _start_new_project("cutter")
+
+
+def _order_success_go_home() -> None:
+    _start_new_project(None)
+
+
+def _render_order_dialog_success() -> None:
+    """Écran de confirmation — état principal de la popup après envoi."""
+    product_type = st.session_state.get("order_confirmed_product_type") or _ensure_session_product_type()
+    st.markdown(
+        '<span class="sa-order-dialog-success" aria-hidden="true"></span>'
+        '<div class="cl-order-success">'
+        f'<p class="cl-order-success-title">{html.escape(ORDER_SUCCESS_DIALOG_TITLE)}</p>'
+        f'<p class="cl-order-success-message">{html.escape(ORDER_CONFIRMED_MSG_MAIN)}</p>'
+        f'<p class="cl-order-success-message cl-order-success-message--sub">'
+        f"{html.escape(ORDER_CONFIRMED_MSG_SUB)}</p>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    if st.session_state.get("order_email_sent") is False:
+        st.caption(ORDER_CONFIRMED_EMAIL_FALLBACK)
+    st.markdown(
+        '<div class="cl-order-success-actions" aria-hidden="true"></div>',
+        unsafe_allow_html=True,
+    )
+    if product_type == "cutter":
+        st.button(
+            ORDER_SUCCESS_CREATE_STAMP_CTA,
+            key="order_success_create_stamp",
+            type="primary",
+            use_container_width=True,
+            on_click=_order_success_start_stamp,
+        )
+    else:
+        st.button(
+            ORDER_SUCCESS_CREATE_CUTTER_CTA,
+            key="order_success_create_cutter",
+            type="primary",
+            use_container_width=True,
+            on_click=_order_success_start_cutter,
+        )
+    st.button(
+        ORDER_SUCCESS_HOME_CTA,
+        key="order_success_home",
+        type="secondary",
+        use_container_width=True,
+        on_click=_order_success_go_home,
     )
 
 
@@ -2988,6 +3120,10 @@ def _order_dialog() -> None:
         '<span class="sa-order-dialog" aria-hidden="true"></span>',
         unsafe_allow_html=True,
     )
+    if st.session_state.get("order_confirmed") and st.session_state.get("order_dialog_success"):
+        _render_order_dialog_success()
+        return
+
     st.markdown(
         '<div class="cl-order-dialog-copy">'
         f'<p class="cl-order-dialog-copy-main">{html.escape(ORDER_DIALOG_TRUST_LINE)}</p>'
@@ -3048,30 +3184,19 @@ def _order_dialog() -> None:
         except Exception as err:
             st.error(_user_friendly_error_message(str(err)))
             return
+        st.session_state.order_dialog_success = True
         st.rerun()
 
 
 def _render_order_block() -> None:
     if not config.ENABLE_MANUAL_ORDER_REQUEST:
         return
-    summary = _get_preview()
     if st.session_state.get("order_confirmed"):
-        st.success(ORDER_CONFIRMED_MSG)
-        if st.session_state.get("order_email_sent") is False:
-            st.caption(ORDER_CONFIRMED_EMAIL_FALLBACK)
-        st.markdown(
-            '<span class="cutterlab-order-new-tool" aria-hidden="true"></span>',
-            unsafe_allow_html=True,
-        )
-        st.button(
-            ORDER_NEW_TOOL_CTA,
-            key="order_confirmed_new_tool",
-            type="primary",
-            use_container_width=True,
-            on_click=_start_new_tool_after_order,
-        )
+        if st.session_state.get("order_dialog_success"):
+            _order_dialog()
         return
 
+    summary = _get_preview()
     st.markdown(
         '<span class="cutterlab-order-action" aria-hidden="true"></span>',
         unsafe_allow_html=True,
@@ -3686,6 +3811,9 @@ def _sync_upload_from_session() -> None:
     uploaded = st.session_state.get("main_file_uploader")
     if uploaded is None:
         return
+    err = _upload_validation_error(uploaded)
+    if err:
+        return
     widget_key = _upload_session_key(uploaded)
     if widget_key is None:
         return
@@ -3742,9 +3870,30 @@ def _render_header_row(is_mobile: bool) -> None:
 
     nav_items = _visible_nav_items()
 
+    def _render_brand_button() -> None:
+        if view == _VIEW_CREATION:
+            st.button(
+                "\u200b",
+                key="creation_back",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help="Retour à Créer",
+            )
+        else:
+            st.button(
+                "\u200b",
+                key="nav_brand",
+                type="tertiary",
+                on_click=_set_view,
+                args=(_VIEW_CREATE,),
+                help=config.APP_TITLE,
+            )
+
     def _render_nav_items() -> None:
         st.markdown(
-            '<span class="sa-nav-actions cl-header-nav-marker cl-header-nav" aria-hidden="true"></span>',
+            '<span class="sa-nav-actions cl-header-nav-marker cl-header-nav cl-header-actions" '
+            'aria-hidden="true"></span>',
             unsafe_allow_html=True,
         )
         nav_cols = st.columns(len(nav_items), gap="small", vertical_alignment="center")
@@ -3776,58 +3925,16 @@ def _render_header_row(is_mobile: bool) -> None:
                         args=(item.view,),
                     )
 
-    if is_mobile:
-        st.markdown(
-            f'<span class="{brand_marker}" aria-hidden="true"></span>{brand_html}',
-            unsafe_allow_html=True,
-        )
-        if view == _VIEW_CREATION:
-            st.button(
-                "\u200b",
-                key="creation_back",
-                type="tertiary",
-                on_click=_set_view,
-                args=(_VIEW_CREATE,),
-                help="Retour à Créer",
-            )
-        else:
-            st.button(
-                "\u200b",
-                key="nav_brand",
-                type="tertiary",
-                on_click=_set_view,
-                args=(_VIEW_CREATE,),
-                help=config.APP_TITLE,
-            )
-        _render_nav_items()
-        return
-
     c_brand, c_nav = st.columns([1, 1], gap="medium", vertical_alignment="center")
     with c_brand:
         st.markdown(
             f'<span class="{brand_marker}" aria-hidden="true"></span>{brand_html}',
             unsafe_allow_html=True,
         )
-        if view == _VIEW_CREATION:
-            st.button(
-                "\u200b",
-                key="creation_back",
-                type="tertiary",
-                on_click=_set_view,
-                args=(_VIEW_CREATE,),
-                help="Retour à Créer",
-            )
-        else:
-            st.button(
-                "\u200b",
-                key="nav_brand",
-                type="tertiary",
-                on_click=_set_view,
-                args=(_VIEW_CREATE,),
-                help=config.APP_TITLE,
-            )
+        _render_brand_button()
     with c_nav:
-        _render_nav_items()
+        if not is_mobile:
+            _render_nav_items()
 
 
 def _topbar_shows_steps() -> bool:
@@ -4259,6 +4366,8 @@ def render_shop_view(is_mobile: bool) -> None:
 
 def _render_stage_preview(is_mobile: bool) -> None:
     """Scène centrale : preview 3D, ou zone d'import tant qu'il n'y a pas d'aperçu."""
+    if _is_adjusting_drawing():
+        return
     summary = _get_preview()
     preview_height = (
         PREVIEW_STAGE_HEIGHT_MOBILE if is_mobile else PREVIEW_STAGE_HEIGHT_DESKTOP
@@ -4397,8 +4506,6 @@ def creation_view(is_mobile: bool) -> None:
                         unsafe_allow_html=True,
                     )
                     _render_stage_preview(is_mobile)
-                if st.session_state.get("adjust_drawing_open"):
-                    _render_adjust_drawing_panel(is_mobile)
             if _configurator_ready():
                 _render_final_panel(is_mobile)
     else:

@@ -83,6 +83,9 @@ LABEL_STAMP_HANDLE = "Poignée"
 LABEL_FINE_DETAILS = "Petits détails"
 LABEL_ADJUST_DRAWING = "Ajuster le dessin"
 ADJUST_DRAWING_LEAD = "Cadrez la forme que vous voulez transformer en outil."
+ADJUST_DRAWING_REGEN_HINT = (
+    "Ajustez le cadrage, puis validez pour regénérer l'aperçu."
+)
 LABEL_ADJUST_DRAWING_PROMPT = (
     "Le résultat n'est pas parfait ? Ajuster le dessin"
 )
@@ -129,29 +132,19 @@ HELP_CONTOUR_SMOOTH = (
     "les petites irrégularités."
 )
 HELP_IMPORT_FILE = (
-    "Formats acceptés : SVG, PNG ou JPG. "
-    "Vous pouvez aussi photographier un dessin sur papier puis l'importer."
+    "SVG, PNG ou JPG. Sur mobile, vous pouvez photographier un dessin sur papier."
 )
-IMPORT_PHOTO_HINT_TITLE = "Conseils photo"
+IMPORT_PHOTO_HINT_TITLE = "Conseils pour une photo nette"
 IMPORT_PHOTO_HINT_ITEMS = (
     "Feuille blanche",
     "Trait foncé",
     "Dessin centré",
-    "Photo de face, sans ombre",
+    "Photo de face",
 )
-IMPORT_FILE_FORMATS = "Formats acceptés : SVG, PNG ou JPG."
-IMPORT_STAGE_SUBTITLE = (
-    "Pas besoin de SVG : dessinez sur papier, prenez une photo, importez l'image."
-)
-IMPORT_MOBILE_TIP_TITLE = "Astuce mobile"
-IMPORT_MOBILE_TIP_HEADLINE = "Prenez votre dessin en photo"
-IMPORT_MOBILE_TIP_BODY = (
-    "Sur mobile, dessinez sur une feuille blanche, prenez la photo, "
-    "puis importez l'image ici."
-)
+IMPORT_STAGE_SUBTITLE = "Formats acceptés : SVG, PNG ou JPG."
+IMPORT_FILE_FORMATS = IMPORT_STAGE_SUBTITLE
 IMPORT_MOBILE_TIP_SHORT = (
-    "Sur mobile : prenez votre dessin en photo sur fond blanc, "
-    "puis importez l'image ici."
+    "Sur mobile, vous pouvez prendre une photo de votre dessin."
 )
 
 # ── Galerie « Mes projets » ──────────────────────────────────────────────────
@@ -245,14 +238,20 @@ ORDER_DIALOG_LEAD = ORDER_DIALOG_TRUST_LINE
 ORDER_PRICE_DISCLAIMER = (
     "Estimation indicative — aucun paiement n'est demandé maintenant."
 )
-ORDER_CONFIRMED_MSG = (
-    "Merci ! Votre demande a bien été envoyée. "
-    "Nous vous recontactons par e-mail après vérification de votre fichier."
+ORDER_SUCCESS_DIALOG_TITLE = "Demande envoyée"
+ORDER_CONFIRMED_MSG_MAIN = "Merci ! Votre demande a bien été envoyée."
+ORDER_CONFIRMED_MSG_SUB = (
+    "Nous vérifions votre fichier avant fabrication "
+    "et nous vous recontactons par e-mail."
 )
+ORDER_CONFIRMED_MSG = f"{ORDER_CONFIRMED_MSG_MAIN} {ORDER_CONFIRMED_MSG_SUB}"
 ORDER_CONFIRMED_EMAIL_FALLBACK = (
     "Votre demande est enregistrée — nous vous recontactons par e-mail "
     "après vérification de votre fichier."
 )
+ORDER_SUCCESS_CREATE_STAMP_CTA = "Créer un tampon"
+ORDER_SUCCESS_CREATE_CUTTER_CTA = "Créer un emporte-pièce"
+ORDER_SUCCESS_HOME_CTA = "Revenir à l'accueil"
 ORDER_NEW_TOOL_CTA = "Créer un nouvel outil"
 ORDER_MVP_VERIFY_LEAD = (
     "Chaque demande est vérifiée manuellement avant fabrication."
@@ -3076,84 +3075,51 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   border: 1px solid var(--cl-border);
   border-radius: var(--cl-radius-sm);
 }
-.cl-stage-upload-intro {
-  margin: var(--cl-space-3) 0 0;
+.cl-mobile-only {
+  display: none;
+}
+.cl-stage-upload-mobile-tip {
+  margin: 0.35rem 0 0;
   font-size: var(--cl-text-sm);
-  font-weight: 500;
-  color: var(--cl-text);
+  color: var(--cl-muted);
   line-height: var(--cl-line-height-tight);
 }
-.cl-import-mobile-tip {
-  margin: 0.5rem 0 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid var(--cl-border);
-  border-radius: var(--cl-radius-md);
-  background: var(--cl-surface);
-  box-sizing: border-box;
-}
-.cl-import-mobile-tip-title {
-  font-size: 0.9rem;
-  font-weight: 700;
-  margin: 0 0 0.25rem;
-  color: var(--cl-text);
-  line-height: 1.2;
-}
-.cl-import-mobile-tip-body {
-  font-size: 0.85rem;
-  line-height: 1.35;
-  color: var(--cl-muted);
-  margin: 0;
-}
-.cl-import-mobile-tip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.5rem;
-}
-.cl-import-mobile-tip-pill {
-  font-size: 0.75rem;
-  line-height: 1.2;
-  padding: 0.25rem 0.45rem;
-  border-radius: 999px;
-  background: var(--cl-accent-soft);
-  color: var(--cl-muted);
-}
-.cl-stage-upload-intro--desktop {
-  margin-top: 0.35rem !important;
-  font-size: var(--cl-text-sm) !important;
-  color: var(--cl-muted) !important;
-  line-height: 1.35 !important;
-}
-@media (min-width: 769px) {
-  .cl-import-mobile-tip {
-    margin: 0.35rem 0 0.55rem;
-    padding: 0.55rem 0.65rem;
-  }
-  .cl-import-mobile-tip-title {
-    font-size: 0.85rem;
-  }
-  .cl-import-mobile-tip-body {
-    font-size: 0.82rem;
-  }
-  .cl-import-mobile-tip-list {
-    margin-top: 0.35rem;
-  }
-}
 @media (max-width: 768px) {
-  .cl-import-mobile-tip {
-    margin: 0.45rem 0 0.65rem;
-    padding: 0.65rem 0.75rem;
+  .cl-mobile-only {
+    display: block;
   }
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
-  [data-testid="stElementContainer"]:has(.cl-import-mobile-tip) {
-  padding: 0 !important;
+  [data-testid="stElementContainer"]:has(.cl-stage-upload-hints) {
+  padding: 0 var(--cl-space-5) var(--cl-space-3) !important;
   margin: 0 !important;
 }
-.cl-stage-upload-tips--mobile summary {
-  font-size: var(--cl-text-xs);
-  font-weight: 600;
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
+  [data-testid="stElementContainer"]:has(.cl-stage-upload-hints) [data-testid="stExpander"] {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
+  [data-testid="stElementContainer"]:has(.cl-stage-upload-hints) [data-testid="stExpander"] summary {
+  font-size: var(--cl-text-sm) !important;
+  font-weight: 600 !important;
+  color: var(--cl-muted) !important;
+  padding: 0.15rem 0 !important;
+}
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
+  [data-testid="stElementContainer"]:has(.cl-stage-upload-hints) [data-testid="stExpanderDetails"] {
+  padding: 0.15rem 0 0 !important;
+}
+.cl-import-hint-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: var(--cl-text-sm);
   color: var(--cl-muted);
+  line-height: 1.45;
+}
+.cl-import-hint-list li + li {
+  margin-top: 0.15rem;
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .sa-stage-upload)
   [data-testid="stElementContainer"]:has([data-testid="stFileUploader"]) {
@@ -3746,6 +3712,13 @@ html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementCo
   font-size: var(--cl-text-sm);
   line-height: var(--cl-line-height-body);
   color: var(--cl-muted);
+}
+.cl-adjust-drawing-regen-hint {
+  margin: 0.35rem 0 0;
+  font-size: var(--cl-text-xs);
+  line-height: var(--cl-line-height-tight);
+  color: var(--cl-muted);
+  opacity: 0.92;
 }
 html body .stApp [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .cutterlab-adjust-footer) {
   position: relative !important;
@@ -4343,6 +4316,42 @@ div[data-testid="stDialog"]:has(.sa-order-dialog) .cl-mvp-order-trust {
   overflow: hidden !important;
   visibility: hidden !important;
 }
+.cl-order-success {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.25rem 0 0.5rem;
+}
+.cl-order-success-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--cl-text);
+  margin: 0;
+  line-height: 1.25;
+}
+.cl-order-success-message {
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--cl-muted);
+  margin: 0;
+}
+.cl-order-success-message--sub {
+  font-size: 0.88rem;
+}
+.cl-order-success-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  width: 100%;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stElementContainer"]:has(.cl-order-success-actions) {
+  margin-top: 0.25rem !important;
+}
+div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stElementContainer"]:has(.cl-order-success-actions) .stButton,
+div[data-testid="stDialog"]:has(.sa-order-dialog-success) .stButton {
+  width: 100% !important;
+}
 div[data-testid="stDialog"]:has(.sa-order-dialog) [data-testid="stForm"] {
   display: flex !important;
   flex-direction: column !important;
@@ -4662,13 +4671,60 @@ footer.cl-footer,
 
 @media (max-width: 768px) {
   :root {
-    --cl-topbar-pad-y: 0.5rem;
+    --cl-topbar-pad-y: 0.3rem;
+    --cl-topbar-content-gap: 0.35rem;
     --cl-topbar-step-gap: 0.5rem;
-    --cl-topbar-content-gap: 0.875rem;
     --cl-temp-logo-size: 17px;
+    --cl-header-logo-size: 1.125rem;
+  }
+  .cl-header-actions,
+  .cl-desktop-header-nav {
+    display: none !important;
+  }
+  [data-testid="stColumn"]:has(.cl-header-nav-marker),
+  [data-testid="stColumn"]:has(.sa-nav-item-wrap) {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    flex: 0 0 0 !important;
+  }
+  .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
+    > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker),
+  .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
+    > [data-testid="stLayoutWrapper"]
+    > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker) {
+    margin-bottom: var(--cl-topbar-content-gap) !important;
+    padding-top: var(--cl-topbar-pad-y) !important;
+    padding-bottom: 0.25rem !important;
+    min-height: 0 !important;
+    gap: 0 !important;
+  }
+  .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
+    > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker)
+    > [data-testid="stColumn"]:has(.cl-header-brand-marker),
+  .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
+    > [data-testid="stLayoutWrapper"]
+    > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker)
+    > [data-testid="stColumn"]:has(.cl-header-brand-marker) {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .cl-header-brand,
+  .cl-brand-group,
+  [data-testid="stColumn"]:has(.cl-header-brand-marker) .cl-header-brand {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
   }
   .block-container {
     overflow-x: clip !important;
+    padding-top: 0.5rem !important;
   }
   .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
     > [data-testid="stElementContainer"]:has(.cl-header-brand-marker),
@@ -4678,10 +4734,28 @@ footer.cl-footer,
     max-width: 100% !important;
   }
   .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
+    > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker)
+    > [data-testid="stColumn"]:last-child:not(:has(.cl-header-brand-marker)),
+  .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
+    > [data-testid="stLayoutWrapper"]
+    > [data-testid="stHorizontalBlock"]:has(.cl-header-brand-marker)
+    > [data-testid="stColumn"]:last-child:not(:has(.cl-header-brand-marker)) {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    flex: 0 0 0 !important;
+  }
+  .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone):has(.cl-header--mobile)
     > [data-testid="stHorizontalBlock"]:has(.sa-nav-item-wrap) {
-    justify-content: flex-end !important;
-    gap: 0.5rem !important;
-    width: 100% !important;
+    display: none !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
   }
   .block-container > [data-testid="stVerticalBlock"]:has(.cl-topbar-zone)
     > [data-testid="stElementContainer"]:has(.cl-stepbar-marker):has(.cl-step-progress--mobile),

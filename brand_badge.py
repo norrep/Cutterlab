@@ -1,6 +1,8 @@
 """
-Pastille branding provisoire — disque 15 mm + hexagone gravé en creux.
-FDM 0.4 mm, sans supports.
+Marque Cutterlab — étiquette latérale (emporte-pièce) et pastille (tampon).
+
+Emporte-pièce : petite étiquette intégrée sur le bord extérieur de la poignée.
+Tampon : pastille latérale fine (build_brand_badge + attach_stamp_side_badge).
 """
 
 from __future__ import annotations
@@ -9,13 +11,23 @@ import math
 
 import numpy as np
 import trimesh
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, box
 
 
 BRAND_BADGE_DIAMETER = 15.0
 BRAND_BADGE_ENGRAVE_DEPTH = 0.55
 
-# Emporte-pièce : pastille assumée sur la poignée (contact plateau OK).
+# Emporte-pièce : étiquette latérale sur la poignée (face extérieure).
+CUTTER_TAG_WIDTH_TAN = 11.0
+CUTTER_TAG_HEIGHT_Z = 8.0
+CUTTER_TAG_DEPTH = 1.0
+CUTTER_TAG_CORNER_R = 2.0
+CUTTER_TAG_EMBED = 0.38
+CUTTER_TAG_HEX_RADIUS = 4.2
+CUTTER_TAG_ENGRAVE_DEPTH = 0.45
+CUTTER_TAG_ENGRAVE_EPS = 0.08
+
+# Legacy — tampon latéral uniquement.
 CUTTER_BADGE_THICKNESS = 1.6
 CUTTER_BADGE_HEX_RADIUS = 4.2
 
@@ -32,13 +44,114 @@ def _regular_hexagon_polygon(radius: float) -> Polygon:
     return Polygon(pts)
 
 
+def _rounded_rect_polygon(half_w: float, half_h: float, corner_r: float) -> Polygon:
+    """Rectangle aux coins adoucis — profil de l'étiquette."""
+    r = min(corner_r, half_w * 0.9, half_h * 0.9)
+    core_w = max(half_w - r, half_w * 0.55)
+    core_h = max(half_h - r, half_h * 0.55)
+    rect = box(-core_w, -core_h, core_w, core_h)
+    return rect.buffer(r, resolution=12)
+
+
+def _handle_outward_anchor(
+    outer,
+    rim_thickness: float,
+    cx: float,
+    cy: float,
+) -> tuple[float, float, float, float]:
+    """Direction unitaire extérieure + point d'ancrage sur le bourrelet poignée."""
+    outer_limit = outer.buffer(rim_thickness)
+    coords = np.array(outer_limit.exterior.coords)
+    centroid = np.array([cx, cy])
+    rel = coords - centroid
+    idx = int(np.argmax(rel[:, 0]))
+    direction = rel[idx]
+    dist = float(np.linalg.norm(direction))
+    if dist < 1e-6:
+        return 1.0, 0.0, float(cx), float(cy)
+    direction = direction / dist
+    surf = coords[idx]
+    return float(direction[0]), float(direction[1]), float(surf[0]), float(surf[1])
+
+
+def _orient_radial_mesh(
+    mesh: trimesh.Trimesh,
+    outward_x: float,
+    outward_y: float,
+    surface_x: float,
+    surface_y: float,
+    z_center: float,
+    depth: float,
+    embed: float,
+) -> trimesh.Trimesh:
+    """Oriente un solide extrudé localement (+Z) vers l'extérieur radial (+XY)."""
+    rot_y = trimesh.transformations.rotation_matrix(math.pi / 2.0, [0.0, 1.0, 0.0])
+    mesh.apply_transform(rot_y)
+    angle = math.atan2(outward_y, outward_x)
+    rot_z = trimesh.transformations.rotation_matrix(angle, [0.0, 0.0, 1.0])
+    mesh.apply_transform(rot_z)
+    inset = depth * embed
+    mesh.apply_translation(
+        [
+            surface_x - outward_x * inset,
+            surface_y - outward_y * inset,
+            z_center,
+        ]
+    )
+    return mesh
+
+
+def build_cutter_side_tag(
+    outward_x: float,
+    outward_y: float,
+    surface_x: float,
+    surface_y: float,
+    z_center: float,
+    *,
+    tag_height_z: float = CUTTER_TAG_HEIGHT_Z,
+) -> trimesh.Trimesh:
+    """Étiquette latérale compacte avec hexagone gravé sur la face extérieure."""
+    profile = _rounded_rect_polygon(
+        CUTTER_TAG_WIDTH_TAN / 2.0,
+        tag_height_z / 2.0,
+        CUTTER_TAG_CORNER_R,
+    )
+    depth = CUTTER_TAG_DEPTH + CUTTER_TAG_ENGRAVE_EPS
+    tag = trimesh.creation.extrude_polygon(profile, height=depth)
+    tag.vertices[:, 2] -= tag.vertices[:, 2].min()
+
+    hex_cutter = trimesh.creation.extrude_polygon(
+        _regular_hexagon_polygon(CUTTER_TAG_HEX_RADIUS),
+        height=CUTTER_TAG_ENGRAVE_DEPTH + CUTTER_TAG_ENGRAVE_EPS,
+    )
+    hex_cutter.vertices[:, 2] -= hex_cutter.vertices[:, 2].min()
+    hex_cutter.apply_translation([0.0, 0.0, depth - CUTTER_TAG_ENGRAVE_DEPTH])
+
+    try:
+        tag = trimesh.boolean.difference([tag, hex_cutter], engine="manifold")
+    except Exception:
+        pass
+
+    tag.fix_normals()
+    return _orient_radial_mesh(
+        tag,
+        outward_x,
+        outward_y,
+        surface_x,
+        surface_y,
+        z_center,
+        CUTTER_TAG_DEPTH,
+        CUTTER_TAG_EMBED,
+    )
+
+
 def build_brand_badge(
     diameter: float = BRAND_BADGE_DIAMETER,
     thickness: float = CUTTER_BADGE_THICKNESS,
     engrave_depth: float = BRAND_BADGE_ENGRAVE_DEPTH,
     hex_radius: float = CUTTER_BADGE_HEX_RADIUS,
 ) -> trimesh.Trimesh:
-    """Pastille circulaire avec hexagone provisoire grave en creux."""
+    """Pastille circulaire avec hexagone provisoire grave en creux (tampon latéral)."""
     disc = trimesh.creation.cylinder(
         radius=diameter / 2.0,
         height=thickness,
@@ -71,24 +184,45 @@ def _union_parts(parts: list[trimesh.Trimesh]) -> trimesh.Trimesh:
 
 def attach_cutter_handle_badge(
     handle_mesh: trimesh.Trimesh,
-    center_x: float,
-    center_y: float,
-    handle_top_z: float,
+    outer,
+    *,
+    rim_thickness: float,
+    handle_z_bottom: float,
+    handle_z_top: float,
 ) -> trimesh.Trimesh:
     """
-    Emporte-pièce : pastille intégrée sur le dessus de la poignée (centre du motif).
-    Après retournement impression, elle peut toucher le plateau — acceptable.
+    Emporte-pièce : étiquette latérale intégrée sur le bord extérieur de la poignée.
+
+    Excroissance radiale fine, fusionnée à la poignée — pas de surplomb vertical
+    (impression à plat, poignée sur le plateau). Hexagone gravé sur la face extérieure.
     """
-    badge = build_brand_badge(
-        diameter=BRAND_BADGE_DIAMETER,
-        thickness=CUTTER_BADGE_THICKNESS,
-        hex_radius=CUTTER_BADGE_HEX_RADIUS,
+    z_before = float(handle_mesh.bounds[1][2])
+    cx, cy = outer.centroid.x, outer.centroid.y
+    outward_x, outward_y, surf_x, surf_y = _handle_outward_anchor(
+        outer, rim_thickness, cx, cy
     )
-    overlap = CUTTER_BADGE_THICKNESS * 0.35
-    badge.apply_translation(
-        [center_x, center_y, handle_top_z - overlap]
+    handle_span = max(handle_z_top - handle_z_bottom, 1.0)
+    tag_height = min(CUTTER_TAG_HEIGHT_Z, handle_span * 0.88)
+    z_center = (handle_z_bottom + handle_z_top) / 2.0
+
+    tag = build_cutter_side_tag(
+        outward_x,
+        outward_y,
+        surf_x,
+        surf_y,
+        z_center,
+        tag_height_z=tag_height,
     )
-    return _union_parts([handle_mesh, badge])
+    try:
+        merged = trimesh.boolean.union([handle_mesh, tag], engine="manifold")
+        merged.fix_normals()
+    except Exception:
+        return handle_mesh
+
+    z_after = float(merged.bounds[1][2])
+    if z_after > z_before + 1e-3:
+        return handle_mesh
+    return merged
 
 
 def attach_stamp_side_badge(

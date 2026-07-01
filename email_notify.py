@@ -2,7 +2,7 @@
 Notification e-mail des commandes Cutterlab.
 
 À la confirmation d'une commande, on envoie un e-mail récapitulatif au gérant
-avec les fichiers (model.stl, source.svg, preview.png, config.json) en pièces
+avec les fichiers (model.stl, source.svg, preview.png, preview.html, config.json) en pièces
 jointes. Indispensable sur Streamlit Cloud où le disque est éphémère : c'est le
 seul moyen fiable de récupérer les commandes passées en ligne.
 
@@ -32,7 +32,13 @@ from pathlib import Path
 from typing import Any
 
 # Pièces jointes connues d'un dossier commande, dans l'ordre d'envoi.
-_ATTACHMENT_FILES = ("config.json", "model.stl", "source.svg", "preview.png")
+_ATTACHMENT_FILES = (
+    "config.json",
+    "model.stl",
+    "source.svg",
+    "preview.png",
+    "preview.html",
+)
 
 
 def _coerce_bool(value: Any, default: bool = True) -> bool:
@@ -154,6 +160,7 @@ def _attach_files(message: EmailMessage, order_dir: Path) -> None:
     for name in _ATTACHMENT_FILES:
         path = order_dir / name
         if not path.is_file():
+            print(f"[email_notify] Pièce jointe absente : {name}")
             continue
         guessed, _ = mimetypes.guess_type(str(path))
         maintype, subtype = (guessed or "application/octet-stream").split("/", 1)
@@ -164,7 +171,8 @@ def _attach_files(message: EmailMessage, order_dir: Path) -> None:
                 subtype=subtype,
                 filename=name,
             )
-        except Exception:
+        except Exception as err:
+            print(f"[email_notify] Pièce jointe ignorée ({name}) : {err}")
             continue
 
 

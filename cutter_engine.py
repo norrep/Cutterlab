@@ -360,12 +360,14 @@ def build_cutter_parts(outer, params: CutterParams, blade_thickness: float | Non
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
     wall = build_wall(outer, params, blade)
     handle = build_handle(outer, params, blade)
-    handle_top_z = rim_z_start(params) + params.rim_height
+    handle_z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
+    handle_z_top = rim_z_start(params) + params.rim_height
     handle = attach_cutter_handle_badge(
         handle,
-        outer.centroid.x,
-        outer.centroid.y,
-        handle_top_z,
+        outer,
+        rim_thickness=params.rim_thickness,
+        handle_z_bottom=handle_z_bottom,
+        handle_z_top=handle_z_top,
     )
     try:
         return [union_meshes([wall, handle])]

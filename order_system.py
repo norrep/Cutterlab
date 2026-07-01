@@ -121,6 +121,32 @@ def save_preview_png(fig, path: Path) -> bool:
         return False
 
 
+def save_preview_html(fig, path: Path) -> bool:
+    if fig is None:
+        print("[order_system] preview.html non créé : preview_figure absent.")
+        return False
+
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.write_html(
+            str(path),
+            include_plotlyjs="cdn",
+            full_html=True,
+            config={
+                "displayModeBar": False,
+                "responsive": True,
+            },
+        )
+    except Exception as error:
+        print(f"[order_system] preview.html non créé : {error}")
+        return False
+
+    ok = path.is_file() and path.stat().st_size > 0
+    if not ok:
+        print("[order_system] preview.html non créé : fichier absent ou vide après export.")
+    return ok
+
+
 def _build_structure_preview_figure(
     *,
     product_type: str,
@@ -201,7 +227,8 @@ def save_order_bundle(
     """
     Crée data/orders/order_xxxx/ avec :
     - model.stl
-    - preview.png
+    - preview.png (optionnel)
+    - preview.html (fallback principal)
     - config.json
     - source.svg
     """
@@ -212,8 +239,10 @@ def save_order_bundle(
     save_bytes_to_path(order_dir / "model.stl", stl_bytes)
     save_bytes_to_path(order_dir / "source.svg", svg_bytes)
 
-    preview_ok = save_preview_png(preview_figure, order_dir / "preview.png")
-    config["preview_png_saved"] = preview_ok
+    preview_png_saved = save_preview_png(preview_figure, order_dir / "preview.png")
+    preview_html_saved = save_preview_html(preview_figure, order_dir / "preview.html")
+    config["preview_png_saved"] = preview_png_saved
+    config["preview_html_saved"] = preview_html_saved
 
     write_json(order_dir / "config.json", config)
 
@@ -237,8 +266,10 @@ def refresh_order_bundle(
     """Met à jour les fichiers d'un dossier commande existant."""
     save_bytes_to_path(order_dir / "model.stl", stl_bytes)
     save_bytes_to_path(order_dir / "source.svg", svg_bytes)
-    preview_ok = save_preview_png(preview_figure, order_dir / "preview.png")
-    config["preview_png_saved"] = preview_ok
+    preview_png_saved = save_preview_png(preview_figure, order_dir / "preview.png")
+    preview_html_saved = save_preview_html(preview_figure, order_dir / "preview.html")
+    config["preview_png_saved"] = preview_png_saved
+    config["preview_html_saved"] = preview_html_saved
     write_json(order_dir / "config.json", config)
 
 

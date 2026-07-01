@@ -12,7 +12,7 @@ from io import BytesIO
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
 from shapely.ops import unary_union
 
@@ -89,10 +89,12 @@ def load_image(file_bytes: bytes) -> np.ndarray:
 
     try:
         pil_image = Image.open(BytesIO(file_bytes))
+        pil_image = ImageOps.exif_transpose(pil_image)
         pil_image = pil_image.convert("RGB")
     except Exception as error:
         raise ValueError(
-            "Impossible de lire l'image. Formats acceptés : PNG, JPG, JPEG."
+            "Impossible de lire cette image. Formats acceptés : PNG, JPG ou JPEG. "
+            "Sur iPhone, évitez le format HEIC."
         ) from error
 
     rgb = np.array(pil_image)

@@ -10,3 +10,10 @@ __pycache__/
 *.pyc
 .streamlit/secrets.toml
 venv/
+
+# Node / Next.js (apps/web)
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts

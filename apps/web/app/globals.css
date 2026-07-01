@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --cl-background: #fafaf8;
+  --cl-surface: #ffffff;
+  --cl-foreground: #1a1a1a;
+  --cl-muted: #525252;
+  --cl-muted-soft: #6b6b6b;
+  --cl-border: #e8e8e4;
+  --cl-accent-lime: #c5ef00;
+  --cl-accent-lime-hover: #b3dc00;
+  --cl-accent-lime-soft: rgba(197, 239, 0, 0.14);
+  --cl-clay: #ede6dc;
+  --cl-cream: #f5f0e8;
+  --cl-radius-card: 1rem;
+  --cl-radius-button: 0.75rem;
+  --cl-shadow-card: 0 1px 3px rgba(26, 26, 26, 0.04);
+  --cl-shadow-elevated: 0 4px 12px rgba(26, 26, 26, 0.06);
+  --cl-hero-min-height: calc(100svh - 4rem);
+  --cl-import-hero-min-height: 280px;
+}
+
+@theme inline {
+  --color-background: var(--cl-background);
+  --color-surface: var(--cl-surface);
+  --color-foreground: var(--cl-foreground);
+  --color-muted: var(--cl-muted);
+  --color-border: var(--cl-border);
+  --color-accent-lime: var(--cl-accent-lime);
+  --color-accent-lime-hover: var(--cl-accent-lime-hover);
+  --color-accent-lime-soft: var(--cl-accent-lime-soft);
+  --color-clay: var(--cl-clay);
+  --color-cream: var(--cl-cream);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --radius-card: var(--cl-radius-card);
+  --radius-button: var(--cl-radius-button);
+  --shadow-card: var(--cl-shadow-card);
+  --shadow-elevated: var(--cl-shadow-elevated);
+}
+
+body {
+  background: var(--cl-background);
+  color: var(--cl-foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
