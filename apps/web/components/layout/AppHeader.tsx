@@ -1,0 +1,170 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+import { ds } from "@/lib/ds";
+import { useWorkshopDraft } from "@/features/workshop/useWorkshopDraft";
+
+const navItems = [
+  { href: "/workshop", label: "Créer", match: "/workshop" },
+  { href: "/gallery", label: "Gallery" },
+  { href: "/shop", label: "Boutique" },
+  { href: "#compte", label: "Compte", muted: true },
+  { href: "#panier", label: "Panier", muted: true },
+] as const;
+
+function ProjectNameEditor({ className = "" }: { className?: string }) {
+  const { draft, hydrated, updateDraft } = useWorkshopDraft();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(draft.projectName);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!editing) setValue(draft.projectName);
+  }, [draft.projectName, editing]);
+
+  useEffect(() => {
+    if (editing) inputRef.current?.select();
+  }, [editing]);
+
+  function commit() {
+    const trimmed = value.trim();
+    if (trimmed) updateDraft({ projectName: trimmed });
+    else setValue(draft.projectName);
+    setEditing(false);
+  }
+
+  function cancel() {
+    setValue(draft.projectName);
+    setEditing(false);
+  }
+
+  if (!hydrated) {
+    return (
+      <span
+        data-project-name
+        className={cn("truncate text-sm font-medium text-foreground", className)}
+      >
+        {draft.projectName}
+      </span>
+    );
+  }
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="text"
+        value={value}
+        data-project-name-input
+        aria-label="Nom du projet"
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+          if (event.key === "Escape") {
+            event.preventDefault();
+            cancel();
+          }
+        }}
+        onBlur={commit}
+        className={cn(
+          "max-w-full truncate rounded-button border border-border bg-background px-3 py-1.5 text-center text-sm font-medium text-foreground outline-none focus-visible:border-accent-lime/50 focus-visible:ring-2 focus-visible:ring-accent-lime/20",
+          className,
+        )}
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-project-name
+      onClick={() => setEditing(true)}
+      className={cn(
+        "group inline-flex max-w-full items-center gap-1.5 truncate text-sm font-medium text-foreground",
+        ds.transition,
+        "hover:text-foreground/80",
+        className,
+      )}
+    >
+      <span className="truncate">{draft.projectName}</span>
+      <span
+        className="shrink-0 text-foreground/35 transition-colors group-hover:text-foreground/55"
+        aria-hidden
+      >
+        ✎
+      </span>
+    </button>
+  );
+}
+
+export function AppHeader() {
+  const pathname = usePathname();
+  const isWorkshop = pathname.startsWith("/workshop");
+
+  return (
+    <header data-component="app-header" className={ds.header}>
+      <div
+        className={cn(
+          ds.headerInner,
+          isWorkshop && "grid grid-cols-[1fr_auto_1fr] justify-normal",
+        )}
+      >
+        <Link href="/" className="flex shrink-0 items-baseline gap-1.5 tracking-tight">
+          <span className="text-lg font-semibold text-foreground">Cutterlab</span>
+          {isWorkshop ? (
+            <span className="text-sm font-normal text-foreground/45 md:text-base">
+              · Atelier
+            </span>
+          ) : null}
+        </Link>
+
+        {isWorkshop ? (
+          <div className="hidden min-w-0 justify-center sm:flex">
+            <ProjectNameEditor className="max-w-[240px] md:max-w-[320px]" />
+          </div>
+        ) : null}
+
+        <nav
+          className={cn(
+            "flex items-center gap-3 overflow-x-auto md:gap-6",
+            isWorkshop && "justify-end",
+          )}
+          aria-label="Principal"
+        >
+          {navItems.map((item) => {
+            const isActive = "match" in item && pathname.startsWith(item.match);
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                className={cn(
+                  "shrink-0 rounded-button px-3 py-1.5 text-sm",
+                  ds.transition,
+                  isActive
+                    ? "bg-accent-lime/12 font-semibold text-foreground hover:bg-accent-lime/18"
+                    : "muted" in item && item.muted
+                      ? "text-muted/70 hover:text-muted"
+                      : "text-muted hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+
+      {isWorkshop ? (
+        <div className="flex justify-center border-t border-border/60 px-4 py-2 sm:hidden">
+          <ProjectNameEditor className="max-w-full" />
+        </div>
+      ) : null}
+    </header>
+  );
+}

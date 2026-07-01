@@ -3,7 +3,7 @@ import {
   EditorialMosaic,
   EditorialMosaicItem,
 } from "@/components/ui/EditorialMosaic";
-import { MediaCard } from "@/components/ui/MediaCard";
+import { ToolCard } from "@/components/ui/ToolCard";
 import { PageSection } from "@/components/ui/PageSection";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { TOOL_CARDS } from "@/features/home/mock-data";
@@ -28,7 +28,7 @@ export function ToolCardsSection() {
             colSpan={tool.colSpan as 1 | 2 | 3 | 4 | 5 | 6}
             rowSpan={tool.rowSpan as 1 | 2 | 3}
           >
-            <MediaCard
+            <ToolCard
               title={tool.label}
               subtitle={tool.description}
               mediaKind="product"

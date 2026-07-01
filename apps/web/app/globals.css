@@ -16,6 +16,14 @@
   --cl-radius-button: 0.75rem;
   --cl-shadow-card: 0 1px 3px rgba(26, 26, 26, 0.04);
   --cl-shadow-elevated: 0 4px 12px rgba(26, 26, 26, 0.06);
+  --cl-space-1: 0.5rem;
+  --cl-space-2: 1rem;
+  --cl-space-3: 1.5rem;
+  --cl-space-4: 2rem;
+  --cl-space-6: 3rem;
+  --cl-space-8: 4rem;
+  --cl-duration: 200ms;
+  --cl-ease: ease-out;
   --cl-hero-min-height: calc(100svh - 4rem);
   --cl-import-hero-min-height: 280px;
 }

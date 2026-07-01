@@ -1,6 +1,8 @@
 "use client";
 
 import { HERO_TOOL_CHOICES, type ToolChoiceId } from "@/features/home/mock-data";
+import { Tag } from "@/components/ui/Tag";
+import { ds } from "@/lib/ds";
 
 interface ToolTypeSelectorProps {
   selected: ToolChoiceId;
@@ -9,40 +11,29 @@ interface ToolTypeSelectorProps {
 
 export function ToolTypeSelector({ selected, onSelect }: ToolTypeSelectorProps) {
   return (
-    <div className="space-y-3">
-      <p className="text-sm font-medium text-foreground">Quel outil souhaitez-vous ?</p>
+    <div className={ds.spacing.stackSm}>
+      <p className={ds.text.label}>Quel outil souhaitez-vous ?</p>
       <div className="flex flex-wrap gap-2">
         {HERO_TOOL_CHOICES.map((tool) => {
-          const isSelected = tool.available && tool.id === selected;
-
           if (!tool.available) {
             return (
-              <span
-                key={tool.id}
-                className="rounded-button border border-dashed border-border/80 bg-background/80 px-4 py-2 text-sm text-foreground/55"
-              >
+              <Tag key={tool.id} comingSoon>
                 {tool.label}
                 <span className="ml-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground/45">
                   Bientôt
                 </span>
-              </span>
+              </Tag>
             );
           }
 
           return (
-            <button
+            <Tag
               key={tool.id}
-              type="button"
+              selected={tool.id === selected}
               onClick={() => onSelect(tool.id as ToolChoiceId)}
-              className={`rounded-button border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-lime ${
-                isSelected
-                  ? "border-accent-lime bg-accent-lime/20 text-foreground shadow-card"
-                  : "border-border bg-surface text-foreground hover:border-accent-lime/40"
-              }`}
-              aria-pressed={isSelected}
             >
               {tool.label}
-            </button>
+            </Tag>
           );
         })}
       </div>

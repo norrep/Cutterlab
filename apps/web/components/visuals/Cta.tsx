@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import { ds } from "@/lib/ds";
 
 interface CtaLinkProps {
   href: string;
@@ -12,12 +14,18 @@ export function CtaLink({ href, children, className = "" }: CtaLinkProps) {
     <Link
       href={href}
       data-component="cta-link"
-      className={`group inline-flex items-center gap-2 rounded-button border border-accent-lime/50 bg-accent-lime/15 px-4 py-2.5 text-sm font-semibold text-foreground transition-all hover:border-accent-lime hover:bg-accent-lime/30 ${className}`}
+      className={cn(
+        "group inline-flex items-center gap-2 rounded-button border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground",
+        ds.transition,
+        ds.focusRing,
+        "hover:border-accent-lime/35 hover:bg-background",
+        className,
+      )}
     >
       {children}
       <span
         aria-hidden
-        className="text-accent-lime transition-transform group-hover:translate-x-0.5"
+        className="text-accent-lime transition-transform duration-200 group-hover:translate-x-0.5"
       >
         →
       </span>

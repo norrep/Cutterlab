@@ -2,7 +2,7 @@ import {
   EditorialMosaic,
   EditorialMosaicItem,
 } from "@/components/ui/EditorialMosaic";
-import { MediaCard } from "@/components/ui/MediaCard";
+import { ToolCard } from "@/components/ui/ToolCard";
 import { PageSection } from "@/components/ui/PageSection";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { GALLERY_TEASER_ITEMS } from "@/features/home/mock-data";
@@ -27,7 +27,7 @@ export function GalleryTeaser() {
             colSpan={item.colSpan as 1 | 2 | 3 | 4 | 5 | 6}
             rowSpan={item.rowSpan as 1 | 2 | 3}
           >
-            <MediaCard
+            <ToolCard
               href="/gallery"
               title={item.label}
               subtitle={item.subtitle}

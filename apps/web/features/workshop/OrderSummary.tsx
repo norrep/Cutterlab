@@ -1,5 +1,10 @@
 "use client";
 
+import { PrimaryButton } from "@/components/ui/Button";
+import { CardTitle } from "@/components/ui/Typography";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { cn } from "@/lib/cn";
+import { ds } from "@/lib/ds";
 import {
   estimateMockPriceEur,
   labelForToolType,
@@ -23,11 +28,13 @@ export function OrderSummary({ draft }: OrderSummaryProps) {
   const price = estimateMockPriceEur();
 
   return (
-    <div
+    <SurfaceCard
       data-component="order-summary"
-      className="space-y-5 rounded-card border border-border bg-background p-5 md:p-6"
+      variant="inset"
+      padding="md"
+      className="space-y-5"
     >
-      <h3 className="text-base font-semibold text-foreground">Votre outil</h3>
+      <CardTitle>Votre outil</CardTitle>
 
       <dl className="space-y-2.5 text-sm">
         <div className="flex justify-between gap-4">
@@ -57,10 +64,8 @@ export function OrderSummary({ draft }: OrderSummaryProps) {
       </dl>
 
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-foreground/45">
-          Inclus
-        </p>
-        <ul className="space-y-1.5 text-sm text-foreground/65">
+        <p className={ds.text.overline}>Inclus</p>
+        <ul className="space-y-1.5 text-sm text-foreground/55">
           {INCLUDED_ITEMS.map((item) => (
             <li key={item} className="flex items-start gap-2">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent-lime" />
@@ -70,17 +75,14 @@ export function OrderSummary({ draft }: OrderSummaryProps) {
         </ul>
       </div>
 
-      <button
-        type="button"
-        data-component="order-cta"
-        className="w-full rounded-button border border-accent-lime/50 bg-accent-lime px-6 py-4 text-sm font-semibold text-foreground shadow-elevated transition-all hover:border-accent-lime hover:bg-accent-lime-hover hover:shadow-[0_6px_20px_rgba(197,239,0,0.25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-lime"
-      >
-        Commander cet outil →
-      </button>
-
-      <p className="text-center text-xs leading-relaxed text-foreground/50">
-        Paiement après validation · Annulation possible
-      </p>
-    </div>
+      <div className={cn("space-y-3 border-t border-border/60 pt-5")}>
+        <PrimaryButton data-component="order-cta" fullWidth>
+          Commander cet outil →
+        </PrimaryButton>
+        <p className={cn(ds.text.caption, "text-center")}>
+          Paiement après validation · Annulation possible
+        </p>
+      </div>
+    </SurfaceCard>
   );
 }

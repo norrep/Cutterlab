@@ -3,7 +3,7 @@ import {
   EditorialMosaic,
   EditorialMosaicItem,
 } from "@/components/ui/EditorialMosaic";
-import { MediaCard } from "@/components/ui/MediaCard";
+import { ToolCard } from "@/components/ui/ToolCard";
 import { PageSection } from "@/components/ui/PageSection";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { SHOP_PREVIEW_PRODUCTS } from "@/features/home/mock-data";
@@ -27,7 +27,7 @@ export function ShopPreview() {
             colSpan={product.colSpan as 1 | 2 | 3 | 4 | 5 | 6}
             rowSpan={product.rowSpan as 1 | 2 | 3}
           >
-            <MediaCard
+            <ToolCard
               href="/shop"
               title={product.name}
               meta={product.category}

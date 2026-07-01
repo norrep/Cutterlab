@@ -2,6 +2,9 @@ import {
   creationAssistantMessage,
   type UseCaseId,
 } from "@/features/workshop/workshop-types";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { cn } from "@/lib/cn";
+import { ds } from "@/lib/ds";
 
 interface CreationAssistantMessageProps {
   useCase: UseCaseId;
@@ -9,13 +12,18 @@ interface CreationAssistantMessageProps {
 
 export function CreationAssistantMessage({ useCase }: CreationAssistantMessageProps) {
   return (
-    <div
+    <SurfaceCard
       data-component="creation-assistant-message"
       data-use-case={useCase}
-      className="rounded-card border border-accent-lime/25 bg-accent-lime/10 px-4 py-4 text-sm leading-relaxed text-foreground/75"
+      variant="accent"
+      padding="md"
+      className={cn(ds.text.body, "text-foreground/45")}
       role="status"
     >
+      <span className="mr-1.5 text-xs text-foreground/30" aria-hidden>
+        ✨
+      </span>
       {creationAssistantMessage(useCase)}
-    </div>
+    </SurfaceCard>
   );
 }

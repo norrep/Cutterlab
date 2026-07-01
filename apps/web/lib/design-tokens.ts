@@ -7,7 +7,7 @@ export const tokens = {
     background: "#FAFAF8",
     surface: "#FFFFFF",
     foreground: "#1A1A1A",
-    muted: "#6B6B6B",
+    muted: "#525252",
     border: "#E8E8E4",
     accentLime: "#C5EF00",
     accentLimeHover: "#B3DC00",
@@ -16,12 +16,12 @@ export const tokens = {
     cream: "#F5F0E8",
   },
   spacing: {
-    xs: "0.5rem",
-    sm: "1rem",
-    md: "1.5rem",
-    lg: "2rem",
-    xl: "3rem",
-    "2xl": "4rem",
+    1: "0.5rem",
+    2: "1rem",
+    3: "1.5rem",
+    4: "2rem",
+    6: "3rem",
+    8: "4rem",
   },
   radius: {
     card: "1rem",
@@ -31,6 +31,10 @@ export const tokens = {
   shadow: {
     card: "0 1px 3px rgba(26, 26, 26, 0.04)",
     elevated: "0 4px 12px rgba(26, 26, 26, 0.06)",
+  },
+  motion: {
+    duration: "200ms",
+    ease: "ease-out",
   },
   font: {
     sans: "var(--font-geist-sans), system-ui, sans-serif",

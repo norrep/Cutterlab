@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
+import { Container } from "@/components/ui/Container";
+import { SectionSpacing } from "@/components/ui/SectionSpacing";
+import { cn } from "@/lib/cn";
 
 type PageSectionTone = "default" | "surface" | "muted";
 
 interface PageSectionProps {
   children: ReactNode;
   tone?: PageSectionTone;
-  /** Extra vertical breathing room */
   spacious?: boolean;
   className?: string;
   id?: string;
@@ -28,9 +30,11 @@ export function PageSection({
     <section
       id={id}
       data-component="page-section"
-      className={`${toneClasses[tone]} ${spacious ? "py-24 md:py-32" : "py-16"} ${className}`}
+      className={cn(toneClasses[tone], className)}
     >
-      <div className="mx-auto max-w-7xl px-6 md:px-10">{children}</div>
+      <SectionSpacing spacious={spacious}>
+        <Container>{children}</Container>
+      </SectionSpacing>
     </section>
   );
 }

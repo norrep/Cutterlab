@@ -47,8 +47,8 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 
 - [x] **Sprint 1** — Initialisation du monorepo
 - [x] **Sprint 2** — Home
-- [ ] **Sprint 3** — Atelier (layout & panneaux) — *en cours*
-- [ ] **Sprint 4** — Preview 3D (placeholder)
+- [x] **Sprint 3** — Atelier (layout & panneaux)
+- [ ] **Sprint 4** — Preview 3D (placeholder) — *prochain*
 - [ ] **Sprint 5** — Gallery & finition Phase 1
 
 ### Phase 2 — API & persistance
@@ -88,7 +88,7 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 
 ## Dernière mise à jour
 
-Sprint 2 Home validé — en cours : Sprint 3 (Atelier / Workshop).
+Sprint 3 Atelier validé — langage visuel unifié Home / Atelier. Prochain : Sprint 4 (Preview 3D R3F).
 
 ---
 
