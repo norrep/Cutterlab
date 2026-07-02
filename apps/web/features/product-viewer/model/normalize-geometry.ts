@@ -33,9 +33,32 @@ export function normalizeGeometry(
   return merged;
 }
 
+/** STL moteur (Z-up) → espace viewer Y-up. */
 export function normalizeStlGeometry(raw: THREE.BufferGeometry): THREE.BufferGeometry {
   const merged = mergeVertices(raw.clone());
   merged.rotateX(-Math.PI / 2);
   merged.computeVertexNormals();
   return normalizeGeometry(merged);
+}
+
+/** GLB preview (meme repere moteur que STL) → espace viewer Y-up. */
+export function normalizeGlbGeometry(raw: THREE.BufferGeometry): THREE.BufferGeometry {
+  const merged = mergeVertices(raw.clone());
+  merged.rotateX(-Math.PI / 2);
+  merged.computeVertexNormals();
+  return normalizeGeometry(merged);
+}
+
+export function extractFirstMeshGeometry(root: THREE.Object3D): THREE.BufferGeometry {
+  let geometry: THREE.BufferGeometry | null = null;
+  root.traverse((child) => {
+    if (geometry) return;
+    if (child instanceof THREE.Mesh) {
+      geometry = child.geometry;
+    }
+  });
+  if (!geometry) {
+    throw new Error("Aucun mesh trouve dans le Preview Asset GLB.");
+  }
+  return geometry;
 }

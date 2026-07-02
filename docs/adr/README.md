@@ -24,10 +24,12 @@ Index des décisions d'architecture Cutterlab. Le contenu complet de chaque ADR 
 | ADR-014 | Pourquoi le prix apparaît une seule fois | Accepté |
 | ADR-015 | Pourquoi décrire son besoin plutôt que régler des paramètres | Accepté |
 | ADR-016 | ToolDefinition comme couche déclarative du Registry | Accepté |
+| ADR-017 | Preview Asset GLB pour le web, STL pour la fabrication | Accepté — [017-preview-asset-glb-web.md](./017-preview-asset-glb-web.md) |
+| ADR-018 | PreviewAsset entité domaine et cameraHints moteur | Accepté — [018-preview-asset-entity-camerahints.md](./018-preview-asset-entity-camerahints.md) |
 
 Pour matérialiser un ADR : créer `docs/adr/NNN-titre-court.md` selon le format défini dans [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-Numéro suivant pour une nouvelle décision : **ADR-017**
+Numéro suivant pour une nouvelle décision : **ADR-019**
 
 ---
 

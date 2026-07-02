@@ -1,0 +1,52 @@
+{
+  "fixtureId": "sample-cutter",
+  "schemaVersion": 1,
+  "toolType": "cutter",
+  "modelUrl": "/preview/sample-cutter.glb",
+  "bounds": {
+    "min": [
+      -3.6967889106089302,
+      -3.2403261017393135,
+      -4.000000000000023
+    ],
+    "max": [
+      86.09579464988225,
+      98.83259833398881,
+      12.000507738623085
+    ],
+    "center": [
+      41.19950286963666,
+      47.79613611612475,
+      4.000253869311531
+    ],
+    "size": [
+      89.79258356049118,
+      102.07292443572813,
+      16.000507738623106
+    ],
+    "volume": 146650.91916985062
+  },
+  "orientation": {
+    "upAxis": "Z",
+    "groundPlane": "xy",
+    "frameOrigin": [
+      106.87153256295268,
+      87.08728373949404,
+      4.0
+    ]
+  },
+  "metrics": {
+    "faceCount": 14566,
+    "fileSizeBytes": 350764,
+    "engineVersion": "cutterlab-preview-asset-1"
+  },
+  "cameraHints": {
+    "azimuthDeg": 40,
+    "elevationDeg": 50,
+    "opticalCenterNdcY": 0.12,
+    "widthFill": 0.75,
+    "heightFill": 0.72,
+    "targetAnchor": "silhouette",
+    "priority": "width"
+  }
+}

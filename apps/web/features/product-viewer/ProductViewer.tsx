@@ -1,11 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ViewerStoreProvider } from "@/features/product-viewer/state/viewer-store";
 import { ProductViewerToolbar } from "@/features/product-viewer/toolbar/ProductViewerToolbar";
-import { VIEWER_BACKGROUND } from "@/features/product-viewer/config/viewer-config";
+import {
+  VIEWER_SURFACE_GRADIENT,
+} from "@/features/product-viewer/config/viewer-config";
+import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
 
 const ProductViewerCanvas = dynamic(
   () =>
@@ -17,7 +20,7 @@ const ProductViewerCanvas = dynamic(
     loading: () => (
       <div
         className="absolute inset-0 flex items-center justify-center"
-        style={{ background: VIEWER_BACKGROUND }}
+        style={{ background: VIEWER_SURFACE_GRADIENT }}
       >
         <div
           className="h-8 w-8 animate-pulse rounded-full bg-accent-lime/20"
@@ -29,22 +32,40 @@ const ProductViewerCanvas = dynamic(
 );
 
 export interface ProductViewerProps {
-  modelUrl: string;
+  /** URL directe du modele — fallback si preview absent. */
+  modelUrl?: string;
+  /** Manifest Preview Asset (GLB + cameraHints + metadonnees). */
+  preview?: PreviewAssetView;
   className?: string;
 }
 
 /**
- * Viewer produit Cutterlab — composant indépendant.
- * Phase 1 : reçoit uniquement modelUrl et affiche le modèle.
+ * Viewer produit Cutterlab — composant independant.
+ * Accepte un Preview Asset complet ou une modelUrl seule (legacy).
  */
-export function ProductViewer({ modelUrl, className }: ProductViewerProps) {
+export function ProductViewer({ modelUrl, preview, className }: ProductViewerProps) {
   const [isFramed, setIsFramed] = useState(false);
   const handleFramed = useCallback(() => setIsFramed(true), []);
+
+  const resolvedModelUrl = preview?.modelUrl ?? modelUrl;
+  const cameraHints = preview?.cameraHints;
+
+  if (!resolvedModelUrl) {
+    throw new Error("ProductViewer requiert preview.modelUrl ou modelUrl.");
+  }
+
+  const canvasKey = useMemo(
+    () => preview?.fixtureId ?? resolvedModelUrl,
+    [preview?.fixtureId, resolvedModelUrl],
+  );
 
   return (
     <ViewerStoreProvider>
       <div className={cn("flex h-full min-h-0 flex-col", className)}>
-        <div className="relative min-h-0 flex-1">
+        <div
+          className="relative min-h-0 flex-1"
+          style={{ background: VIEWER_SURFACE_GRADIENT }}
+        >
           <div
             className={cn(
               "absolute inset-0 transition-opacity duration-500 ease-out",
@@ -52,7 +73,12 @@ export function ProductViewer({ modelUrl, className }: ProductViewerProps) {
             )}
             aria-hidden={!isFramed}
           >
-            <ProductViewerCanvas modelUrl={modelUrl} onFramed={handleFramed} />
+            <ProductViewerCanvas
+              key={canvasKey}
+              modelUrl={resolvedModelUrl}
+              cameraHints={cameraHints}
+              onFramed={handleFramed}
+            />
           </div>
 
           {!isFramed ? (

@@ -1,25 +1,66 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ProductViewer } from "@/features/product-viewer";
-import { VIEWER_BACKGROUND } from "@/features/product-viewer/config/viewer-config";
+import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
+import { VIEWER_SURFACE_GRADIENT } from "@/features/product-viewer/config/viewer-config";
 
-const WORKSHOP_SAMPLE_MODEL = "/preview/sample-cutter.stl";
+const WORKSHOP_PREVIEW_MANIFEST_URL = "/preview/sample-cutter.preview.json";
 
 interface PreviewViewportProps {
   hasDrawing: boolean;
 }
 
 export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
+  const [preview, setPreview] = useState<PreviewAssetView | null>(null);
+
+  useEffect(() => {
+    if (!hasDrawing) {
+      setPreview(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    fetch(WORKSHOP_PREVIEW_MANIFEST_URL)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Manifest preview introuvable (${response.status})`);
+        }
+        return response.json() as Promise<PreviewAssetView>;
+      })
+      .then((manifest) => {
+        if (!cancelled) setPreview(manifest);
+      })
+      .catch(() => {
+        if (!cancelled) setPreview(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasDrawing]);
+
   return (
     <SurfaceCard
       data-component="preview-viewport"
       padding="none"
       className="flex min-h-[380px] flex-col overflow-hidden md:min-h-[420px] lg:min-h-0 lg:aspect-[5/4] xl:aspect-[3/2]"
     >
-      <div className="relative flex flex-1 flex-col" style={{ background: VIEWER_BACKGROUND }}>
-        {hasDrawing ? (
-          <ProductViewer modelUrl={WORKSHOP_SAMPLE_MODEL} className="h-full" />
+      <div className="relative flex flex-1 flex-col" style={{ background: VIEWER_SURFACE_GRADIENT }}>
+        {hasDrawing && preview ? (
+          <ProductViewer preview={preview} className="h-full" />
+        ) : hasDrawing ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
+            <div
+              className="h-7 w-7 animate-pulse rounded-full bg-accent-lime/20"
+              aria-hidden
+            />
+            <p className="text-xs font-medium text-foreground/50">
+              Préparation de l&apos;aperçu…
+            </p>
+          </div>
         ) : (
           <div
             data-preview-placeholder

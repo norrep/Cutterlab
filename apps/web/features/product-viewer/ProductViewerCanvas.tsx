@@ -4,7 +4,6 @@ import { useCallback, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { PerspectiveCamera } from "@react-three/drei";
 import * as THREE from "three";
-import { BackgroundRig } from "@/features/product-viewer/rigs/BackgroundRig";
 import { CameraRig } from "@/features/product-viewer/rigs/CameraRig";
 import { LightingRig } from "@/features/product-viewer/rigs/LightingRig";
 import { ModelRotation } from "@/features/product-viewer/rigs/ModelRotation";
@@ -17,12 +16,15 @@ import {
   VIEWER_PRESENTATION,
 } from "@/features/product-viewer/config/viewer-config";
 
+import type { CameraHints } from "@/features/product-viewer/types/preview-asset";
+
 interface ProductViewerCanvasProps {
   modelUrl: string;
+  cameraHints?: CameraHints;
   onFramed: () => void;
 }
 
-export function ProductViewerCanvas({ modelUrl, onFramed }: ProductViewerCanvasProps) {
+export function ProductViewerCanvas({ modelUrl, cameraHints, onFramed }: ProductViewerCanvasProps) {
   const [modelVersion, setModelVersion] = useState(0);
 
   const handleModelReady = useCallback(() => {
@@ -35,7 +37,7 @@ export function ProductViewerCanvas({ modelUrl, onFramed }: ProductViewerCanvasP
       frameloop="always"
       gl={{
         antialias: true,
-        alpha: false,
+        alpha: true,
         powerPreference: "high-performance",
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: VIEWER_PRESENTATION.toneMappingExposure,
@@ -44,18 +46,19 @@ export function ProductViewerCanvas({ modelUrl, onFramed }: ProductViewerCanvasP
         width: "100%",
         height: "100%",
         display: "block",
-        background: VIEWER_BACKGROUND,
+        background: "transparent",
+      }}
+      onCreated={({ gl }) => {
+        gl.setClearColor(VIEWER_BACKGROUND, 0);
       }}
     >
-      <color attach="background" args={[VIEWER_BACKGROUND]} />
-      <BackgroundRig />
       <PerspectiveCamera makeDefault fov={VIEWER_CAMERA.fov} near={0.05} far={200} />
       <LightingRig />
       <ShadowRig />
       <ProductModel modelUrl={modelUrl} onReady={handleModelReady} />
       <ModelRotation />
       <OrbitController />
-      <CameraRig modelVersion={modelVersion} onFramed={onFramed} />
+      <CameraRig modelVersion={modelVersion} cameraHints={cameraHints} onFramed={onFramed} />
     </Canvas>
   );
 }

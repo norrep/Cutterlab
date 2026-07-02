@@ -3,9 +3,11 @@ import {
   VIEWER_CAMERA,
   VIEWER_COMPOSITION,
 } from "@/features/product-viewer/config/viewer-config";
+import {
+  resolveCameraHints,
+} from "@/features/product-viewer/model/preview-asset-utils";
+import type { CameraHints } from "@/features/product-viewer/types/preview-asset";
 
-const TARGET_WIDTH_NDC = VIEWER_COMPOSITION.widthFill * 2;
-const TARGET_HEIGHT_NDC = VIEWER_COMPOSITION.heightFill * 2;
 const FIT_TOLERANCE = 0.018;
 
 export interface CameraHomeFrame {
@@ -93,12 +95,12 @@ function projectBounds(
   };
 }
 
-function silhouettePoint(box: THREE.Box3): THREE.Vector3 {
+function silhouettePoint(box: THREE.Box3, silhouetteRatio: number): THREE.Vector3 {
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   return new THREE.Vector3(
     center.x,
-    box.min.y + size.y * VIEWER_COMPOSITION.silhouetteRatio,
+    box.min.y + size.y * silhouetteRatio,
     center.z,
   );
 }
@@ -108,14 +110,18 @@ export function computeCameraHomeFrame(
   camera: THREE.PerspectiveCamera,
   box: THREE.Box3,
   aspect: number,
+  cameraHints?: CameraHints,
 ): CameraHomeFrame {
+  const hints = resolveCameraHints(cameraHints);
+  const targetWidthNdc = hints.widthFill * 2;
+  const targetHeightNdc = hints.heightFill * 2;
   if (aspect > 0) {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
   }
 
   const size = box.getSize(new THREE.Vector3());
-  const silhouette = silhouettePoint(box);
+  const silhouette = silhouettePoint(box, hints.silhouetteRatio);
 
   const target = new THREE.Vector3(
     silhouette.x,
@@ -123,15 +129,14 @@ export function computeCameraHomeFrame(
     silhouette.z,
   );
 
-  const azimuth = THREE.MathUtils.degToRad(VIEWER_CAMERA.azimuthDeg);
-  const elevation = THREE.MathUtils.degToRad(VIEWER_CAMERA.elevationDeg);
+  const azimuth = THREE.MathUtils.degToRad(hints.azimuthDeg);
+  const elevation = THREE.MathUtils.degToRad(hints.elevationDeg);
   const fov = VIEWER_CAMERA.fov;
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
   const footprint = Math.max(size.x, size.z);
 
   let distance =
-    (footprint / 2 / (tanHalf * VIEWER_COMPOSITION.widthFill)) *
-    VIEWER_COMPOSITION.distanceMargin;
+    (footprint / 2 / (tanHalf * hints.widthFill)) * hints.distanceMargin;
 
   const maxPasses = VIEWER_COMPOSITION.refinePasses + 4;
 
@@ -140,8 +145,8 @@ export function computeCameraHomeFrame(
     applyPose(camera, position, target, fov);
     const bounds = projectBounds(camera, box);
 
-    const scaleW = bounds.width / TARGET_WIDTH_NDC;
-    const scaleH = bounds.height / TARGET_HEIGHT_NDC;
+    const scaleW = bounds.width / targetWidthNdc;
+    const scaleH = bounds.height / targetHeightNdc;
 
     if (scaleW > 1 + FIT_TOLERANCE || scaleH > 1 + FIT_TOLERANCE) {
       distance *= Math.max(scaleW, scaleH) * 1.015;
@@ -163,7 +168,7 @@ export function computeCameraHomeFrame(
     target.y -= bounds.centerY * distance * 0.14;
 
     const silNdc = silhouette.clone().project(camera);
-    target.y -= (VIEWER_COMPOSITION.opticalCenterNdcY - silNdc.y) * distance * 0.38;
+    target.y -= (hints.opticalCenterNdcY - silNdc.y) * distance * 0.38;
 
     const recheck = projectBounds(camera, box);
     if (

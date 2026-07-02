@@ -759,7 +759,17 @@ def simplify_mesh_for_preview(mesh: trimesh.Trimesh, max_faces: int = 8000):
     if len(mesh.faces) <= max_faces:
         return mesh
     try:
-        return mesh.simplify_quadric_decimation(max_faces)
+        current = mesh
+        for _ in range(6):
+            if len(current.faces) <= max_faces:
+                return current
+            ratio = 1.0 - (max_faces / len(current.faces))
+            ratio = min(max(ratio, 0.02), 0.99)
+            simplified = current.simplify_quadric_decimation(ratio)
+            if len(simplified.faces) >= len(current.faces):
+                return current
+            current = simplified
+        return current
     except Exception:
         # Si la simplification echoue, on garde le maillage complet
         return mesh

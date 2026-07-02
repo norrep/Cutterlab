@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-Génère un STL d'exemple pour la preview Atelier (Next.js / R3F).
+Genere un Preview Asset local pour l'Atelier (GLB + manifest JSON).
 
-Utilise le moteur Python existant (order_system → cutter_engine) sans Streamlit
-ni API.
+Utilise le moteur Python existant sans Streamlit ni API.
 
-Usage (depuis la racine du dépôt) :
+Usage (depuis la racine du depot) :
   python scripts/generate_preview_sample.py
   python scripts/generate_preview_sample.py examples/coeur.svg --width 70
 
-Sortie :
-  apps/web/public/preview/sample-cutter.stl
+Sorties :
+  apps/web/public/preview/sample-cutter.glb
+  apps/web/public/preview/sample-cutter.preview.json
+  apps/web/public/preview/sample-cutter.stl  (fabrication, debug)
 """
 
 from __future__ import annotations
@@ -22,25 +23,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+PREVIEW_DIR = ROOT / "apps" / "web" / "public" / "preview"
 DEFAULT_SVG = ROOT / "input.svg"
-DEFAULT_OUTPUT = ROOT / "apps" / "web" / "public" / "preview" / "sample-cutter.stl"
+FIXTURE_ID = "sample-cutter"
+DEFAULT_GLB = PREVIEW_DIR / f"{FIXTURE_ID}.glb"
+DEFAULT_MANIFEST = PREVIEW_DIR / f"{FIXTURE_ID}.preview.json"
+DEFAULT_STL = PREVIEW_DIR / f"{FIXTURE_ID}.stl"
+WEB_MODEL_URL = f"/preview/{FIXTURE_ID}.glb"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Génère un emporte-pièce STL d'exemple via le moteur Python.",
+        description="Genere un Preview Asset (GLB + manifest) via le moteur Python.",
     )
     parser.add_argument(
         "svg",
         nargs="?",
         default=str(DEFAULT_SVG),
-        help=f"SVG source (défaut : {DEFAULT_SVG.relative_to(ROOT)})",
+        help=f"SVG source (defaut : {DEFAULT_SVG.relative_to(ROOT)})",
     )
     parser.add_argument(
         "--width",
         type=float,
         default=80.0,
-        help="Largeur de découpe cible en mm (défaut : 80, aligné Atelier)",
+        help="Largeur de decoupe cible en mm (defaut : 80)",
     )
     parser.add_argument(
         "--depth",
@@ -58,10 +64,19 @@ def main() -> int:
         help="Active le preset fine_details",
     )
     parser.add_argument(
-        "-o",
-        "--output",
-        default=str(DEFAULT_OUTPUT),
-        help="Chemin du STL de sortie",
+        "--glb",
+        default=str(DEFAULT_GLB),
+        help="Chemin GLB preview",
+    )
+    parser.add_argument(
+        "--manifest",
+        default=str(DEFAULT_MANIFEST),
+        help="Chemin manifest JSON",
+    )
+    parser.add_argument(
+        "--stl",
+        default=str(DEFAULT_STL),
+        help="Chemin STL fabrication (debug)",
     )
     args = parser.parse_args()
 
@@ -72,6 +87,7 @@ def main() -> int:
 
     from order_system import generate_preview_tool
     from presets import build_cutter_preset
+    from preview_asset import build_preview_asset, write_preview_asset_files
 
     params = build_cutter_preset(args.depth, args.solidity, args.fine_details)
 
@@ -87,20 +103,44 @@ def main() -> int:
         solidity=args.solidity,
     )
 
-    if not summary.stl_bytes or len(summary.stl_bytes) < 100:
-        print("Échec : STL vide ou trop petit.", file=sys.stderr)
+    if summary.mesh is None or summary.info is None:
+        print("Echec : mesh ou info absent.", file=sys.stderr)
         return 1
 
-    output_path = Path(args.output)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_bytes(summary.stl_bytes)
+    if not summary.stl_bytes or len(summary.stl_bytes) < 100:
+        print("Echec : STL fabrication vide ou trop petit.", file=sys.stderr)
+        return 1
 
-    print(f"STL écrit : {output_path}")
+    stl_path = Path(args.stl)
+    stl_path.parent.mkdir(parents=True, exist_ok=True)
+    stl_path.write_bytes(summary.stl_bytes)
+
+    frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
+
+    try:
+        preview_result = build_preview_asset(
+            summary.mesh,
+            frame_origin,
+            "cutter",
+            fixture_id=FIXTURE_ID,
+            model_url=WEB_MODEL_URL,
+        )
+    except ValueError as error:
+        print(f"Echec build_preview_asset : {error}", file=sys.stderr)
+        return 1
+
+    write_preview_asset_files(preview_result, args.glb, args.manifest)
+
+    manifest = preview_result.manifest
+    print(f"GLB preview : {args.glb}")
+    print(f"Manifest    : {args.manifest}")
+    print(f"STL fab     : {stl_path}")
     print(f"  Source SVG : {svg_path.relative_to(ROOT)}")
-    print(f"  Taille fichier : {len(summary.stl_bytes):,} octets")
-    print(f"  Hauteur pièce : {summary.height_mm:.1f} mm")
-    print(f"  Maillage étanche : {summary.watertight}")
-    if summary.info and summary.info.messages:
+    print(f"  Faces GLB  : {manifest['metrics']['faceCount']:,}")
+    print(f"  Taille GLB : {manifest['metrics']['fileSizeBytes']:,} octets")
+    print(f"  Hauteur    : {summary.height_mm:.1f} mm")
+    print(f"  Etanche    : {summary.watertight}")
+    if summary.info.messages:
         for message in summary.info.messages:
             print(f"  - {message}")
     return 0

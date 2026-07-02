@@ -128,9 +128,9 @@ WorkshopSession
 POST generate → Job
   → ToolEngine.resolve_params()
   → ToolEngine.generate()
-  → ManufacturableAsset / preview STL simplifié
-  → Asset en BlobStore
-  → URL signée → React Three Fiber (apps/web)
+  → ManufacturableAsset (.stl) + Preview Asset (.glb)
+  → Assets en BlobStore
+  → URL signée preview.glb → ProductViewer (apps/web)
 ```
 
 ### 4. Commande
@@ -169,8 +169,9 @@ Accès fichiers : **signed URLs** courtes — jamais chemins disque exposés.
 
 ## Preview 3D
 
-- **V1** : STL simplifié (~8000 faces) servi par l'API, rendu **React Three Fiber**.
-- **Pas de glTF** en V1.
+- **MVP** : **Preview Asset** GLB (~8000 faces, normales lissées) produit par le worker, servi via signed URL, rendu **React Three Fiber** (`ProductViewer`). Voir [ADR-017](./adr/017-preview-asset-glb-web.md) et [PREVIEW_ASSET_SPEC.md](./PREVIEW_ASSET_SPEC.md).
+- **Fabrication** : STL (`ManufacturableAsset`) — jamais affiché directement dans le viewer web.
+- **Thumbnail PNG** : hors MVP — sprint dédié (galerie, partage, emails).
 - Plotly reste pour exports admin legacy (e-mail `preview.html`) — pas pour le web V2.
 
 ---
