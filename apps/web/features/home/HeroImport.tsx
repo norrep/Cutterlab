@@ -16,6 +16,7 @@ export function HeroImport() {
   return (
     <ImportZone
       size="hero"
+      tone="expressive"
       onActivate={goToWorkshop}
       title="Importez votre dessin"
       hint="Glissez-déposez ou cliquez — nous préparons votre outil dans l'Atelier"

@@ -8,6 +8,7 @@ export function DemoPipeline() {
       <PipelinePanel
         steps={DEMO_PIPELINE_STEPS}
         caption="Nous détectons automatiquement les contours et optimisons votre dessin."
+        className="border-accent-lime/25"
       />
       <BrandSignature className="block text-center md:text-left" />
     </div>

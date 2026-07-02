@@ -88,7 +88,7 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 
 ## Dernière mise à jour
 
-Sprint 3 Atelier validé — langage visuel unifié Home / Atelier. Prochain : Sprint 4 (Preview 3D R3F).
+Sprint 3 terminé — Home (inspiration) et Atelier (outil) cohérents, design system figé. Prochain : Sprint 4 (Preview 3D R3F).
 
 ---
 

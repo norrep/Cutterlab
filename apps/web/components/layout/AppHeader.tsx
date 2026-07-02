@@ -118,9 +118,7 @@ export function AppHeader() {
         <Link href="/" className="flex shrink-0 items-baseline gap-1.5 tracking-tight">
           <span className="text-lg font-semibold text-foreground">Cutterlab</span>
           {isWorkshop ? (
-            <span className="text-sm font-normal text-foreground/45 md:text-base">
-              · Atelier
-            </span>
+            <span className="text-sm font-normal text-muted md:text-base">/ Atelier</span>
           ) : null}
         </Link>
 
