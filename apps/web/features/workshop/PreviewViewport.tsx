@@ -3,11 +3,14 @@
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { cn } from "@/lib/cn";
-import { ds } from "@/lib/ds";
+import { PreviewToolbar } from "@/features/workshop/preview/PreviewToolbar";
 import { PreviewDebugBanner } from "@/features/workshop/preview/PreviewDebugBanner";
-import type { PreviewLoadStatus } from "@/features/workshop/preview/preview-config";
+import {
+  PREVIEW_BACKGROUND,
+  type PreviewLoadStatus,
+} from "@/features/workshop/preview/preview-config";
 import { usePreviewCamera } from "@/features/workshop/preview/usePreviewCamera";
+import { ds } from "@/lib/ds";
 
 const PreviewScene = dynamic(
   () =>
@@ -15,7 +18,10 @@ const PreviewScene = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="absolute inset-0 flex items-center justify-center bg-[#f7f3ec]">
+      <div
+        className="absolute inset-0 flex items-center justify-center"
+        style={{ background: PREVIEW_BACKGROUND }}
+      >
         <div
           className="h-8 w-8 animate-pulse rounded-full bg-accent-lime/25"
           aria-hidden
@@ -43,9 +49,9 @@ export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
     <SurfaceCard
       data-component="preview-viewport"
       padding="none"
-      className="flex min-h-[420px] flex-col overflow-hidden md:min-h-[580px] lg:min-h-[calc(100vh-7rem)]"
+      className="flex min-h-[380px] flex-col overflow-hidden md:min-h-[420px] lg:min-h-0 lg:aspect-[5/4] xl:aspect-[3/2]"
     >
-      <div className="relative flex flex-1 flex-col bg-[#f7f3ec]">
+      <div className="relative flex flex-1 flex-col" style={{ background: PREVIEW_BACKGROUND }}>
         {hasDrawing ? (
           <div
             data-preview-live="preview3d"
@@ -90,33 +96,7 @@ export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
         )}
 
         {hasDrawing ? (
-          <div
-            data-component="preview-controls"
-            className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 gap-2 rounded-full border border-border bg-surface/95 p-1.5 shadow-elevated backdrop-blur-sm"
-          >
-            {(
-              [
-                { id: "rotate", label: "Pivoter", onClick: rotate },
-                { id: "zoom", label: "Zoom", onClick: zoomIn },
-                { id: "reset", label: "Réinitialiser", onClick: reset },
-              ] as const
-            ).map((control) => (
-              <button
-                key={control.id}
-                type="button"
-                data-preview-control={control.id}
-                onClick={control.onClick}
-                className={cn(
-                  "rounded-full px-4 py-2 text-xs font-medium text-foreground md:text-sm",
-                  ds.transition,
-                  "hover:bg-accent-lime/10",
-                  ds.focusRing,
-                )}
-              >
-                {control.label}
-              </button>
-            ))}
-          </div>
+          <PreviewToolbar onRotate={rotate} onZoom={zoomIn} onReset={reset} />
         ) : null}
       </div>
     </SurfaceCard>

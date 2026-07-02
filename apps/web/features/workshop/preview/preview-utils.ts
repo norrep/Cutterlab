@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import {
+  PREVIEW_CAMERA_FIT_MARGIN,
   PREVIEW_FILL_RATIO,
   PREVIEW_MODEL_TARGET_SIZE,
 } from "@/features/workshop/preview/preview-config";
@@ -85,7 +86,7 @@ export function fitPreviewCamera(
   const fovRad = THREE.MathUtils.degToRad(camera.fov);
   const fitHeight = maxDim / (2 * Math.tan(fovRad / 2) * fill);
   const fitWidth = maxDim / (2 * Math.tan(fovRad / 2) * camera.aspect * fill);
-  const distance = Math.max(fitHeight, fitWidth) * 1.06;
+  const distance = Math.max(fitHeight, fitWidth) * PREVIEW_CAMERA_FIT_MARGIN;
 
   const azimuth = THREE.MathUtils.degToRad(38);
   const elevation = THREE.MathUtils.degToRad(26);

@@ -35,9 +35,9 @@ export function DrawingPanel({
 
         <div
           data-drawing-thumbnail
-          className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-card border border-border bg-gradient-to-br from-cream to-clay p-8"
+          className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-card border border-border bg-gradient-to-br from-cream to-clay p-6"
         >
-          <svg viewBox="0 0 64 64" className="h-full max-h-28 w-full max-w-28" aria-hidden>
+          <svg viewBox="0 0 64 64" className="h-full max-h-36 w-full max-w-36" aria-hidden>
             <path
               d="M18 46 Q32 18 46 46 Q38 40 32 46 Q26 40 18 46"
               fill="none"

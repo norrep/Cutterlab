@@ -9,6 +9,7 @@ import { PreviewCameraRig } from "@/features/workshop/preview/PreviewCameraRig";
 import { PreviewControls } from "@/features/workshop/preview/PreviewControls";
 import { PreviewLights } from "@/features/workshop/preview/PreviewLights";
 import { PreviewModelLayer } from "@/features/workshop/preview/PreviewModelLayer";
+import { PreviewAmbientShadow } from "@/features/workshop/preview/PreviewAmbientShadow";
 import {
   PREVIEW_BACKGROUND,
   PREVIEW_MODEL_URL,
@@ -63,7 +64,7 @@ export function PreviewScene({
   const [fitVersion, setFitVersion] = useState(0);
 
   useEffect(() => {
-    previewDebugLog("scene mount", { modelUrl, shadows: false, contactShadows: false });
+    previewDebugLog("scene mount", { modelUrl, shadow: "ambient-radial" });
   }, [modelUrl]);
 
   const handleModelReady = () => {
@@ -87,6 +88,7 @@ export function PreviewScene({
         onStatusChange={onStatusChange}
         onModelReady={handleModelReady}
       />
+      <PreviewAmbientShadow />
       <PreviewCameraRig
         controlsRef={controlsRef}
         contentRef={contentRef}
