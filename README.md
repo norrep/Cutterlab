@@ -1,6 +1,6 @@
 # Cutterlab
 
-> **Vos dessins. Nos outils.**
+> **Vos dessins. Vos outils.**
 
 Transformez un dessin ou une photo en outil personnalisé — emporte-pièce, tampon, et bientôt bien plus. Cutterlab cache toute la complexité technique : vous décrivez votre besoin, nous fabriquons l'outil.
 
@@ -192,4 +192,4 @@ La V2 remplace progressivement l'interface publique ; les moteurs Python sont **
 
 ---
 
-*Cutterlab — Vos dessins. Nos outils.*
+*Cutterlab — Vos dessins. Vos outils.*

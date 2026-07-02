@@ -12,7 +12,6 @@ interface WorkshopLayoutProps {
 export function WorkshopLayout({ drawing, preview, assistant }: WorkshopLayoutProps) {
   return (
     <Container
-      width="wide"
       data-component="workshop-layout"
       className="flex-1 py-6 md:py-8 lg:py-10"
     >

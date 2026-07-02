@@ -27,6 +27,8 @@ export function useWorkshopDraft() {
 
   useEffect(() => {
     const stored = readStoredDraft();
+    // Hydratation localStorage après montage client (évite le mismatch SSR).
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture localStorage post-mount
     if (stored) setDraft(stored);
     setHydrated(true);
   }, []);

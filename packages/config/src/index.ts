@@ -4,7 +4,7 @@
  */
 
 export const APP_NAME = "Cutterlab";
-export const APP_TAGLINE = "Vos dessins. Nos outils.";
+export const APP_TAGLINE = "Vos dessins. Vos outils.";
 
 export const ROUTES = {
   home: "/",

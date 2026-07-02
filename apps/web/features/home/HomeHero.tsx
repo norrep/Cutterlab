@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { DemoPipeline } from "@/features/home/DemoPipeline";
-import { HeroAnnotations } from "@/features/home/HeroAnnotations";
 import { HeroImport } from "@/features/home/HeroImport";
 import type { ToolChoiceId } from "@/features/home/mock-data";
 import { ToolTypeSelector } from "@/features/home/ToolTypeSelector";
@@ -25,32 +25,19 @@ export function HomeHero() {
             "radial-gradient(ellipse 80% 60% at 20% 20%, rgba(245,240,232,0.9) 0%, transparent 55%), radial-gradient(ellipse 70% 50% at 85% 75%, rgba(237,230,220,0.45) 0%, transparent 50%), linear-gradient(180deg, var(--cl-background) 0%, #FAFAF8 100%)",
         }}
       />
-      <HeroAnnotations />
 
-      <div className="relative mx-auto w-full max-w-7xl px-6 md:px-10">
+      <PageContainer className="relative">
         <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-16 xl:gap-20">
           <div className="flex flex-col gap-10 lg:col-span-7 lg:gap-12">
-            <div className="relative max-w-xl">
-              <p
-                className="mb-4 inline-block rotate-[-2deg] text-sm text-foreground/50"
-                style={{ fontFamily: "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" }}
-              >
-                Bienvenue dans l&apos;atelier Cutterlab
-              </p>
+            <div className="max-w-xl">
               <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight text-foreground md:text-5xl lg:text-[3.25rem]">
                 Vos dessins.
                 <br />
-                Nos outils.
+                Vos outils.
               </h1>
               <p className="mt-5 text-lg leading-relaxed text-muted md:mt-6">
-                Transformez un dessin ou une photo en outil personnalisé — du
-                croquis à la pièce finie, sans jargon technique.
-              </p>
-              <p
-                className="mt-4 text-sm text-foreground/45"
-                style={{ fontFamily: "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" }}
-              >
-                → commencez par importer votre idée
+                Transformez un dessin ou une photo en outil personnalisé, prêt à
+                être fabriqué.
               </p>
             </div>
 
@@ -68,7 +55,7 @@ export function HomeHero() {
             <DemoPipeline />
           </div>
         </div>
-      </div>
+      </PageContainer>
     </section>
   );
 }

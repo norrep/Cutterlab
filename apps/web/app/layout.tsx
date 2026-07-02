@@ -9,9 +9,9 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Cutterlab — Vos dessins. Nos outils.",
+  title: "Cutterlab — Vos dessins. Vos outils.",
   description:
-    "Transformez un dessin ou une photo en outil personnalisé en quelques secondes.",
+    "Transformez un dessin ou une photo en outil personnalisé, prêt à être fabriqué.",
 };
 
 export default function RootLayout({

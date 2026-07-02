@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { PageContainer } from "@/components/layout/PageContainer";
 import { cn } from "@/lib/cn";
 import { ds } from "@/lib/ds";
 import { useWorkshopDraft } from "@/features/workshop/useWorkshopDraft";
@@ -18,16 +19,17 @@ const navItems = [
 function ProjectNameEditor({ className = "" }: { className?: string }) {
   const { draft, hydrated, updateDraft } = useWorkshopDraft();
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(draft.projectName);
+  const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!editing) setValue(draft.projectName);
-  }, [draft.projectName, editing]);
 
   useEffect(() => {
     if (editing) inputRef.current?.select();
   }, [editing]);
+
+  function startEditing() {
+    setValue(draft.projectName);
+    setEditing(true);
+  }
 
   function commit() {
     const trimmed = value.trim();
@@ -84,7 +86,7 @@ function ProjectNameEditor({ className = "" }: { className?: string }) {
     <button
       type="button"
       data-project-name
-      onClick={() => setEditing(true)}
+      onClick={startEditing}
       className={cn(
         "group inline-flex max-w-full items-center gap-1.5 truncate text-sm font-medium text-foreground",
         ds.transition,
@@ -109,9 +111,9 @@ export function AppHeader() {
 
   return (
     <header data-component="app-header" className={ds.header}>
-      <div
+      <PageContainer
         className={cn(
-          ds.headerInner,
+          "flex h-16 items-center gap-4",
           isWorkshop && "grid grid-cols-[1fr_auto_1fr] justify-normal",
         )}
       >
@@ -156,12 +158,12 @@ export function AppHeader() {
             );
           })}
         </nav>
-      </div>
+      </PageContainer>
 
       {isWorkshop ? (
-        <div className="flex justify-center border-t border-border/60 px-4 py-2 sm:hidden">
+        <PageContainer className="flex justify-center border-t border-border/60 py-2 sm:hidden">
           <ProjectNameEditor className="max-w-full" />
-        </div>
+        </PageContainer>
       ) : null}
     </header>
   );

@@ -1,6 +1,8 @@
+import { PageContainer } from "@/components/layout/PageContainer";
+
 export function GalleryPlaceholder() {
   return (
-    <section className="mx-auto flex max-w-6xl flex-1 flex-col px-6 py-16">
+    <PageContainer as="section" className="flex flex-1 flex-col py-16 md:py-24">
       <p className="mb-2 text-sm font-medium uppercase tracking-widest text-muted">
         Sprint 1 — placeholder
       </p>
@@ -21,6 +23,6 @@ export function GalleryPlaceholder() {
           </div>
         ))}
       </div>
-    </section>
+    </PageContainer>
   );
 }

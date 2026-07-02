@@ -1,6 +1,6 @@
 # Vision Cutterlab
 
-> *Vos dessins. Nos outils.*
+> *Vos dessins. Vos outils.*
 
 ---
 
@@ -188,4 +188,4 @@ Relisez ce document dans trois ans. Si ces mots ont encore du sens, nous aurons 
 
 ---
 
-*Cutterlab — Vos dessins. Nos outils.*
+*Cutterlab — Vos dessins. Vos outils.*

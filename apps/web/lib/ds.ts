@@ -32,8 +32,8 @@ export const ds = {
     stackXl: "space-y-10",
     gapGrid: "gap-6 md:gap-8",
   },
+  pageContainer: "mx-auto w-full max-w-7xl px-6 md:px-10",
+  /** @deprecated Utiliser pageContainer */
   container: "mx-auto w-full max-w-7xl px-6 md:px-10",
-  containerWide: "mx-auto w-full max-w-[1600px] px-4 md:px-8",
   header: "sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur-sm",
-  headerInner: "mx-auto flex h-16 max-w-7xl items-center gap-4 px-6 md:px-10",
 } as const;
