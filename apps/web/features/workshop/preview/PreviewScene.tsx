@@ -1,49 +1,96 @@
 "use client";
 
-import { Suspense, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Canvas } from "@react-three/fiber";
-import { ContactShadows } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import * as THREE from "three";
 import { PreviewCamera } from "@/features/workshop/preview/PreviewCamera";
+import { PreviewCameraRig } from "@/features/workshop/preview/PreviewCameraRig";
 import { PreviewControls } from "@/features/workshop/preview/PreviewControls";
-import { PreviewEnvironment } from "@/features/workshop/preview/PreviewEnvironment";
 import { PreviewLights } from "@/features/workshop/preview/PreviewLights";
-import { PreviewModel } from "@/features/workshop/preview/PreviewModel";
+import { PreviewModelLayer } from "@/features/workshop/preview/PreviewModelLayer";
 import {
   PREVIEW_BACKGROUND,
   PREVIEW_MODEL_URL,
+  type PreviewLoadStatus,
 } from "@/features/workshop/preview/preview-config";
+import { previewDebugLog } from "@/features/workshop/preview/preview-utils";
 
 interface PreviewSceneProps {
   controlsRef: RefObject<OrbitControlsImpl | null>;
   modelUrl?: string;
+  modelRotationY?: number;
+  onStatusChange?: (status: PreviewLoadStatus, detail?: string) => void;
+}
+
+function PreviewModelGroup({
+  contentRef,
+  modelRotationY = 0,
+  modelUrl,
+  onStatusChange,
+  onModelReady,
+}: {
+  contentRef: RefObject<THREE.Group | null>;
+  modelRotationY: number;
+  modelUrl: string;
+  onStatusChange?: PreviewSceneProps["onStatusChange"];
+  onModelReady: () => void;
+}) {
+  useEffect(() => {
+    if (contentRef.current) {
+      contentRef.current.rotation.y = THREE.MathUtils.degToRad(modelRotationY);
+    }
+  }, [contentRef, modelRotationY]);
+
+  return (
+    <group ref={contentRef}>
+      <PreviewModelLayer
+        url={modelUrl}
+        onStatusChange={onStatusChange}
+        onModelReady={onModelReady}
+      />
+    </group>
+  );
 }
 
 export function PreviewScene({
   controlsRef,
   modelUrl = PREVIEW_MODEL_URL,
+  modelRotationY = 0,
+  onStatusChange,
 }: PreviewSceneProps) {
+  const contentRef = useRef<THREE.Group>(null);
+  const [fitVersion, setFitVersion] = useState(0);
+
+  useEffect(() => {
+    previewDebugLog("scene mount", { modelUrl, shadows: false, contactShadows: false });
+  }, [modelUrl]);
+
+  const handleModelReady = () => {
+    requestAnimationFrame(() => setFitVersion((value) => value + 1));
+  };
+
   return (
     <Canvas
-      shadows
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: false }}
-      className="h-full w-full touch-none"
+      dpr={[1, 1.75]}
+      gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+      style={{ width: "100%", height: "100%", display: "block", background: PREVIEW_BACKGROUND }}
+      className="touch-none"
     >
       <color attach="background" args={[PREVIEW_BACKGROUND]} />
       <PreviewCamera />
       <PreviewLights />
-      <PreviewEnvironment />
-      <Suspense fallback={null}>
-        <PreviewModel url={modelUrl} />
-      </Suspense>
-      <ContactShadows
-        position={[0, -0.02, 0]}
-        opacity={0.28}
-        scale={3}
-        blur={2.4}
-        far={1.2}
-        color="#1a1a1a"
+      <PreviewModelGroup
+        contentRef={contentRef}
+        modelRotationY={modelRotationY}
+        modelUrl={modelUrl}
+        onStatusChange={onStatusChange}
+        onModelReady={handleModelReady}
+      />
+      <PreviewCameraRig
+        controlsRef={controlsRef}
+        contentRef={contentRef}
+        fitVersion={fitVersion}
       />
       <PreviewControls controlsRef={controlsRef} />
     </Canvas>

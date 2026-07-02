@@ -1,19 +1,21 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import {
-  PREVIEW_CAMERA,
-  PREVIEW_CONTROL_LIMITS,
   PREVIEW_ROTATE_STEP_DEG,
   PREVIEW_ZOOM_FACTOR,
 } from "@/features/workshop/preview/preview-config";
+import { previewCameraDefaults } from "@/features/workshop/preview/preview-utils";
 
 export function usePreviewCamera() {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const [modelRotationY, setModelRotationY] = useState(0);
 
   const rotate = useCallback(() => {
+    setModelRotationY((value) => (value + PREVIEW_ROTATE_STEP_DEG) % 360);
+
     const controls = controlsRef.current;
     if (!controls) return;
 
@@ -36,25 +38,29 @@ export function usePreviewCamera() {
     const offset = new THREE.Vector3()
       .copy(controls.object.position)
       .sub(controls.target);
-    const nextDistance = Math.max(
-      PREVIEW_CONTROL_LIMITS.minDistance,
-      offset.length() * PREVIEW_ZOOM_FACTOR,
-    );
+    const minDistance = previewCameraDefaults.ready
+      ? previewCameraDefaults.minDistance
+      : 0.8;
+    const nextDistance = Math.max(minDistance, offset.length() * PREVIEW_ZOOM_FACTOR);
     offset.setLength(nextDistance);
     controls.object.position.copy(controls.target).add(offset);
     controls.update();
   }, []);
 
   const reset = useCallback(() => {
-    const controls = controlsRef.current;
-    if (!controls) return;
+    setModelRotationY(0);
 
-    controls.target.set(...PREVIEW_CAMERA.target);
-    controls.object.position.set(...PREVIEW_CAMERA.position);
+    const controls = controlsRef.current;
+    if (!controls || !previewCameraDefaults.ready) return;
+
+    controls.target.copy(previewCameraDefaults.target);
+    controls.object.position.copy(previewCameraDefaults.position);
+    controls.minDistance = previewCameraDefaults.minDistance;
+    controls.maxDistance = previewCameraDefaults.maxDistance;
     controls.update();
   }, []);
 
-  return { controlsRef, rotate, zoomIn, reset };
+  return { controlsRef, modelRotationY, rotate, zoomIn, reset };
 }
 
 export type PreviewCameraControls = ReturnType<typeof usePreviewCamera>;

@@ -6,9 +6,9 @@ export function PreviewCamera() {
     <PerspectiveCamera
       makeDefault
       fov={PREVIEW_CAMERA.fov}
-      position={PREVIEW_CAMERA.position}
-      near={0.1}
-      far={100}
+      near={0.05}
+      far={200}
+      position={[1.35, 0.95, 1.35]}
     />
   );
 }
