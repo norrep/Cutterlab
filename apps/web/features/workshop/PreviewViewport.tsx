@@ -1,31 +1,33 @@
 "use client";
 
-import { useState } from "react";
-import { MockTool3dVisual } from "@/features/home/demo-pipeline-media";
+import dynamic from "next/dynamic";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { cn } from "@/lib/cn";
 import { ds } from "@/lib/ds";
+import { usePreviewCamera } from "@/features/workshop/preview/usePreviewCamera";
+
+const PreviewScene = dynamic(
+  () =>
+    import("@/features/workshop/preview/PreviewScene").then((mod) => mod.PreviewScene),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full min-h-[320px] w-full items-center justify-center bg-background">
+        <div
+          className="h-8 w-8 animate-pulse rounded-full bg-accent-lime/20"
+          aria-hidden
+        />
+      </div>
+    ),
+  },
+);
 
 interface PreviewViewportProps {
   hasDrawing: boolean;
 }
 
 export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
-  const [rotation, setRotation] = useState(0);
-  const [zoom, setZoom] = useState(1);
-
-  function handleRotate() {
-    setRotation((value) => (value + 45) % 360);
-  }
-
-  function handleZoomIn() {
-    setZoom((value) => Math.min(value + 0.15, 1.6));
-  }
-
-  function handleReset() {
-    setRotation(0);
-    setZoom(1);
-  }
+  const { controlsRef, rotate, zoomIn, reset } = usePreviewCamera();
 
   return (
     <SurfaceCard
@@ -38,22 +40,9 @@ export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
           <div
             data-preview-live="preview3d"
             data-preview-r3f-slot="true"
-            className="relative flex flex-1 items-center justify-center overflow-hidden"
+            className="relative flex min-h-[320px] flex-1 overflow-hidden"
           >
-            <div
-              className="relative flex h-full w-full items-center justify-center px-4 py-10 md:px-8 md:py-14"
-              style={{
-                transform: `scale(${zoom})`,
-                transition: "transform 200ms ease",
-              }}
-            >
-              <div
-                className="h-[min(52vh,560px)] w-full max-w-4xl transition-transform duration-500 ease-out [&>div>div.absolute]:hidden [&_svg]:!h-full [&_svg]:!max-h-none [&_svg]:!max-w-none [&_svg]:w-full"
-                style={{ transform: `rotateY(${rotation}deg)` }}
-              >
-                <MockTool3dVisual />
-              </div>
-            </div>
+            <PreviewScene controlsRef={controlsRef} />
           </div>
         ) : (
           <div
@@ -75,13 +64,13 @@ export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
         {hasDrawing ? (
           <div
             data-component="preview-controls"
-            className="absolute bottom-5 left-1/2 flex -translate-x-1/2 gap-2 rounded-full border border-border bg-surface/95 p-1.5 shadow-elevated backdrop-blur-sm"
+            className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 gap-2 rounded-full border border-border bg-surface/95 p-1.5 shadow-elevated backdrop-blur-sm"
           >
             {(
               [
-                { id: "rotate", label: "Pivoter", onClick: handleRotate },
-                { id: "zoom", label: "Zoom", onClick: handleZoomIn },
-                { id: "reset", label: "Réinitialiser", onClick: handleReset },
+                { id: "rotate", label: "Pivoter", onClick: rotate },
+                { id: "zoom", label: "Zoom", onClick: zoomIn },
+                { id: "reset", label: "Réinitialiser", onClick: reset },
               ] as const
             ).map((control) => (
               <button

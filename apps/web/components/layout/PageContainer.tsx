@@ -1,4 +1,4 @@
-import type { ElementType, ReactNode } from "react";
+import { createElement, type ElementType, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { ds } from "@/lib/ds";
 
@@ -14,5 +14,5 @@ export function PageContainer({
   className = "",
   as: Component = "div",
 }: PageContainerProps) {
-  return <Component className={cn(ds.pageContainer, className)}>{children}</Component>;
+  return createElement(Component, { className: cn(ds.pageContainer, className) }, children);
 }
