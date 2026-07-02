@@ -13,13 +13,10 @@ interface PreviewViewportProps {
 }
 
 export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
-  const [preview, setPreview] = useState<PreviewAssetView | null>(null);
+  const [manifest, setManifest] = useState<PreviewAssetView | null>(null);
 
   useEffect(() => {
-    if (!hasDrawing) {
-      setPreview(null);
-      return;
-    }
+    if (!hasDrawing) return;
 
     let cancelled = false;
 
@@ -30,17 +27,19 @@ export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
         }
         return response.json() as Promise<PreviewAssetView>;
       })
-      .then((manifest) => {
-        if (!cancelled) setPreview(manifest);
+      .then((data) => {
+        if (!cancelled) setManifest(data);
       })
       .catch(() => {
-        if (!cancelled) setPreview(null);
+        if (!cancelled) setManifest(null);
       });
 
     return () => {
       cancelled = true;
     };
   }, [hasDrawing]);
+
+  const preview = hasDrawing ? manifest : null;
 
   return (
     <SurfaceCard

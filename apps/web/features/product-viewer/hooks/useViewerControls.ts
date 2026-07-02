@@ -10,53 +10,68 @@ import { VIEWER_INTERACTION } from "@/features/product-viewer/config/viewer-conf
 import { useViewerStore } from "@/features/product-viewer/state/viewer-store";
 
 export function useViewerControls() {
-  const store = useViewerStore();
+  const {
+    motionCancelRef,
+    modelRotationTargetRad: modelRotationTargetRadRef,
+    modelRotationRad: modelRotationRadRef,
+    controlsRef,
+    homeFrameRef,
+    modelGroupRef,
+  } = useViewerStore();
 
   const cancelMotion = useCallback(() => {
-    store.motionCancelRef.current?.();
-    store.motionCancelRef.current = null;
-  }, [store]);
+    motionCancelRef.current?.();
+    motionCancelRef.current = null;
+  }, [motionCancelRef]);
 
   const rotate = useCallback(() => {
     cancelMotion();
-    store.modelRotationTargetRad.current += THREE.MathUtils.degToRad(
+    modelRotationTargetRadRef.current += THREE.MathUtils.degToRad(
       VIEWER_INTERACTION.rotateStepDeg,
     );
-  }, [cancelMotion, store]);
+  }, [cancelMotion, modelRotationTargetRadRef]);
 
   const zoomIn = useCallback(() => {
-    const controls = store.controlsRef.current;
+    const controls = controlsRef.current;
     if (!controls) return;
 
     cancelMotion();
     const distance = controls.object.position.distanceTo(controls.target);
-    const minDistance = store.homeFrameRef.current?.minDistance ?? 0.4;
+    const minDistance = homeFrameRef.current?.minDistance ?? 0.4;
     const next = Math.max(minDistance, distance * VIEWER_INTERACTION.zoomFactor);
 
-    store.motionCancelRef.current = animateCameraDistance(controls, next, {
+    motionCancelRef.current = animateCameraDistance(controls, next, {
       durationMs: VIEWER_INTERACTION.zoomDurationMs,
     });
-  }, [cancelMotion, store]);
+  }, [cancelMotion, controlsRef, homeFrameRef, motionCancelRef]);
 
   const reset = useCallback(() => {
-    const controls = store.controlsRef.current;
-    const home = store.homeFrameRef.current;
+    const controls = controlsRef.current;
+    const home = homeFrameRef.current;
     if (!controls || !home) return;
 
     cancelMotion();
-    store.modelRotationTargetRad.current = 0;
-    store.modelRotationRad.current = 0;
-    if (store.modelGroupRef.current) {
-      store.modelGroupRef.current.rotation.y = 0;
+    modelRotationTargetRadRef.current = 0;
+    modelRotationRadRef.current = 0;
+    if (modelGroupRef.current) {
+      modelGroupRef.current.rotation.y = 0;
     }
 
-    store.motionCancelRef.current = animateCameraRig(
+    motionCancelRef.current = animateCameraRig(
       controls,
       home.position.clone(),
       home.target.clone(),
       { durationMs: VIEWER_INTERACTION.resetDurationMs },
     );
-  }, [cancelMotion, store]);
+  }, [
+    cancelMotion,
+    controlsRef,
+    homeFrameRef,
+    modelGroupRef,
+    modelRotationRadRef,
+    modelRotationTargetRadRef,
+    motionCancelRef,
+  ]);
 
   return { rotate, zoomIn, reset };
 }
