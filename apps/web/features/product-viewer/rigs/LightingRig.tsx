@@ -1,11 +1,11 @@
-import { VIEWER_LIGHTING } from "@/features/product-viewer/config/viewer-config";
+"use client";
 
-/**
- * Éclairage studio photographique — key chaude latérale, fill légère, rim discrète.
- * Réglages dans viewer-config.ts → VIEWER_LIGHTING.
- */
+import { useRenderPreset } from "@/features/product-viewer/state/render-preset-context";
+
+/** Studio hero — key marquée, fill minimale, rim et top pour volume et arêtes. */
 export function LightingRig() {
-  const { ambient, key, fill, rim, hemisphere } = VIEWER_LIGHTING;
+  const { lighting } = useRenderPreset();
+  const { ambient, key, fill, rim, top, hemisphere } = lighting;
 
   return (
     <>
@@ -27,6 +27,12 @@ export function LightingRig() {
         position={[...rim.position]}
         intensity={rim.intensity}
         color={rim.color}
+      />
+
+      <directionalLight
+        position={[...top.position]}
+        intensity={top.intensity}
+        color={top.color}
       />
 
       <hemisphereLight

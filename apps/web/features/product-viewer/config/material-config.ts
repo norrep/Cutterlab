@@ -1,36 +1,31 @@
 import * as THREE from "three";
+import type { HeroMaterialPreset } from "@/features/product-viewer/config/render-presets";
+import { HERO_RENDER_PRESET } from "@/features/product-viewer/config/render-presets";
 
-/**
- * Identité visuelle du ProductViewer — modifier ce fichier pour changer tout le rendu.
- * PLA premium : ivoire chaud, mat satiné, légère profondeur sans brillance.
- */
-export const PRODUCT_MATERIAL = {
-  color: "#f8f0e3",
-  roughness: 0.62,
-  metalness: 0,
-  emissive: "#fff4e8",
-  emissiveIntensity: 0.016,
-  curvatureAo: 0.14,
-  edgeWarmth: 0.038,
-  roughnessVariation: 0.06,
-} as const;
+/** @deprecated Utiliser le preset hero via createProductMaterial(preset.material). */
+export const PRODUCT_MATERIAL = HERO_RENDER_PRESET.material;
 
-const SHADER_CACHE_KEY = "product-viewer-pla-v1";
+const SHADER_CACHE_KEY = "product-viewer-hero-pla-v1";
 
-export function createProductMaterial(): THREE.MeshStandardMaterial {
+export function createProductMaterial(
+  config: HeroMaterialPreset = HERO_RENDER_PRESET.material,
+): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
-    color: PRODUCT_MATERIAL.color,
-    roughness: PRODUCT_MATERIAL.roughness,
-    metalness: PRODUCT_MATERIAL.metalness,
-    emissive: PRODUCT_MATERIAL.emissive,
-    emissiveIntensity: PRODUCT_MATERIAL.emissiveIntensity,
+    color: config.color,
+    roughness: config.roughness,
+    metalness: config.metalness,
+    emissive: config.emissive,
+    emissiveIntensity: config.emissiveIntensity,
     flatShading: false,
   });
 
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uCurvatureAo = { value: PRODUCT_MATERIAL.curvatureAo };
-    shader.uniforms.uEdgeWarmth = { value: PRODUCT_MATERIAL.edgeWarmth };
-    shader.uniforms.uRoughnessVar = { value: PRODUCT_MATERIAL.roughnessVariation };
+    shader.uniforms.uCurvatureAo = { value: config.curvatureAo };
+    shader.uniforms.uEdgeWarmth = { value: config.edgeWarmth };
+    shader.uniforms.uEdgeCatch = { value: config.edgeCatch };
+    shader.uniforms.uSpecularBoost = { value: config.specularBoost };
+    shader.uniforms.uRoughnessVar = { value: config.roughnessVariation };
+    shader.uniforms.uCavityDarken = { value: config.cavityDarken };
 
     shader.vertexShader = `
       varying vec3 vPlaWorldNormal;
@@ -46,7 +41,10 @@ export function createProductMaterial(): THREE.MeshStandardMaterial {
     shader.fragmentShader = `
       uniform float uCurvatureAo;
       uniform float uEdgeWarmth;
+      uniform float uEdgeCatch;
+      uniform float uSpecularBoost;
       uniform float uRoughnessVar;
+      uniform float uCavityDarken;
       varying vec3 vPlaWorldNormal;
       varying vec3 vPlaWorldPos;
       ${shader.fragmentShader}
@@ -54,15 +52,17 @@ export function createProductMaterial(): THREE.MeshStandardMaterial {
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        float _plaGrain = fract(sin(dot(vPlaWorldPos * 80.0, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
-        roughnessFactor = clamp(roughnessFactor + (_plaGrain - 0.5) * uRoughnessVar, 0.52, 0.72);`,
+        float _plaGrain = fract(sin(dot(vPlaWorldPos * 72.0, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+        roughnessFactor = clamp(roughnessFactor + (_plaGrain - 0.5) * uRoughnessVar, 0.28, 0.52);`,
       )
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
         float _plaCurv = length(fwidth(normal));
-        float _plaAo = 1.0 - clamp(_plaCurv * 3.8, 0.0, 1.0) * uCurvatureAo;
-        _plaAo *= 1.0 - max(0.0, dot(normalize(vPlaWorldNormal), vec3(0.0, 1.0, 0.0))) * 0.06 * uCurvatureAo;`,
+        float _plaAo = 1.0 - clamp(_plaCurv * 5.2, 0.0, 1.0) * uCurvatureAo;
+        float _plaUp = max(0.0, dot(normalize(vPlaWorldNormal), vec3(0.0, 1.0, 0.0)));
+        _plaAo *= 1.0 - _plaUp * 0.07 * uCurvatureAo;
+        _plaAo = mix(1.0 - uCavityDarken, 1.0, _plaAo);`,
       )
       .replace(
         "#include <lights_fragment_begin>",
@@ -72,8 +72,16 @@ export function createProductMaterial(): THREE.MeshStandardMaterial {
       .replace(
         "#include <opaque_fragment>",
         `#include <opaque_fragment>
-        float _plaEdge = pow(1.0 - abs(normalize(vPlaWorldNormal).y), 2.2);
-        gl_FragColor.rgb += vec3(0.035, 0.022, 0.008) * _plaEdge * uEdgeWarmth;`,
+        vec3 _plaN = normalize(vPlaWorldNormal);
+        vec3 _plaV = normalize(cameraPosition - vPlaWorldPos);
+        float _plaNdv = max(dot(_plaN, _plaV), 0.0);
+        float _plaFresnel = pow(1.0 - _plaNdv, 2.6);
+        float _plaEdge = pow(1.0 - abs(_plaN.y), 1.6);
+        float _plaSpec = pow(_plaNdv, 14.0);
+        gl_FragColor.rgb += vec3(0.16, 0.1, 0.045) * _plaFresnel * uEdgeCatch;
+        gl_FragColor.rgb += vec3(0.07, 0.05, 0.025) * _plaSpec * uSpecularBoost;
+        gl_FragColor.rgb += vec3(0.062, 0.04, 0.016) * _plaEdge * uEdgeWarmth;
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 1.07, _plaUp * 0.22);`,
       );
   };
 

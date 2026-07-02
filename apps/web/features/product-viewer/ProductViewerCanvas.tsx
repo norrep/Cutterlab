@@ -10,11 +10,8 @@ import { ModelRotation } from "@/features/product-viewer/rigs/ModelRotation";
 import { OrbitController } from "@/features/product-viewer/rigs/OrbitController";
 import { ShadowRig } from "@/features/product-viewer/rigs/ShadowRig";
 import { ProductModel } from "@/features/product-viewer/model/ProductModel";
-import {
-  VIEWER_BACKGROUND,
-  VIEWER_CAMERA,
-  VIEWER_PRESENTATION,
-} from "@/features/product-viewer/config/viewer-config";
+import { VIEWER_CAMERA } from "@/features/product-viewer/config/viewer-config";
+import { useRenderPreset } from "@/features/product-viewer/state/render-preset-context";
 
 import type { CameraHints } from "@/features/product-viewer/types/preview-asset";
 
@@ -26,6 +23,7 @@ interface ProductViewerCanvasProps {
 
 export function ProductViewerCanvas({ modelUrl, cameraHints, onFramed }: ProductViewerCanvasProps) {
   const [modelVersion, setModelVersion] = useState(0);
+  const preset = useRenderPreset();
 
   const handleModelReady = useCallback(() => {
     setModelVersion((v) => v + 1);
@@ -40,7 +38,7 @@ export function ProductViewerCanvas({ modelUrl, cameraHints, onFramed }: Product
         alpha: true,
         powerPreference: "high-performance",
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: VIEWER_PRESENTATION.toneMappingExposure,
+        toneMappingExposure: preset.toneMappingExposure,
       }}
       style={{
         width: "100%",
@@ -49,7 +47,7 @@ export function ProductViewerCanvas({ modelUrl, cameraHints, onFramed }: Product
         background: "transparent",
       }}
       onCreated={({ gl }) => {
-        gl.setClearColor(VIEWER_BACKGROUND, 0);
+        gl.setClearColor(preset.canvasClearColor, 0);
       }}
     >
       <PerspectiveCamera makeDefault fov={VIEWER_CAMERA.fov} near={0.05} far={200} />
