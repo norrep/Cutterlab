@@ -40,6 +40,10 @@
       "nodeName": "cutting_edge",
       "faceCount": 1272
     },
+    "cutting_zone": {
+      "nodeName": "cutting_zone",
+      "faceCount": 1272
+    },
     "handle": {
       "nodeName": "handle",
       "faceCount": 1608
@@ -54,12 +58,12 @@
     },
     "product": {
       "nodeName": "product",
-      "faceCount": 2904
+      "faceCount": 4176
     }
   },
   "metrics": {
-    "faceCount": 2904,
-    "fileSizeBytes": 107068,
+    "faceCount": 4176,
+    "fileSizeBytes": 168636,
     "engineVersion": "cutterlab-preview-asset-1"
   },
   "cameraHints": {

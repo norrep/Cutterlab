@@ -1,13 +1,16 @@
 import {
+  easeInOutSine,
   easeInQuint,
   easeOutCubic,
   easeOutQuint,
+  HERO_MOMENT_DROP_HANG_FRACTION,
   HERO_MOMENT_FLIGHT_ROTATION,
   HERO_MOMENT_HANDLE_ASCENT_START,
   HERO_MOMENT_LIFT_ASCENT_START,
   HERO_MOMENT_LIFT_Y,
   HERO_MOMENT_RIB_ASCENT_START,
   HERO_MOMENT_RIB_STAGGER,
+  HERO_MOMENT_ROTATION_GESTURE_START,
   HERO_MOMENT_TIMING,
 } from "@/features/workshop/hero-moment/hero-moment-config";
 import type { HeroMomentPhase, HeroMomentState } from "@/features/workshop/hero-moment/hero-moment-types";
@@ -17,9 +20,8 @@ const FLIGHT = HERO_MOMENT_FLIGHT_ROTATION;
 const DEG = Math.PI / 180;
 const pitchPeak = FLIGHT.pitchPeakDeg * DEG;
 const yawPeak = FLIGHT.yawPeakDeg * DEG;
-const rollPeak = FLIGHT.rollPeakDeg * DEG;
-const suspendWobble = FLIGHT.suspendWobbleDeg * DEG;
-const dropNoseDown = FLIGHT.dropNoseDownDeg * DEG;
+const dropPitchForward = FLIGHT.dropPitchForwardDeg * DEG;
+const HALF_PI = Math.PI / 2;
 
 function phaseAt(elapsedMs: number): HeroMomentPhase {
   if (elapsedMs < T.detectedContour) return "detectedContour";
@@ -57,44 +59,82 @@ function liftEase(elapsedMs: number): number {
   return easeOutQuint((p - HERO_MOMENT_LIFT_ASCENT_START) / (1 - HERO_MOMENT_LIFT_ASCENT_START));
 }
 
+/**
+ * Progression rotation 0–1 — ease-in-out sinusoïdal.
+ * Une seule courbe, dérivée nulle au départ et à l'arrivée.
+ */
+function rotationSmoothT(elapsedMs: number): number {
+  if (elapsedMs <= T.pause) return 0;
+  if (elapsedMs >= T.extrude) return 1;
+  const p = segmentProgress(elapsedMs, T.pause, T.extrude);
+  if (p <= HERO_MOMENT_ROTATION_GESTURE_START) return 0;
+  return easeInOutSine(
+    (p - HERO_MOMENT_ROTATION_GESTURE_START) / (1 - HERO_MOMENT_ROTATION_GESTURE_START),
+  );
+}
+
+/** Arc couplé pitch + yaw — même paramètre sin (quart de cercle, C1). */
+function flightArcWeight(u: number): number {
+  return Math.sin(Math.min(1, Math.max(0, u)) * HALF_PI);
+}
+
+/** Progression normalisée de la chute (0 = sommet, 1 = contact). */
+function dropProgress(elapsedMs: number): number {
+  if (elapsedMs <= T.suspend) return 0;
+  if (elapsedMs >= T.drop) return 1;
+  return segmentProgress(elapsedMs, T.suspend, T.drop);
+}
+
+/**
+ * Courbe de chute — accroche au sommet puis accélération forte (easeInQuint).
+ * Donne l'impression d'un objet lourd qui lâche pris.
+ */
+function dropEase(p: number): number {
+  const hang = HERO_MOMENT_DROP_HANG_FRACTION;
+  if (p <= hang) return 0;
+  const fall = (p - hang) / (1 - hang);
+  return easeInQuint(fall);
+}
+
+/**
+ * Arc fluide unique — pitch et yaw synchronisés, pose stable au sommet,
+ * retour miroir sinusoïdal à la chute.
+ */
 function computeFlightRotation(
   t: number,
-  lift: number,
 ): Pick<HeroMomentState, "flightRotationX" | "flightRotationY" | "flightRotationZ"> {
-  if (t < T.pause) {
-    return { flightRotationX: 0, flightRotationY: 0, flightRotationZ: 0 };
-  }
+  const zero = { flightRotationX: 0, flightRotationY: 0, flightRotationZ: 0 };
+  if (t < T.pause) return zero;
 
   if (t >= T.pause && t < T.extrude) {
-    const rotP = easeOutCubic(lift);
+    const arc = flightArcWeight(rotationSmoothT(t));
     return {
-      flightRotationX: pitchPeak * rotP,
-      flightRotationY: yawPeak * rotP,
-      flightRotationZ: rollPeak * Math.sin(lift * Math.PI),
+      flightRotationX: pitchPeak * arc,
+      flightRotationY: yawPeak * arc,
+      flightRotationZ: 0,
     };
   }
 
   if (t >= T.extrude && t < T.suspend) {
-    const suspendP = segmentProgress(t, T.extrude, T.suspend);
-    const wobble = Math.sin(suspendP * Math.PI * 2.8) * suspendWobble;
     return {
-      flightRotationX: pitchPeak + wobble,
-      flightRotationY: yawPeak + Math.cos(suspendP * Math.PI * 2.1) * suspendWobble * 0.55,
-      flightRotationZ: Math.sin(suspendP * Math.PI * 3.4) * rollPeak * 0.45,
+      flightRotationX: pitchPeak,
+      flightRotationY: yawPeak,
+      flightRotationZ: 0,
     };
   }
 
   if (t >= T.suspend && t < T.drop) {
-    const dropP = easeInQuint(segmentProgress(t, T.suspend, T.drop));
-    const noseDown = Math.sin(dropP * Math.PI) * dropNoseDown;
+    const dropE = dropEase(dropProgress(t));
+    const arc = flightArcWeight(easeInOutSine(1 - dropE));
+    const gravityPitch = Math.sin(dropE * Math.PI) * dropPitchForward;
     return {
-      flightRotationX: pitchPeak * (1 - dropP) + noseDown * (1 - dropP),
-      flightRotationY: yawPeak * (1 - dropP),
-      flightRotationZ: rollPeak * (1 - dropP) * Math.sin(dropP * Math.PI),
+      flightRotationX: pitchPeak * arc + gravityPitch,
+      flightRotationY: yawPeak * arc,
+      flightRotationZ: 0,
     };
   }
 
-  return { flightRotationX: 0, flightRotationY: 0, flightRotationZ: 0 };
+  return zero;
 }
 
 const idleEnabled: HeroMomentState = {
@@ -147,11 +187,10 @@ export function computeHeroMomentState(
   } else if (t >= T.extrude && t < T.suspend) {
     liftY = HERO_MOMENT_LIFT_Y;
   } else if (t >= T.suspend && t < T.drop) {
-    const dropP = easeInQuint(segmentProgress(t, T.suspend, T.drop));
-    liftY = HERO_MOMENT_LIFT_Y * (1 - dropP);
+    liftY = HERO_MOMENT_LIFT_Y * (1 - dropEase(dropProgress(t)));
   }
 
-  const flightRotation = computeFlightRotation(t, lift);
+  const flightRotation = computeFlightRotation(t);
 
   const showDetectedContour = t < T.contact;
   const contourStrokeOnly = t < T.extrude;
@@ -199,7 +238,7 @@ export function computeHeroMomentState(
       phaseProgress = segmentProgress(t, T.extrude, T.suspend);
       break;
     case "drop":
-      phaseProgress = easeInQuint(segmentProgress(t, T.suspend, T.drop));
+      phaseProgress = dropEase(dropProgress(t));
       break;
     case "contact":
       phaseProgress = segmentProgress(t, T.drop, T.contact);

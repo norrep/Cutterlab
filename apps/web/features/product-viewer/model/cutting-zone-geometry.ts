@@ -29,8 +29,137 @@ export function cuttingZoneHeightInModelUnits(geometry: THREE.BufferGeometry): n
   return Math.min(height * 0.1, height * 0.35);
 }
 
-function appendTriangle(positions: number[], a: Vec3, b: Vec3, c: Vec3): void {
-  positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+function isAbove(v: Vec3, thresholdY: number): boolean {
+  return v[1] >= thresholdY;
+}
+
+function intersectEdge(a: Vec3, b: Vec3, thresholdY: number): Vec3 {
+  const dy = b[1] - a[1];
+  if (Math.abs(dy) < 1e-9) return [a[0], thresholdY, a[2]];
+  const t = (thresholdY - a[1]) / dy;
+  return [
+    a[0] + t * (b[0] - a[0]),
+    thresholdY,
+    a[2] + t * (b[2] - a[2]),
+  ];
+}
+
+function clipTriangleAtY(
+  a: Vec3,
+  b: Vec3,
+  c: Vec3,
+  thresholdY: number,
+): { zone: Vec3[][]; body: Vec3[][] } {
+  const aboveA = isAbove(a, thresholdY);
+  const aboveB = isAbove(b, thresholdY);
+  const aboveC = isAbove(c, thresholdY);
+  const count = Number(aboveA) + Number(aboveB) + Number(aboveC);
+
+  if (count === 3) return { zone: [[a, b, c]], body: [] };
+  if (count === 0) return { zone: [], body: [[a, b, c]] };
+
+  const verts: Vec3[] = [a, b, c];
+  const flags = [aboveA, aboveB, aboveC];
+
+  if (count === 2) {
+    const hi: Vec3[] = [];
+    const lo: Vec3[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      if (flags[i]) hi.push(verts[i]);
+      else lo.push(verts[i]);
+    }
+    const p1 = intersectEdge(hi[0], lo[0], thresholdY);
+    const p2 = intersectEdge(hi[1], lo[0], thresholdY);
+    return {
+      zone: [
+        [hi[0], hi[1], p1],
+        [hi[1], p2, p1],
+      ],
+      body: [[lo[0], p1, p2]],
+    };
+  }
+
+  const hi = verts[flags.findIndex((f) => f)]!;
+  const lo: Vec3[] = [];
+  for (let i = 0; i < 3; i += 1) {
+    if (!flags[i]) lo.push(verts[i]);
+  }
+  const p1 = intersectEdge(hi, lo[0], thresholdY);
+  const p2 = intersectEdge(hi, lo[1], thresholdY);
+  return {
+    zone: [[hi, p1, p2]],
+    body: [
+      [lo[0], lo[1], p2],
+      [lo[0], p2, p1],
+    ],
+  };
+}
+
+function appendTriangle(positions: number[], tri: Vec3[]): void {
+  for (const v of tri) {
+    positions.push(v[0], v[1], v[2]);
+  }
+}
+
+function edgeKeyXZ(a: Vec3, b: Vec3): string {
+  const pa = `${a[0].toFixed(6)},${a[2].toFixed(6)}`;
+  const pb = `${b[0].toFixed(6)},${b[2].toFixed(6)}`;
+  return pa < pb ? `${pa}|${pb}` : `${pb}|${pa}`;
+}
+
+function atY(v: Vec3, y: number): Vec3 {
+  return [v[0], y, v[2]];
+}
+
+/** Face de coupe plate → bandeau 1 mm (face + parois + base). */
+function extrudeFlatCapToBand(capPositions: number[], zoneHeight: number): number[] {
+  if (capPositions.length < 9 || zoneHeight <= 0) return capPositions;
+
+  let topY = -Infinity;
+  for (let i = 1; i < capPositions.length; i += 3) {
+    topY = Math.max(topY, capPositions[i]);
+  }
+  const bottomY = topY - zoneHeight;
+  const out: number[] = [];
+  const edgeCount = new Map<string, [Vec3, Vec3]>();
+
+  for (let i = 0; i < capPositions.length; i += 9) {
+    const a: Vec3 = [capPositions[i], topY, capPositions[i + 2]];
+    const b: Vec3 = [capPositions[i + 3], topY, capPositions[i + 5]];
+    const c: Vec3 = [capPositions[i + 6], topY, capPositions[i + 8]];
+
+    appendTriangle(out, [a, b, c]);
+
+    for (const [p, q] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as [Vec3, Vec3][]) {
+      const key = edgeKeyXZ(p, q);
+      if (edgeCount.has(key)) edgeCount.delete(key);
+      else edgeCount.set(key, [p, q]);
+    }
+  }
+
+  for (const [a, b] of edgeCount.values()) {
+    const aBot = atY(a, bottomY);
+    const bBot = atY(b, bottomY);
+    appendTriangle(out, [a, b, bBot]);
+    appendTriangle(out, [a, bBot, aBot]);
+  }
+
+  return out;
+}
+
+function isFlatHorizontalCap(positions: number[], epsilon = 1e-5): boolean {
+  if (positions.length < 9) return false;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 1; i < positions.length; i += 3) {
+    minY = Math.min(minY, positions[i]);
+    maxY = Math.max(maxY, positions[i]);
+  }
+  return maxY - minY < epsilon;
 }
 
 function buildTriangleSoup(positions: number[]): THREE.BufferGeometry | null {
@@ -45,8 +174,7 @@ function buildTriangleSoup(positions: number[]): THREE.BufferGeometry | null {
 }
 
 /**
- * Bandeau vert = triangles entièrement dans le dernier mm (pas de clip au plan).
- * Préserve les parois fines — évite les trous des triangles clippés.
+ * Bandeau vert ~1 mm — clip + extrusion de la face de coupe si le GLB n'a que le cap.
  */
 export function splitCuttingZoneGeometries(
   source: THREE.BufferGeometry,
@@ -79,17 +207,23 @@ export function splitCuttingZoneGeometries(
     const maxY = Math.max(a[1], b[1], c[1]);
 
     if (minY >= thresholdY) {
-      appendTriangle(zonePositions, a, b, c);
+      appendTriangle(zonePositions, [a, b, c]);
     } else if (maxY < thresholdY) {
-      appendTriangle(bodyPositions, a, b, c);
+      appendTriangle(bodyPositions, [a, b, c]);
     } else {
-      // Triangle à cheval : corps (parois continues), pas de clip.
-      appendTriangle(bodyPositions, a, b, c);
+      const { zone, body } = clipTriangleAtY(a, b, c, thresholdY);
+      for (const tri of zone) appendTriangle(zonePositions, tri);
+      for (const tri of body) appendTriangle(bodyPositions, tri);
     }
   }
 
+  let zonePositionsFinal = zonePositions;
+  if (isFlatHorizontalCap(zonePositions)) {
+    zonePositionsFinal = extrudeFlatCapToBand(zonePositions, zoneHeight);
+  }
+
   const bodyGeom = buildTriangleSoup(bodyPositions) ?? source.clone();
-  const zone = buildTriangleSoup(zonePositions);
+  const zone = buildTriangleSoup(zonePositionsFinal);
   bodyGeom.userData.cuttingProfileBox = box.clone();
 
   geometry.dispose();

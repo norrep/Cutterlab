@@ -333,13 +333,131 @@ def chord_through_center(polygon, angle_deg):
 # Construction des pieces
 # ---------------------------------------------------------------------------
 
+# Hauteur du bandeau de coupe (vert) en mm — région GLB séparée pour le Hero Moment.
+CUTTING_ZONE_HEIGHT_MM = 1.0
+
+
+def _wall_total_height(params: CutterParams) -> float:
+    overlap_z = HANDLE_Z_OVERLAP_MM
+    return max(rim_z_start(params) - overlap_z, params.base_height)
+
+
 def build_wall(outer, params: CutterParams, blade_thickness: float | None = None):
     """Paroi fine creuse : pied + zone de coupe (s'arrête sous la poignée)."""
-    overlap_z = HANDLE_Z_OVERLAP_MM
-    total_h = max(rim_z_start(params) - overlap_z, params.base_height)
+    total_h = _wall_total_height(params)
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
     ring = make_ring(outer, blade)
     return extrude_shape(ring, total_h, z_offset=0.0)
+
+
+def cutting_zone_height(params: CutterParams) -> float:
+    return min(CUTTING_ZONE_HEIGHT_MM, _wall_total_height(params) * 0.5)
+
+
+def _clip_triangle_at_z(
+    a: np.ndarray,
+    b: np.ndarray,
+    c: np.ndarray,
+    threshold_z: float,
+) -> tuple[list[tuple[np.ndarray, np.ndarray, np.ndarray]], list[tuple[np.ndarray, np.ndarray, np.ndarray]]]:
+    """Clip un triangle à un plan z = threshold (partie haute / basse)."""
+    verts = (a, b, c)
+    above = [float(v[2]) >= threshold_z for v in verts]
+    count = sum(above)
+
+    if count == 3:
+        return [(a, b, c)], []
+    if count == 0:
+        return [], [(a, b, c)]
+
+    def intersect(p: np.ndarray, q: np.ndarray) -> np.ndarray:
+        dz = float(q[2] - p[2])
+        if abs(dz) < 1e-12:
+            return np.array([p[0], p[1], threshold_z], dtype=float)
+        t = (threshold_z - float(p[2])) / dz
+        return p + t * (q - p)
+
+    if count == 2:
+        hi = [verts[i] for i in range(3) if above[i]]
+        lo = [verts[i] for i in range(3) if not above[i]][0]
+        p1 = intersect(hi[0], lo)
+        p2 = intersect(hi[1], lo)
+        return [(hi[0], hi[1], p1), (hi[1], p2, p1)], [(lo, p1, p2)]
+
+    hi = verts[above.index(True)]
+    lo = [verts[i] for i in range(3) if not above[i]]
+    p1 = intersect(hi, lo[0])
+    p2 = intersect(hi, lo[1])
+    return [(hi, p1, p2)], [(lo[0], lo[1], p2), (lo[0], p2, p1)]
+
+
+def _mesh_from_triangle_soup(triangles: list[tuple[np.ndarray, np.ndarray, np.ndarray]]) -> trimesh.Trimesh:
+    if not triangles:
+        return trimesh.Trimesh()
+    vertices: list[np.ndarray] = []
+    faces: list[list[int]] = []
+    index: dict[tuple[float, float, float], int] = {}
+
+    def key(v: np.ndarray) -> tuple[float, float, float]:
+        return (round(float(v[0]), 6), round(float(v[1]), 6), round(float(v[2]), 6))
+
+    for tri in triangles:
+        face: list[int] = []
+        for v in tri:
+            k = key(v)
+            if k not in index:
+                index[k] = len(vertices)
+                vertices.append(v)
+            face.append(index[k])
+        faces.append(face)
+
+    mesh = trimesh.Trimesh(vertices=np.asarray(vertices, dtype=float), faces=np.asarray(faces, dtype=int))
+    mesh.fix_normals()
+    return mesh
+
+
+def split_prepared_wall_at_cutting_zone(
+    wall: trimesh.Trimesh,
+    zone_height_mm: float | None = None,
+) -> tuple[trimesh.Trimesh, trimesh.Trimesh]:
+    """Sépare corps et bandeau sur la paroi preview (clip au plan z, tranchant en z max)."""
+    if wall.is_empty:
+        raise ValueError("Paroi preview vide.")
+
+    zone_h = zone_height_mm if zone_height_mm is not None else CUTTING_ZONE_HEIGHT_MM
+    z_max = float(wall.bounds[1][2])
+    threshold = z_max - zone_h
+
+    body_tris: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+    zone_tris: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+    for face in wall.faces:
+        a, b, c = wall.vertices[face[0]], wall.vertices[face[1]], wall.vertices[face[2]]
+        zone_part, body_part = _clip_triangle_at_z(a, b, c, threshold)
+        zone_tris.extend(zone_part)
+        body_tris.extend(body_part)
+
+    body = _mesh_from_triangle_soup(body_tris)
+    zone = _mesh_from_triangle_soup(zone_tris)
+    if body.is_empty or zone.is_empty:
+        raise ValueError("Clip zone de coupe preview — mesh vide.")
+    return body, zone
+
+
+def build_wall_presentation_parts(
+    outer,
+    params: CutterParams,
+    frame_origin: tuple[float, float, float],
+    blade_thickness: float | None = None,
+    *,
+    prepare_for_preview,
+) -> tuple[trimesh.Trimesh, trimesh.Trimesh]:
+    """Paroi preview complète → clip z max : corps blanc + bandeau vert 1 mm."""
+    wall_full = prepare_for_preview(
+        flip_for_printing(build_wall(outer, params, blade_thickness), params),
+        frame_origin,
+        simplify=False,
+    )
+    return split_prepared_wall_at_cutting_zone(wall_full, cutting_zone_height(params))
 
 
 def build_handle(

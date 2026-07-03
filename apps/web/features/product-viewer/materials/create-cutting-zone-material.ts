@@ -8,10 +8,18 @@ import {
 
 const CUTTING_ZONE_MATERIAL_CONFIG: HeroPlaMaterialConfig = {
   ...HERO_PLA_MATERIAL_CONFIG,
-  emissiveIntensity: 0.16,
+  emissiveIntensity: 0.22,
 };
 
 /** Matériau vert Cutterlab — zone de coupe (dernier mm de la lame). */
 export function createCuttingZoneMaterial(): THREE.MeshStandardMaterial {
-  return createHeroPlaMaterial(VIEWER_CUTTING_ZONE_COLOR, CUTTING_ZONE_MATERIAL_CONFIG);
+  const material = createHeroPlaMaterial(
+    VIEWER_CUTTING_ZONE_COLOR,
+    CUTTING_ZONE_MATERIAL_CONFIG,
+  );
+  material.side = THREE.DoubleSide;
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -0.75;
+  material.polygonOffsetUnits = -0.75;
+  return material;
 }

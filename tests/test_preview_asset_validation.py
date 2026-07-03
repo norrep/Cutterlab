@@ -36,8 +36,11 @@ def _load_manifest() -> dict:
 
 def _load_glb_mesh() -> trimesh.Trimesh:
     assert GLB_PATH.is_file(), f"GLB manquant : {GLB_PATH}"
-    loaded = trimesh.load(GLB_PATH, force="mesh")
+    loaded = trimesh.load(GLB_PATH, force="scene")
     if isinstance(loaded, trimesh.Scene):
+        product = loaded.geometry.get("product")
+        if isinstance(product, trimesh.Trimesh):
+            return product
         meshes = [g for g in loaded.geometry.values() if isinstance(g, trimesh.Trimesh)]
         assert meshes, "GLB sans mesh"
         return trimesh.util.concatenate(meshes)
@@ -118,6 +121,15 @@ def test_manifest_bounds_coherent_with_glb() -> None:
 def test_manifest_model_url_points_to_glb() -> None:
     manifest = _load_manifest()
     assert manifest["modelUrl"].endswith(".glb")
+
+
+def test_manifest_has_hero_geometry_regions() -> None:
+    manifest = _load_manifest()
+    regions = manifest.get("geometryRegions")
+    assert regions, "geometryRegions manquant dans le manifest"
+    for name in ("cutting_edge", "cutting_zone", "handle", "product"):
+        assert name in regions, f"région GLB manquante : {name}"
+        assert regions[name]["faceCount"] > 0
 
 
 if __name__ == "__main__":

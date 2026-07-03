@@ -43,6 +43,6 @@ cd apps/web && npm run capture:hero-moment-storyboard
 
 ## Statut
 
-**Narration à valider** — pas de code animation avant accord sur ces 12 frames.
+**Animation 4C.1 implémentée** — voir journal technique [`PREVIEW_HERO_JOURNAL.md`](PREVIEW_HERO_JOURNAL.md).
 
-Spec narrative : [`SPRINT_4B_HERO_MOMENT.md`](../SPRINT_4B_HERO_MOMENT.md)
+Storyboard narratif (12 frames fixes) : [`SPRINT_4B_HERO_MOMENT.md`](../SPRINT_4B_HERO_MOMENT.md)

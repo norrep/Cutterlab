@@ -10,17 +10,18 @@
 | **4C.2** | Atelier Reveal — grille + cotes + infos | Planifié |
 | **4C.3** | Orbit utilisateur + polish | Planifié |
 
-## 4C.1 — Hero Moment (~2 s)
+## 4C.1 — Hero Moment (~3,2 s) — **validé preview**
 
-| Étape | Timing | Détail |
-|-------|--------|--------|
-| Contour détecté (trait) | 0–500 ms | Cutterlab — pas le dessin brut |
-| Pause | 500–650 ms | Respiration sur le contour |
-| Extrusion depuis le contour | 650–1200 ms | Parois montent, trait reste lisible |
-| Suspension | 1180–1520 ms | En l'air — inertie (~340 ms) |
-| Chute | 1520–1860 ms | easeInCubic — poids (~340 ms) |
-| Languette | 1940 ms | Jump cut |
-| Fin | 2000 ms | Orbit |
+| Étape | Timing (ms) | Détail |
+|-------|-------------|--------|
+| Contour détecté (trait) | 0–550 | Cutterlab — pas le dessin brut |
+| Pause | 550–780 | Respiration sur le contour |
+| Extrusion + envol + accessoires | 780–2200 | Montée unifiée (`easeOutQuint`) |
+| Suspension | 2200–2520 | Sommet — rotation stable |
+| Chute | 2520–3120 | Accroche + `easeInQuint` |
+| Fin / orbit | 3260 | Interaction libre |
+
+**Journal détaillé (décisions, bandeau vert, rotation)** : [`hero-moment/PREVIEW_HERO_JOURNAL.md`](hero-moment/PREVIEW_HERO_JOURNAL.md)
 
 ### Code
 

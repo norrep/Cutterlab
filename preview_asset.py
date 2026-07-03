@@ -64,13 +64,13 @@ def build_hero_presentation_regions(
     Découpe présentation Hero Moment — sans regénérer les renforts.
 
     - ``ribs`` : extraits du mesh assemblé (``assemble_cutter``) via split.
-    - ``cutting_edge`` / ``handle`` : coques main séparées pour l'animation (build_wall / build_handle).
+    - ``cutting_edge`` / ``cutting_zone`` / ``handle`` : coques séparées pour l'animation.
     """
     from brand_badge import attach_cutter_handle_badge
     from cutter_engine import (
         HANDLE_Z_OVERLAP_MM,
         build_handle,
-        build_wall,
+        build_wall_presentation_parts,
         flip_for_printing,
         rim_z_start,
     )
@@ -84,7 +84,12 @@ def build_hero_presentation_regions(
     split_parts = preview.split(only_watertight=False)
     rib_parts = [part for part in split_parts if _is_preview_rib(part)]
 
-    wall = flip_for_printing(build_wall(main, params), params)
+    wall_body, cutting_zone = build_wall_presentation_parts(
+        main,
+        params,
+        frame_origin,
+        prepare_for_preview=prepare_for_preview,
+    )
     handle = build_handle(main, params)
     handle_z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
     handle_z_top = rim_z_start(params) + params.rim_height
@@ -98,7 +103,8 @@ def build_hero_presentation_regions(
     handle = flip_for_printing(handle, params)
 
     regions: dict[str, trimesh.Trimesh | None] = {
-        "cutting_edge": wall,
+        "cutting_edge": wall_body,
+        "cutting_zone": cutting_zone,
         "handle": handle,
     }
     for index, part in enumerate(rib_parts):
@@ -110,7 +116,7 @@ def build_hero_presentation_regions(
 def _concat_prepared_product(prepared: dict[str, trimesh.Trimesh]) -> trimesh.Trimesh:
     """Produit manipulable = concat des régions Hero (même géométrie que l'animation au repos)."""
     parts: list[trimesh.Trimesh] = []
-    for key in ("cutting_edge", "handle"):
+    for key in ("cutting_edge", "cutting_zone", "handle"):
         if key in prepared:
             parts.append(prepared[key])
     for key in sorted(k for k in prepared if k.startswith("rib_")):
@@ -138,6 +144,9 @@ def build_preview_asset_from_regions(
             continue
         if name.startswith("rib_"):
             # Déjà en espace preview (split du mesh assemblé).
+            prepared[name] = mesh.copy()
+        elif name in ("cutting_edge", "cutting_zone"):
+            # Déjà préparés (flip + frame_origin + split) dans build_wall_presentation_parts.
             prepared[name] = mesh.copy()
         elif name == "product":
             prepared[name] = mesh.copy()

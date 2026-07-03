@@ -12,11 +12,11 @@ export const HERO_MOMENT_TIMING = {
   /** Pause au sommet */
   suspend: 2520,
   /** Contact au sol */
-  drop: 3050,
+  drop: 3120,
   /** Jump cut → languette */
-  contact: 3180,
+  contact: 3240,
   /** Fin — orbit autorisée */
-  endPause: 3200,
+  endPause: 3260,
 } as const;
 
 /**
@@ -33,7 +33,7 @@ export const HERO_MOMENT_CONTOUR_POINTS =
   "100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74";
 
 /** Hauteur max de l'envol (unités viewer normalisées). */
-export const HERO_MOMENT_LIFT_Y = 0.082;
+export const HERO_MOMENT_LIFT_Y = 0.16;
 
 /**
  * L'envol vertical démarre après le début de l'extrusion (fraction de la montée).
@@ -41,16 +41,24 @@ export const HERO_MOMENT_LIFT_Y = 0.082;
  */
 export const HERO_MOMENT_LIFT_ASCENT_START = 0.18;
 
-/** Inclinaisons à l'apex — effet décollage / chute (degrés). */
+/**
+ * Rotation — début du geste (fraction linéaire après pause).
+ * Arc sinusoïdal unique (pitch + yaw couplés).
+ */
+export const HERO_MOMENT_ROTATION_GESTURE_START = 0.32;
+
+/** Rotation envol — arc unique vers la caméra (degrés). */
 export const HERO_MOMENT_FLIGHT_ROTATION = {
-  pitchPeakDeg: -14,
-  yawPeakDeg: 9,
-  rollPeakDeg: 5,
-  /** Oscillation légère en suspension (degrés). */
-  suspendWobbleDeg: 1.8,
-  /** Piqué bref en chute (degrés). */
-  dropNoseDownDeg: 6,
+  pitchPeakDeg: 11,
+  yawPeakDeg: 13,
+  dropPitchForwardDeg: -5,
 } as const;
+
+/**
+ * Fraction initiale de la chute sans mouvement — le cutter « accroche » au sommet
+ * avant de lâcher pris.
+ */
+export const HERO_MOMENT_DROP_HANG_FRACTION = 0.14;
 
 /**
  * Poignée — début dans la montée unifiée (fraction après pause).
@@ -62,9 +70,6 @@ export const HERO_MOMENT_HANDLE_ASCENT_START = 0.22;
  */
 export const HERO_MOMENT_RIB_ASCENT_START = 0.52;
 
-/** @deprecated Préférer HERO_MOMENT_HANDLE_ASCENT_START / HERO_MOMENT_RIB_ASCENT_START. */
-export const HERO_MOMENT_ACCESSORY_ASCENT_START = HERO_MOMENT_HANDLE_ASCENT_START;
-
 /** Décalage entre renforts (fraction du ease global). */
 export const HERO_MOMENT_RIB_STAGGER = 0.22;
 
@@ -73,9 +78,6 @@ export const HERO_MOMENT_CUTTERLAB_LIME = VIEWER_CUTTING_ZONE_COLOR;
 
 /** Rayon du tube mesh qui matérialise l'arête (espace modèle normalisé). */
 export const HERO_MOMENT_EDGE_TUBE_RADIUS = 0.0024;
-
-/** @deprecated Line2 — préférer HERO_MOMENT_EDGE_TUBE_RADIUS. */
-export const HERO_MOMENT_CONTOUR_LINE_WIDTH = 3.6;
 
 export function easeOutCubic(t: number): number {
   const c = Math.min(1, Math.max(0, t));
@@ -99,14 +101,8 @@ export function easeInQuint(t: number): number {
   return c ** 5;
 }
 
-/** @deprecated Préférer easeOutQuint. */
-export function easeOutQuart(t: number): number {
+/** Sinusoïdal — arc rotation (dérivée nulle aux extrémités). */
+export function easeInOutSine(t: number): number {
   const c = Math.min(1, Math.max(0, t));
-  return 1 - (1 - c) ** 4;
-}
-
-/** @deprecated Préférer easeInQuint. */
-export function easeInQuart(t: number): number {
-  const c = Math.min(1, Math.max(0, t));
-  return c ** 4;
+  return -(Math.cos(Math.PI * c) - 1) / 2;
 }

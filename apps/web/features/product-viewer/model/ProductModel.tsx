@@ -58,31 +58,40 @@ function RegionMesh({
 /** Lame — corps PLA + bandeau supérieur vert (zone de coupe ~1 mm). */
 function CuttingEdgeMesh({
   geometry,
+  zoneGeometry,
   bodyMaterial,
   zoneMaterial,
   name = "ProductModelCuttingEdge",
 }: {
   geometry: THREE.BufferGeometry;
+  zoneGeometry?: THREE.BufferGeometry;
   bodyMaterial: THREE.Material;
   zoneMaterial: THREE.Material;
   name?: string;
 }) {
-  const split = useMemo(() => splitCuttingZoneGeometries(geometry), [geometry]);
+  const split = useMemo(
+    () => (zoneGeometry ? null : splitCuttingZoneGeometries(geometry)),
+    [geometry, zoneGeometry],
+  );
+
+  const bodyGeom = zoneGeometry ? geometry : split!.geometry;
+  const zoneGeom = zoneGeometry ?? split!.zone;
 
   return (
     <>
       <mesh
-        geometry={split.geometry}
+        geometry={bodyGeom}
         material={bodyMaterial}
         name={name}
         castShadow
         receiveShadow={false}
       />
-      {split.zone ? (
+      {zoneGeom ? (
         <mesh
-          geometry={split.zone}
+          geometry={zoneGeom}
           material={zoneMaterial}
           name={`${name}CuttingZone`}
+          renderOrder={2}
           castShadow
           receiveShadow={false}
         />
@@ -152,6 +161,7 @@ function GlbMesh({ url, onReady }: MeshProps) {
         <group name="ProductModelCuttingScale">
           <CuttingEdgeMesh
             geometry={regionGeometries.cutting_edge}
+            zoneGeometry={regionGeometries.cutting_zone}
             bodyMaterial={material}
             zoneMaterial={zoneMaterial}
           />

@@ -82,6 +82,7 @@ export const HERO_MOMENT_RIB_PREFIX = "rib_";
 
 export interface NormalizedGlbRegions {
   cutting_edge: THREE.BufferGeometry;
+  cutting_zone?: THREE.BufferGeometry;
   handle?: THREE.BufferGeometry;
   ribs: THREE.BufferGeometry[];
   product?: THREE.BufferGeometry;
@@ -94,6 +95,7 @@ function isRibNodeName(name: string): boolean {
 /** Extrait les géométries nommées du GLB (transform monde bakee). */
 export function extractGlbRegionGeometries(root: THREE.Object3D): Partial<NormalizedGlbRegions> {
   const cutting_edge: THREE.BufferGeometry[] = [];
+  const cutting_zone: THREE.BufferGeometry[] = [];
   const handle: THREE.BufferGeometry[] = [];
   const ribs: THREE.BufferGeometry[] = [];
   const product: THREE.BufferGeometry[] = [];
@@ -106,6 +108,8 @@ export function extractGlbRegionGeometries(root: THREE.Object3D): Partial<Normal
 
     if (child.name === "cutting_edge") {
       cutting_edge.push(geometry);
+    } else if (child.name === "cutting_zone") {
+      cutting_zone.push(geometry);
     } else if (child.name === "handle") {
       handle.push(geometry);
     } else if (child.name === "product") {
@@ -117,6 +121,7 @@ export function extractGlbRegionGeometries(root: THREE.Object3D): Partial<Normal
 
   const result: Partial<NormalizedGlbRegions> = {};
   if (cutting_edge[0]) result.cutting_edge = cutting_edge[0];
+  if (cutting_zone[0]) result.cutting_zone = cutting_zone[0];
   if (handle[0]) result.handle = handle[0];
   if (ribs.length > 0) result.ribs = ribs;
   if (product[0]) result.product = product[0];
@@ -143,6 +148,12 @@ export function normalizeGlbRegionGeometries(
   const entries: { key: string; geometry: THREE.BufferGeometry }[] = [
     { key: "cutting_edge", geometry: prepareGlbSourceGeometry(raw.cutting_edge) },
   ];
+  if (raw.cutting_zone) {
+    entries.push({
+      key: "cutting_zone",
+      geometry: prepareGlbSourceGeometry(raw.cutting_zone),
+    });
+  }
   if (raw.handle) {
     entries.push({ key: "handle", geometry: prepareGlbSourceGeometry(raw.handle) });
   }
@@ -200,6 +211,17 @@ export function normalizeGlbRegionGeometries(
 
   if (raw.handle) {
     result.handle = entries.find((e) => e.key === "handle")!.geometry;
+  }
+
+  const zoneEntry = entries.find((e) => e.key === "cutting_zone");
+  if (zoneEntry) {
+    result.cutting_zone = zoneEntry.geometry;
+    const profileBox = new THREE.Box3();
+    result.cutting_edge.computeBoundingBox();
+    zoneEntry.geometry.computeBoundingBox();
+    if (result.cutting_edge.boundingBox) profileBox.union(result.cutting_edge.boundingBox);
+    if (zoneEntry.geometry.boundingBox) profileBox.union(zoneEntry.geometry.boundingBox);
+    result.cutting_edge.userData.cuttingProfileBox = profileBox;
   }
 
   const productEntry = entries.find((e) => e.key === "product");

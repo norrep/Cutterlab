@@ -1,0 +1,167 @@
+# Journal — Preview Hero & Hero Moment (Sprint 4C.1)
+
+> Compte-rendu des itérations sur `/workshop` depuis le Preview Asset GLB jusqu’à la cinématique validée.  
+> **Référence commit de sauvegarde** : voir le commit `feat(workshop): hero preview — cutting zone GLB, animation polish` sur `next-frontend-migration`.
+
+## Contexte
+
+Objectif : faire vivre le **Hero Moment** (« La ligne se dresse ») dans l’atelier web, avec un cutter 3D crédible — lame blanche, **bandeau vert 1 mm** au tranchant, extrusion, envol, chute — **sans modifier le Hero Renderer global** (matériau, lumière, shaders, caméra figée).
+
+Base de départ utile : commit `3ca133a` (`feat(workshop): ship Hero Moment cinematic reveal at /workshop`).
+
+---
+
+## Architecture finale
+
+```
+/workshop
+└── PreviewViewport (heroMoment)
+    ├── ProductViewer (GLB sample-cutter.glb)
+    │   ├── cutting_edge  → mesh blanc
+    │   ├── cutting_zone  → mesh vert #c5ef00 (~1 mm)
+    │   ├── handle, rib_* → accessoires animés
+    │   └── ProductModelRoot ← liftY + rotation (HeroMomentRig)
+    └── HeroMomentOverlay
+        ├── HeroMomentContourLine (contour 2D détecté)
+        └── HeroMomentRig (extrusion scaleY, poignée, renforts)
+```
+
+**Pipeline asset (Python → GLB)**
+
+```
+assemble_cutter → build_hero_presentation_regions()
+  ├── build_wall_presentation_parts()  → cutting_edge + cutting_zone
+  ├── build_handle + badge
+  └── ribs (split mesh assemblé)
+→ build_preview_asset_from_regions() → sample-cutter.glb + manifest
+```
+
+---
+
+## Décisions majeures et pourquoi
+
+### 1. Preview Asset multi-régions GLB
+
+**Décision** : exporter `cutting_edge`, `cutting_zone`, `handle`, `rib_*`, `product` comme nœuds nommés dans un seul GLB.
+
+**Pourquoi** : l’animation Hero Moment a besoin de séparer lame / poignée / renforts (extrusion, apparition décalée). Un mesh monolithique ne permet pas de piloter ces parties indépendamment.
+
+**Fichiers** : `preview_asset.py`, `normalize-geometry.ts`, `ProductModel.tsx`, ADR-017/018.
+
+---
+
+### 2. Bandeau vert 1 mm — région GLB, pas split runtime
+
+**Problème rencontré** : plusieurs tentatives de **découpe runtime** du mesh lame (`cutting-zone-geometry.ts`) — clip triangles, extrusion du cap plat, classification par hauteur Y. Résultats : maillage « éclaté », vert seulement sur la face de coupe, ou bandeau au **pied** de la pièce.
+
+**Cause racine** :
+- Le mesh source `build_wall()` est une extrusion continue ; le cap supérieur du GLB est **plat** (pas de parois de bandeau dans une seule région découpée naïvement).
+- `flip_for_printing()` appliqué **séparément** sur body/zone déplace le bandeau 1 mm au mauvais bout (pivot calculé sur la hauteur totale cutter, pas sur chaque morceau).
+
+**Décision retenue** :
+1. Construire la paroi complète → `flip_for_printing` → `prepare_mesh_for_preview` (espace preview, tranchant en **z max**).
+2. **Clipper les triangles** au plan `z = z_max − 1 mm` (`split_prepared_wall_at_cutting_zone` dans `cutter_engine.py`).
+3. Exporter **`cutting_edge`** (corps) et **`cutting_zone`** (bandeau) comme deux régions GLB.
+4. Côté viewer : si `cutting_zone` est présent → **deux meshes**, matériaux distincts ; **pas** de `splitCuttingZoneGeometries` sur le GLB hero.
+5. Conserver `splitCuttingZoneGeometries` **uniquement** en fallback STL / GLB legacy mono-mesh.
+
+**Pourquoi ce choix** : topologie correcte (parois verticales du bandeau), alignement lame/zone garanti, pas de heuristique fragile à chaque chargement.
+
+---
+
+### 3. Animation — montée unifiée, envol, chute lourde
+
+**Décision** : une seule courbe `easeOutQuint` pour extrusion (`extrudeT`) et synchronisation accessoires ; envol vertical (`liftY`) démarre à 18 % de la montée ; poignée à 22 %, renforts à 52 % avec montée verticale depuis `minY` (`hero-moment-rib-grow.ts`).
+
+**Chute** : accroche au sommet (`DROP_HANG_FRACTION = 0.14`) puis `easeInQuint` — impression de poids.
+
+**Timings actuels (~3,26 s)** :
+
+| Phase | ms | Effet |
+|-------|-----|--------|
+| Contour détecté | 0–550 | Trait Cutterlab seul |
+| Pause | 550–780 | Respiration |
+| Extrusion + envol + accessoires | 780–2200 | Montée unifiée |
+| Suspension | 2200–2520 | Sommet |
+| Chute | 2520–3120 | Retour sol |
+| Contact / fin | 3120–3260 | Orbit libre |
+
+**Paramètres clés** : `HERO_MOMENT_LIFT_Y = 0.16`.
+
+---
+
+### 4. Rotation — itérations → arc sinusoïdal unique
+
+| Tentative | Problème |
+|-----------|----------|
+| Pitch + yaw simultanés, pitch négatif | Inclinaison vers le fond, pas vers l’utilisateur |
+| Phases « tranche d’abord » (yaw puis pitch) | Saccades, manque de fluidité |
+| Twist montée + respiration au sommet | Micro-accroche perceptible |
+| **Arc lazy (final)** | **Une courbe `easeInOutSine` + `sin(u·π/2)` couplée pitch/yaw** |
+
+**Décision finale** :
+- Début rotation à **32 %** de la montée (après extrusion/envol visibles).
+- Pitch **+11°**, yaw **+13°** — même paramètre d’arc → dérivée continue, pas de cassure entre axes.
+- Sommet **stable** (pas de respiration).
+- Chute : retour miroir sinusoïdal + piqué gravitaire léger (−5°).
+
+**Pourquoi** : une seule courbe avec dérivée nulle aux extrémités = geste premium type After Effects, sans à-coups de phases découpées.
+
+---
+
+### 5. Contraintes respectées
+
+- Hero Renderer global **non modifié** (preset hero, caméra, matériau produit).
+- Toute la mise en scène passe par `HeroMomentRig` (root `liftY` / `rotation`) et les régions GLB.
+- Sample régénéré via `python scripts/generate_preview_sample.py`.
+
+---
+
+## Fichiers clés
+
+| Zone | Fichiers |
+|------|----------|
+| Config animation | `apps/web/features/workshop/hero-moment/hero-moment-config.ts` |
+| État dérivé | `compute-hero-moment-state.ts` |
+| Rig Three.js | `HeroMomentRig.tsx`, `hero-moment-rib-grow.ts` |
+| Viewer GLB | `ProductModel.tsx`, `normalize-geometry.ts` |
+| Zone verte fallback STL | `cutting-zone-geometry.ts`, `create-cutting-zone-material.ts` |
+| Export Python | `cutter_engine.py` (`build_wall_presentation_parts`), `preview_asset.py` |
+| Asset | `apps/web/public/preview/sample-cutter.glb` |
+| Tests | `tests/test_preview_asset_validation.py` |
+
+---
+
+## Régénérer l’asset
+
+```bash
+python scripts/generate_preview_sample.py
+pytest tests/test_preview_asset_validation.py -q
+```
+
+Manifest attendu : `geometryRegions.cutting_zone` présent, ~1312 faces par moitié de lame (corps + bandeau).
+
+---
+
+## Code conservé volontairement
+
+- **`splitCuttingZoneGeometries`** (TS) : fallback STL / GLB sans région `cutting_zone`.
+- **`build_wall()`** intact pour la fabrication ; la présentation hero utilise le clip preview, pas une seconde géométrie de fabrication.
+
+## Code retiré lors du nettoyage final
+
+- `apps/web/scripts/debug-cutting-zone.mjs` — script de diagnostic one-shot.
+- `build_wall_body`, `build_cutting_zone`, `split_wall_cutting_zone` (Python) — approches intermédiaires abandonnées.
+- Constantes `@deprecated` de rotation par phases dans `hero-moment-config.ts`.
+
+---
+
+## Suite possible (4C.2+)
+
+- Atelier Reveal : grille, cotes, infos matière.
+- Orbit utilisateur post-`endPause` (déjà câblé via `interactionEnabled`).
+- Variante rotation « vitrine 3/4 » (yaw seul) si A/B test souhaité.
+
+---
+
+*Storyboard narratif* : [`storyboard-12-frames.html`](storyboard-12-frames.html) · Spec sprint : [`SPRINT_4C_HERO_MOMENT_ATELIER.md`](../SPRINT_4C_HERO_MOMENT_ATELIER.md)
