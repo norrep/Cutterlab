@@ -48,8 +48,8 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 - [x] **Sprint 1** — Initialisation du monorepo
 - [x] **Sprint 2** — Home
 - [x] **Sprint 3** — Atelier (layout & panneaux)
-- [ ] **Sprint 4** — Preview 3D (placeholder) — *prochain*
-- [ ] **Sprint 5** — Gallery & finition Phase 1
+- [x] **Sprint 4** — Preview 3D product rendering (R3F studio, STL Python, interactions, cadrage silhouette)
+- [ ] **Sprint 5** — Gallery & finition Phase 1 — *prochain*
 
 ### Phase 2 — API & persistance
 
@@ -88,7 +88,7 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 
 ## Dernière mise à jour
 
-Sprint 3 figé — grille unifiée (`PageContainer`), annotations manuscrites retirées, Home et Atelier alignés. Prochain : Sprint 4 (Preview 3D R3F).
+Sprint 4 validé — visualisation produit Atelier (studio PLA, cadrage silhouette, interactions fluides, palette Home). Prochain : Sprint 5 (Gallery & finition Phase 1).
 
 ---
 

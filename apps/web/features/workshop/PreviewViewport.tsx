@@ -1,45 +1,63 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ProductViewer } from "@/features/product-viewer";
+import { ViewerErrorBoundary } from "@/features/product-viewer/ViewerErrorBoundary";
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
 import { VIEWER_SURFACE_GRADIENT } from "@/features/product-viewer/config/viewer-config";
+import {
+  isPublicPreviewUrl,
+  WORKSHOP_SAMPLE_PREVIEW,
+} from "@/features/workshop/workshop-preview-fixture";
 
-const WORKSHOP_PREVIEW_MANIFEST_URL = "/preview/sample-cutter.preview.json";
+import type { UseCaseId } from "@/features/workshop/workshop-types";
+import { materialProfileForUseCase } from "@/features/workshop/use-case-material-profile";
 
 interface PreviewViewportProps {
   hasDrawing: boolean;
+  useCase?: UseCaseId | null;
 }
 
-export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
-  const [manifest, setManifest] = useState<PreviewAssetView | null>(null);
+type PreviewLoadState =
+  | { status: "idle" }
+  | { status: "ready"; preview: PreviewAssetView }
+  | { status: "error"; message: string };
 
-  useEffect(() => {
-    if (!hasDrawing) return;
+function PreviewUnavailable({ message }: { message: string }) {
+  return (
+    <div
+      data-preview-unavailable
+      className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center"
+    >
+      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-foreground/15 text-lg text-foreground/40">
+        !
+      </span>
+      <p className="text-sm font-medium text-foreground/70">Aperçu 3D indisponible</p>
+      <p className="max-w-xs text-xs text-foreground/45">{message}</p>
+    </div>
+  );
+}
 
-    let cancelled = false;
+function validatePreviewManifest(data: PreviewAssetView): string | null {
+  if (!data.modelUrl) return "Le manifest preview ne contient pas de modelUrl.";
+  if (!isPublicPreviewUrl(data.modelUrl)) {
+    return "URL de modèle invalide — attendu /preview/…";
+  }
+  return null;
+}
 
-    fetch(WORKSHOP_PREVIEW_MANIFEST_URL)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Manifest preview introuvable (${response.status})`);
-        }
-        return response.json() as Promise<PreviewAssetView>;
-      })
-      .then((data) => {
-        if (!cancelled) setManifest(data);
-      })
-      .catch(() => {
-        if (!cancelled) setManifest(null);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+export function PreviewViewport({ hasDrawing, useCase }: PreviewViewportProps) {
+  const loadState = useMemo((): PreviewLoadState => {
+    if (!hasDrawing) return { status: "idle" };
+    const validationError = validatePreviewManifest(WORKSHOP_SAMPLE_PREVIEW);
+    if (validationError) return { status: "error", message: validationError };
+    return { status: "ready", preview: WORKSHOP_SAMPLE_PREVIEW };
   }, [hasDrawing]);
 
-  const preview = hasDrawing ? manifest : null;
+  const viewerFallback = (
+    <PreviewUnavailable message="Impossible de charger le modèle 3D. Regénérez les assets preview ou réessayez." />
+  );
 
   return (
     <SurfaceCard
@@ -48,19 +66,7 @@ export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
       className="flex min-h-[380px] flex-col overflow-hidden md:min-h-[420px] lg:min-h-0 lg:aspect-[5/4] xl:aspect-[3/2]"
     >
       <div className="relative flex flex-1 flex-col" style={{ background: VIEWER_SURFACE_GRADIENT }}>
-        {hasDrawing && preview ? (
-          <ProductViewer preview={preview} className="h-full" />
-        ) : hasDrawing ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-            <div
-              className="h-7 w-7 animate-pulse rounded-full bg-accent-lime/20"
-              aria-hidden
-            />
-            <p className="text-xs font-medium text-foreground/50">
-              Préparation de l&apos;aperçu…
-            </p>
-          </div>
-        ) : (
+        {loadState.status === "idle" ? (
           <div
             data-preview-placeholder
             className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center"
@@ -73,6 +79,17 @@ export function PreviewViewport({ hasDrawing }: PreviewViewportProps) {
               Importez un dessin depuis l&apos;accueil pour voir la preview de votre outil.
             </p>
           </div>
+        ) : loadState.status === "ready" ? (
+          <ViewerErrorBoundary fallback={viewerFallback}>
+            <ProductViewer
+              preview={loadState.preview}
+              materialProfile={useCase ? materialProfileForUseCase(useCase) : undefined}
+              heroMoment
+              className="h-full"
+            />
+          </ViewerErrorBoundary>
+        ) : (
+          <PreviewUnavailable message={loadState.message} />
         )}
       </div>
     </SurfaceCard>

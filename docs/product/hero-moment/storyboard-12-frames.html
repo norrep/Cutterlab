@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hero Moment — Storyboard · La ligne se dresse</title>
+  <style>
+    :root {
+      --paper: #e6e2d8;
+      --paper-shadow: #d4cfc4;
+      --studio: linear-gradient(168deg, #f0ece6 0%, #e4e0da 48%, #d8d4ce 100%);
+      --ink: #1a1917;
+      --muted: #6b6760;
+      --frame-border: #2a2926;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #121110;
+      color: #f6f4f0;
+      padding: 2rem 1.5rem 3rem;
+    }
+
+    header {
+      max-width: 1100px;
+      margin: 0 auto 2rem;
+    }
+
+    header .label {
+      font-size: 0.65rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #9ab84a;
+      margin-bottom: 0.4rem;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin-top: 0.5rem;
+      font-size: 0.82rem;
+      color: #9a9690;
+      max-width: 640px;
+      line-height: 1.5;
+    }
+
+    .storyboard {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.1rem;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1000px) { .storyboard { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .storyboard { grid-template-columns: repeat(2, 1fr); } }
+
+    figure {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .panel {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 2px solid var(--frame-border);
+      background: var(--paper);
+    }
+
+    .panel .meta-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 8px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+      background: linear-gradient(to bottom, rgba(255,255,255,0.72), transparent);
+    }
+
+    .panel .meta-top .tc {
+      font-weight: 500;
+      opacity: 0.65;
+    }
+
+    .stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Fonds */
+    .bg-paper { background: var(--paper); }
+    .bg-paper::before {
+      content: "";
+      position: absolute;
+      inset: 8% 10%;
+      border: 1px solid var(--paper-shadow);
+      border-radius: 1px;
+      pointer-events: none;
+    }
+    .bg-blend {
+      background: linear-gradient(168deg, var(--paper) 0%, #eceae6 40%, #e8e6e2 100%);
+    }
+    .bg-studio { background: var(--studio); }
+
+    /* Étoile 2D SVG */
+    .star-2d {
+      width: 38%;
+      height: auto;
+      position: relative;
+      z-index: 5;
+    }
+
+    .star-2d svg { width: 100%; height: auto; display: block; }
+
+    /* Étoile 3D photo */
+    .star-3d {
+      position: absolute;
+      width: 72%;
+      height: 72%;
+      object-fit: contain;
+      object-position: center 54%;
+      pointer-events: none;
+    }
+
+    .star-outline {
+      position: absolute;
+      width: 38%;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .star-outline svg { width: 100%; display: block; }
+
+    /* Frames individuelles */
+    .f01 .star-2d { width: 34%; opacity: 0.92; }
+
+    .f02 .star-2d { width: 36%; }
+    .f02 .bg-blend { opacity: 1; }
+
+    .f03 .star-2d { width: 28%; }
+    .f03 .bg-blend { background: #eceae6; }
+
+    .f04 .star-outline { width: 36%; }
+    .f04 .star-outline path { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+
+    .f05 .star-outline { width: 36%; }
+    .f05 .star-outline path { fill: none; stroke: var(--ink); stroke-width: 2.4; }
+    .f05 .star-3d { opacity: 0.12; clip-path: inset(78% 0 0 0); filter: saturate(0); }
+
+    .f06 .star-outline { width: 36%; opacity: 0.85; }
+    .f06 .star-outline path { fill: none; stroke: var(--ink); stroke-width: 2; }
+    .f06 .star-3d { opacity: 0.35; clip-path: inset(58% 0 0 0); filter: saturate(0.2); }
+
+    .f07 .star-outline { width: 36%; opacity: 0.55; }
+    .f07 .star-outline path { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+    .f07 .star-3d { opacity: 0.55; clip-path: inset(38% 0 0 0); filter: saturate(0.35); }
+
+    .f08 .star-outline { width: 36%; opacity: 0.3; }
+    .f08 .star-outline path { fill: none; stroke: var(--ink); stroke-width: 1.2; }
+    .f08 .star-3d { opacity: 0.72; clip-path: inset(18% 0 0 0); filter: saturate(0.5); }
+
+    .f09 .star-3d { opacity: 0.38; filter: saturate(0.15) brightness(1.08); }
+    .f09 .star-outline { width: 36%; opacity: 0.7; }
+    .f09 .star-outline path { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+
+    .f10 .star-3d { opacity: 0.95; filter: saturate(0.05) brightness(1.1); }
+
+    .f11 .star-3d { opacity: 1; filter: saturate(0.05) brightness(1.08); }
+    .f11 .shadow {
+      position: absolute;
+      bottom: 16%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44%;
+      height: 7%;
+      background: radial-gradient(ellipse, rgba(0,0,0,0.11), transparent 68%);
+      z-index: 2;
+    }
+
+    .f12 .star-3d.body { opacity: 0.32; filter: saturate(0.15) brightness(1.05); }
+    .f12 .star-3d.edge {
+      opacity: 1;
+      filter: contrast(2) brightness(1.3) saturate(0.1);
+      mask-image: linear-gradient(168deg, #000 6%, #000 24%, transparent 44%);
+      -webkit-mask-image: linear-gradient(168deg, #000 6%, #000 24%, transparent 44%);
+    }
+    .f12 .shadow {
+      position: absolute;
+      bottom: 15%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 46%;
+      height: 8%;
+      background: radial-gradient(ellipse, rgba(0,0,0,0.13), transparent 70%);
+    }
+
+    figcaption {
+      padding: 0 2px;
+    }
+
+    figcaption .beat {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #e8e6e2;
+    }
+
+    figcaption .note {
+      font-size: 0.65rem;
+      line-height: 1.4;
+      color: #7a7670;
+      margin-top: 0.15rem;
+    }
+
+    footer {
+      max-width: 1100px;
+      margin: 2rem auto 0;
+      font-size: 0.68rem;
+      color: #5a5854;
+      line-height: 1.55;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="label">Sprint 4B — Hero Moment · storyboard fixe</p>
+    <h1>La ligne se dresse — 12 frames</h1>
+    <p>
+      Narration validée avant code. Même étoile · même cadre · le dessin ne bouge jamais.
+      Durée totale cible ~1,1 s — ici figé frame par frame, comme un film.
+    </p>
+  </header>
+
+  <div class="storyboard">
+
+    <!-- 01 -->
+    <figure data-frame="01">
+      <div class="panel f01">
+        <div class="meta-top"><span>01</span><span class="tc">0 ms</span></div>
+        <div class="stage bg-paper">
+          <div class="star-2d">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon fill="#1a1917" points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Import</p>
+        <p class="note">Le dessin arrive — papier, trait noir, familiarité.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 02 -->
+    <figure data-frame="02">
+      <div class="panel f02">
+        <div class="meta-top"><span>02</span><span class="tc">80 ms</span></div>
+        <div class="stage bg-blend">
+          <div class="star-2d">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon fill="#1a1917" points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Continuité</p>
+        <p class="note">Le papier s'efface — le trait reste exactement au même endroit.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 03 -->
+    <figure data-frame="03">
+      <div class="panel f03">
+        <div class="meta-top"><span>03</span><span class="tc">200 ms</span></div>
+        <div class="stage bg-blend">
+          <div class="star-2d">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon fill="#1a1917" points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Respiration</p>
+        <p class="note">Pause Apple — une frame de calme avant la transformation.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 04 -->
+    <figure data-frame="04">
+      <div class="panel f04">
+        <div class="meta-top"><span>04</span><span class="tc">280 ms</span></div>
+        <div class="stage bg-studio">
+          <div class="star-outline">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Contour seul</p>
+        <p class="note">Le corps disparaît — seul le tracé utilisateur existe.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 05 -->
+    <figure data-frame="05">
+      <div class="panel f05">
+        <div class="meta-top"><span>05</span><span class="tc">380 ms</span></div>
+        <div class="stage bg-studio">
+          <img class="star-3d" src="assets/base-test-star.png" alt="" />
+          <div class="star-outline">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Premier souffle</p>
+        <p class="note">Un point du tracé prend de l'épaisseur — la métaphore commence.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 06 -->
+    <figure data-frame="06">
+      <div class="panel f06">
+        <div class="meta-top"><span>06</span><span class="tc">480 ms</span></div>
+        <div class="stage bg-studio">
+          <img class="star-3d" src="assets/base-test-star.png" alt="" />
+          <div class="star-outline">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">La ligne se dresse I</p>
+        <p class="note">Les parois montent le long du tracé — extrusion calme.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 07 -->
+    <figure data-frame="07">
+      <div class="panel f07">
+        <div class="meta-top"><span>07</span><span class="tc">580 ms</span></div>
+        <div class="stage bg-studio">
+          <img class="star-3d" src="assets/base-test-star.png" alt="" />
+          <div class="star-outline">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">La ligne se dresse II</p>
+        <p class="note">Mi-hauteur — on lit encore le dessin et la naissance du volume.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 08 -->
+    <figure data-frame="08">
+      <div class="panel f08">
+        <div class="meta-top"><span>08</span><span class="tc">680 ms</span></div>
+        <div class="stage bg-studio">
+          <img class="star-3d" src="assets/base-test-star.png" alt="" />
+          <div class="star-outline">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">La ligne se dresse III</p>
+        <p class="note">Volume presque complet — le contour guide encore le regard.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 09 -->
+    <figure data-frame="09">
+      <div class="panel f09">
+        <div class="meta-top"><span>09</span><span class="tc">780 ms</span></div>
+        <div class="stage bg-studio">
+          <img class="star-3d" src="assets/base-test-star.png" alt="" />
+          <div class="star-outline">
+            <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="100,18 119,74 178,74 130,112 148,174 100,136 52,174 70,112 22,74 81,74"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Fantôme</p>
+        <p class="note">Forme entière, matière pas encore figée — transparent, léger.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 10 -->
+    <figure data-frame="10">
+      <div class="panel f10">
+        <div class="meta-top"><span>10</span><span class="tc">880 ms</span></div>
+        <div class="stage bg-studio">
+          <img class="star-3d" src="assets/base-test-star.png" alt="" />
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Matière figée</p>
+        <p class="note">Blanc mat — l'objet existe. Pas encore ancré au sol.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 11 -->
+    <figure data-frame="11">
+      <div class="panel f11">
+        <div class="meta-top"><span>11</span><span class="tc">980 ms</span></div>
+        <div class="stage bg-studio">
+          <div class="shadow"></div>
+          <img class="star-3d" src="assets/base-test-star.png" alt="" />
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Contact</p>
+        <p class="note">L'ombre touche le sol — gravité, réel, présence physique.</p>
+      </figcaption>
+    </figure>
+
+    <!-- 12 -->
+    <figure data-frame="12">
+      <div class="panel f12">
+        <div class="meta-top"><span>12</span><span class="tc">1100 ms · HOLD</span></div>
+        <div class="stage bg-studio">
+          <div class="shadow"></div>
+          <img class="star-3d body" src="assets/base-test-star.png" alt="" />
+          <img class="star-3d edge" src="assets/base-test-star.png" alt="" />
+        </div>
+      </div>
+      <figcaption>
+        <p class="beat">Hero Moment</p>
+        <p class="note">Signature — contour héros, corps secondaire. « C'est mon dessin. »</p>
+      </figcaption>
+    </figure>
+
+  </div>
+
+  <footer>
+    12 frames fixes · mockups 2D · étoile test · narration « La ligne se dresse »<br />
+    Valider cette histoire avant toute implémentation animation.
+  </footer>
+</body>
+</html>

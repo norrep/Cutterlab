@@ -33,6 +33,10 @@ export const ds = {
     gapGrid: "gap-6 md:gap-8",
   },
   pageContainer: "mx-auto w-full max-w-7xl px-6 md:px-10",
+  /** Home, Gallery, Shop — largeur éditoriale maîtrisée. */
+  marketingContainer: "mx-auto w-full max-w-7xl px-6 md:px-10",
+  /** Atelier — workspace fluide, preview prioritaire. */
+  workspaceContainer: "mx-auto w-[calc(100vw-48px)] max-w-[1800px]",
   /** @deprecated Utiliser pageContainer */
   container: "mx-auto w-full max-w-7xl px-6 md:px-10",
   header: "sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur-sm",

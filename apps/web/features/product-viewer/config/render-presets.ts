@@ -1,23 +1,13 @@
 /**
- * Presets de rendu ProductViewer — fond, lumières, matériau, ombre, tone mapping.
+ * Presets de rendu ProductViewer — fond, lumières, ombre, tone mapping.
+ * Couleur matière : voir material-profiles (Hero Renderer).
  * Palette alignée globals.css : #fafaf8, #ffffff, #f5f0e8, #ede6dc — pas de dominante jaune.
  */
 
-export type RenderPresetId = "hero";
+import type { MaterialProfileId } from "@/features/rendering/hero-renderer/materials/material-profiles";
+import { DEFAULT_MATERIAL_PROFILE_ID } from "@/features/rendering/hero-renderer/materials/material-profiles";
 
-export interface HeroMaterialPreset {
-  color: string;
-  roughness: number;
-  metalness: number;
-  emissive: string;
-  emissiveIntensity: number;
-  curvatureAo: number;
-  edgeWarmth: number;
-  edgeCatch: number;
-  specularBoost: number;
-  roughnessVariation: number;
-  cavityDarken: number;
-}
+export type RenderPresetId = "hero";
 
 export interface DirectionalLightPreset {
   position: readonly [number, number, number];
@@ -48,7 +38,8 @@ export interface RenderPreset {
     midAlpha: number;
     color: { r: number; g: number; b: number };
   };
-  material: HeroMaterialPreset;
+  /** Profil couleur PLA par défaut pour ce preset de scène. */
+  materialProfileId: MaterialProfileId;
 }
 
 /** Hero Product Render — studio neutre, ivoire calme, intégré à l'UI Cutterlab. */
@@ -93,19 +84,7 @@ export const HERO_RENDER_PRESET: RenderPreset = {
     midAlpha: 0.024,
     color: { r: 36, g: 34, b: 32 },
   },
-  material: {
-    color: "#f9f8f6",
-    roughness: 0.54,
-    metalness: 0,
-    emissive: "#f5f4f2",
-    emissiveIntensity: 0.022,
-    curvatureAo: 0.34,
-    edgeWarmth: 0.034,
-    edgeCatch: 0.06,
-    specularBoost: 0.038,
-    roughnessVariation: 0.048,
-    cavityDarken: 0.27,
-  },
+  materialProfileId: DEFAULT_MATERIAL_PROFILE_ID,
 };
 
 const PRESETS: Record<RenderPresetId, RenderPreset> = {
@@ -115,3 +94,5 @@ const PRESETS: Record<RenderPresetId, RenderPreset> = {
 export function getRenderPreset(id: RenderPresetId = "hero"): RenderPreset {
   return PRESETS[id];
 }
+
+export type { MaterialProfileId };

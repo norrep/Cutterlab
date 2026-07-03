@@ -18,7 +18,8 @@ from presentation_profiles import PRESENTATION_SCHEMA_VERSION, get_camera_hints
 
 PREVIEW_ASSET_ENGINE_VERSION = "cutterlab-preview-asset-1"
 MAX_PREVIEW_FACES = 8000
-MAX_PREVIEW_FACES_HARD = 17000
+# MVP : mesh preview complet (sans decimation) — ~17k faces sur le sample cutter.
+MAX_PREVIEW_FACES_HARD = 25000
 
 
 @dataclass(frozen=True)
@@ -46,11 +47,163 @@ def _bounds_payload(mesh: trimesh.Trimesh) -> dict[str, Any]:
     }
 
 
-def _smooth_preview_mesh(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
-    preview = mesh.copy()
-    preview.merge_vertices()
-    _ = preview.vertex_normals
-    return preview
+def _prepare_preview_mesh_for_export(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+    """Retourne une copie exportable — sans merge_vertices (preserve l'indexation)."""
+    return mesh.copy()
+
+
+def build_hero_presentation_regions(
+    assembled_mesh: trimesh.Trimesh,
+    main,
+    params,
+    frame_origin: tuple[float, float, float],
+    *,
+    prepare_for_preview: Callable[..., trimesh.Trimesh] = prepare_mesh_for_preview,
+) -> dict[str, trimesh.Trimesh | None]:
+    """
+    Découpe présentation Hero Moment — sans regénérer les renforts.
+
+    - ``ribs`` : extraits du mesh assemblé (``assemble_cutter``) via split.
+    - ``cutting_edge`` / ``handle`` : coques main séparées pour l'animation (build_wall / build_handle).
+    """
+    from brand_badge import attach_cutter_handle_badge
+    from cutter_engine import (
+        HANDLE_Z_OVERLAP_MM,
+        build_handle,
+        build_wall,
+        flip_for_printing,
+        rim_z_start,
+    )
+    from preview_helpers import _is_preview_rib
+
+    preview = prepare_for_preview(
+        assembled_mesh.copy(),
+        frame_origin,
+        simplify=False,
+    )
+    split_parts = preview.split(only_watertight=False)
+    rib_parts = [part for part in split_parts if _is_preview_rib(part)]
+
+    wall = flip_for_printing(build_wall(main, params), params)
+    handle = build_handle(main, params)
+    handle_z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
+    handle_z_top = rim_z_start(params) + params.rim_height
+    handle = attach_cutter_handle_badge(
+        handle,
+        main,
+        rim_thickness=params.rim_thickness,
+        handle_z_bottom=handle_z_bottom,
+        handle_z_top=handle_z_top,
+    )
+    handle = flip_for_printing(handle, params)
+
+    regions: dict[str, trimesh.Trimesh | None] = {
+        "cutting_edge": wall,
+        "handle": handle,
+    }
+    for index, part in enumerate(rib_parts):
+        regions[f"rib_{index}"] = part.copy()
+
+    return regions
+
+
+def _concat_prepared_product(prepared: dict[str, trimesh.Trimesh]) -> trimesh.Trimesh:
+    """Produit manipulable = concat des régions Hero (même géométrie que l'animation au repos)."""
+    parts: list[trimesh.Trimesh] = []
+    for key in ("cutting_edge", "handle"):
+        if key in prepared:
+            parts.append(prepared[key])
+    for key in sorted(k for k in prepared if k.startswith("rib_")):
+        parts.append(prepared[key])
+    if not parts:
+        raise ValueError("Impossible de construire le produit — régions vides.")
+    if len(parts) == 1:
+        return parts[0].copy()
+    return trimesh.util.concatenate(parts)
+
+
+def build_preview_asset_from_regions(
+    regions: dict[str, trimesh.Trimesh | None],
+    frame_origin: tuple[float, float, float],
+    tool_type: str,
+    *,
+    fixture_id: str,
+    model_url: str,
+    prepare_for_preview: Callable[..., trimesh.Trimesh] = prepare_mesh_for_preview,
+) -> PreviewAssetBuildResult:
+    """GLB multi-régions (cutting_edge, handle, rib_*) pour Hero Moment."""
+    prepared: dict[str, trimesh.Trimesh] = {}
+    for name, mesh in regions.items():
+        if mesh is None or mesh.is_empty:
+            continue
+        if name.startswith("rib_"):
+            # Déjà en espace preview (split du mesh assemblé).
+            prepared[name] = mesh.copy()
+        elif name == "product":
+            prepared[name] = mesh.copy()
+        else:
+            prepared[name] = prepare_for_preview(
+                mesh.copy(),
+                frame_origin,
+                simplify=False,
+            )
+
+    if "cutting_edge" not in prepared:
+        raise ValueError("Région cutting_edge manquante ou vide.")
+
+    if "product" not in prepared:
+        prepared["product"] = _concat_prepared_product(prepared)
+
+    combined = prepared["product"]
+    face_count = len(combined.faces)
+    if face_count > MAX_PREVIEW_FACES_HARD:
+        raise ValueError(
+            f"Preview mesh trop dense : {face_count} faces (max {MAX_PREVIEW_FACES_HARD})"
+        )
+
+    scene = trimesh.Scene()
+    for name, mesh in prepared.items():
+        scene.add_geometry(mesh, node_name=name, geom_name=name)
+
+    glb_bytes = scene.export(file_type="glb")
+    if not glb_bytes or len(glb_bytes) < 100:
+        raise ValueError("Export GLB multi-régions vide ou invalide")
+
+    bounds = _bounds_payload(combined)
+    for key in ("min", "max", "center", "size"):
+        if any(not np.isfinite(v) for v in bounds[key]):
+            raise ValueError(f"Bounds invalides (NaN/Inf) : {key}")
+
+    geometry_regions = {
+        name: {"nodeName": name, "faceCount": int(len(mesh.faces))}
+        for name, mesh in prepared.items()
+    }
+
+    manifest: dict[str, Any] = {
+        "fixtureId": fixture_id,
+        "schemaVersion": PRESENTATION_SCHEMA_VERSION,
+        "toolType": tool_type,
+        "modelUrl": model_url,
+        "bounds": bounds,
+        "orientation": {
+            "upAxis": "Z",
+            "groundPlane": "xy",
+            "frameOrigin": [float(v) for v in frame_origin],
+        },
+        "geometryRegions": geometry_regions,
+        "metrics": {
+            "faceCount": int(face_count),
+            "fileSizeBytes": int(len(glb_bytes)),
+            "engineVersion": PREVIEW_ASSET_ENGINE_VERSION,
+        },
+        "cameraHints": get_camera_hints(tool_type),
+    }
+
+    return PreviewAssetBuildResult(
+        glb_bytes=glb_bytes,
+        manifest=manifest,
+        preview_mesh=combined,
+    )
 
 
 def build_preview_asset(
@@ -60,19 +213,23 @@ def build_preview_asset(
     *,
     fixture_id: str,
     model_url: str,
-    prepare_for_preview: Callable[
-        [trimesh.Trimesh, tuple[float, float, float]], trimesh.Trimesh
-    ] = prepare_mesh_for_preview,
+    prepare_for_preview: Callable[..., trimesh.Trimesh] = prepare_mesh_for_preview,
+    simplify: bool = False,
     max_faces: int = MAX_PREVIEW_FACES,
 ) -> PreviewAssetBuildResult:
     """
     Produit un GLB preview et son manifest JSON.
 
     Le mesh fabrication n'est jamais modifie — copie + prepare_mesh_for_preview.
+    Par defaut sans simplification (MVP) : topologie preservee, GLB plus lourd.
     """
-    preview = prepare_for_preview(mesh, frame_origin)
-    preview = simplify_mesh_for_preview(preview, max_faces)
-    preview = _smooth_preview_mesh(preview)
+    preview = prepare_for_preview(
+        mesh,
+        frame_origin,
+        simplify=simplify,
+        max_faces=max_faces,
+    )
+    preview = _prepare_preview_mesh_for_export(preview)
 
     face_count = len(preview.faces)
     if face_count > MAX_PREVIEW_FACES_HARD:

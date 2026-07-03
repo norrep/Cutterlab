@@ -1,6 +1,5 @@
-import { createElement, type ElementType, type ReactNode } from "react";
-import { cn } from "@/lib/cn";
-import { ds } from "@/lib/ds";
+import type { ElementType, ReactNode } from "react";
+import { MarketingContainer } from "@/components/layout/MarketingContainer";
 
 interface PageContainerProps {
   children: ReactNode;
@@ -8,11 +7,15 @@ interface PageContainerProps {
   as?: ElementType;
 }
 
-/** Grille unique du site — largeur, padding et alignement partagés. */
+/** @deprecated Préférer MarketingContainer ou WorkspaceContainer. */
 export function PageContainer({
   children,
   className = "",
   as: Component = "div",
 }: PageContainerProps) {
-  return createElement(Component, { className: cn(ds.pageContainer, className) }, children);
+  return (
+    <MarketingContainer as={Component} className={className}>
+      {children}
+    </MarketingContainer>
+  );
 }

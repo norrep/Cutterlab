@@ -95,14 +95,28 @@ function projectBounds(
   };
 }
 
-function silhouettePoint(box: THREE.Box3, silhouetteRatio: number): THREE.Vector3 {
+/** Hauteur normalisée du point d'intérêt selon l'ancrage sémantique. */
+function resolveAnchorHeightRatio(targetAnchor: string): number {
+  switch (targetAnchor) {
+    case "cutting_edge":
+      return 0.9;
+    case "imprint_face":
+      return 0.58;
+    case "base":
+      return 0.12;
+    case "volume":
+      return 0.48;
+    case "silhouette":
+      return 0.88;
+    default:
+      return 0.42;
+  }
+}
+
+function anchorPoint(box: THREE.Box3, heightRatio: number): THREE.Vector3 {
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  return new THREE.Vector3(
-    center.x,
-    box.min.y + size.y * silhouetteRatio,
-    center.z,
-  );
+  return new THREE.Vector3(center.x, box.min.y + size.y * heightRatio, center.z);
 }
 
 /** Calcule le cadrage produit — appel unique après chargement du modèle. */
@@ -120,18 +134,18 @@ export function computeCameraHomeFrame(
     camera.updateProjectionMatrix();
   }
 
+  const anchorRatio = resolveAnchorHeightRatio(hints.targetAnchor);
+  const opticalRatio =
+    hints.targetAnchor === "cutting_edge" ? hints.silhouetteRatio : anchorRatio;
+  const focal = anchorPoint(box, anchorRatio);
+  const optical = anchorPoint(box, opticalRatio);
+
+  const target = focal.clone();
+
   const size = box.getSize(new THREE.Vector3());
-  const silhouette = silhouettePoint(box, hints.silhouetteRatio);
-
-  const target = new THREE.Vector3(
-    silhouette.x,
-    box.min.y + size.y * 0.42,
-    silhouette.z,
-  );
-
   const azimuth = THREE.MathUtils.degToRad(hints.azimuthDeg);
   const elevation = THREE.MathUtils.degToRad(hints.elevationDeg);
-  const fov = VIEWER_CAMERA.fov;
+  const fov = hints.fov;
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
   const footprint = Math.max(size.x, size.z);
 
@@ -164,20 +178,23 @@ export function computeCameraHomeFrame(
     applyPose(camera, position, target, fov);
     const bounds = projectBounds(camera, box);
 
-    target.x -= bounds.centerX * distance * 0.18;
-    target.y -= bounds.centerY * distance * 0.14;
+    target.x -= bounds.centerX * distance * hints.centerPullX;
+    target.y -= bounds.centerY * distance * hints.centerPullY;
 
-    const silNdc = silhouette.clone().project(camera);
-    target.y -= (hints.opticalCenterNdcY - silNdc.y) * distance * 0.38;
+    const opticalNdc = optical.clone().project(camera);
+    target.x -= (hints.opticalCenterNdcX - opticalNdc.x) * distance * 0.42;
+    target.y -= (hints.opticalCenterNdcY - opticalNdc.y) * distance * 0.42;
 
-    const recheck = projectBounds(camera, box);
-    if (
-      recheck.maxY > 0.99 ||
-      recheck.minY < -0.99 ||
-      recheck.maxX > 0.99 ||
-      recheck.minX < -0.99
-    ) {
-      distance *= 1.025;
+    if (!hints.allowClip) {
+      const recheck = projectBounds(camera, box);
+      if (
+        recheck.maxY > 0.99 ||
+        recheck.minY < -0.99 ||
+        recheck.maxX > 0.99 ||
+        recheck.minX < -0.99
+      ) {
+        distance *= 1.025;
+      }
     }
   }
 

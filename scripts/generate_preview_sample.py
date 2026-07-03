@@ -24,11 +24,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 PREVIEW_DIR = ROOT / "apps" / "web" / "public" / "preview"
-DEFAULT_SVG = ROOT / "input.svg"
+DEFAULT_SVG = ROOT / "fixtures" / "test-star.svg"
 FIXTURE_ID = "sample-cutter"
 DEFAULT_GLB = PREVIEW_DIR / f"{FIXTURE_ID}.glb"
 DEFAULT_MANIFEST = PREVIEW_DIR / f"{FIXTURE_ID}.preview.json"
 DEFAULT_STL = PREVIEW_DIR / f"{FIXTURE_ID}.stl"
+DEFAULT_PREVIEW_STL = PREVIEW_DIR / f"{FIXTURE_ID}-preview.stl"
 WEB_MODEL_URL = f"/preview/{FIXTURE_ID}.glb"
 
 
@@ -78,6 +79,11 @@ def main() -> int:
         default=str(DEFAULT_STL),
         help="Chemin STL fabrication (debug)",
     )
+    parser.add_argument(
+        "--preview-stl",
+        default=str(DEFAULT_PREVIEW_STL),
+        help="Chemin STL preview mesh (debug, meme geometrie que GLB)",
+    )
     args = parser.parse_args()
 
     svg_path = Path(args.svg)
@@ -87,7 +93,12 @@ def main() -> int:
 
     from order_system import generate_preview_tool
     from presets import build_cutter_preset
-    from preview_asset import build_preview_asset, write_preview_asset_files
+    from preview_asset import (
+        build_hero_presentation_regions,
+        build_preview_asset_from_regions,
+        write_preview_asset_files,
+    )
+    from svg_utils import load_scaled_polygons_from_bytes
 
     params = build_cutter_preset(args.depth, args.solidity, args.fine_details)
 
@@ -118,8 +129,20 @@ def main() -> int:
     frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
 
     try:
-        preview_result = build_preview_asset(
+        polygons = load_scaled_polygons_from_bytes(
+            svg_path.read_bytes(),
+            args.width,
+            "cutter",
+        )
+        main = polygons[0]
+        regions = build_hero_presentation_regions(
             summary.mesh,
+            main,
+            params,
+            frame_origin,
+        )
+        preview_result = build_preview_asset_from_regions(
+            regions,
             frame_origin,
             "cutter",
             fixture_id=FIXTURE_ID,
@@ -131,11 +154,20 @@ def main() -> int:
 
     write_preview_asset_files(preview_result, args.glb, args.manifest)
 
+    preview_stl_path = Path(args.preview_stl)
+    preview_stl_path.parent.mkdir(parents=True, exist_ok=True)
+    preview_stl_path.write_bytes(preview_result.preview_mesh.export(file_type="stl"))
+
     manifest = preview_result.manifest
     print(f"GLB preview : {args.glb}")
     print(f"Manifest    : {args.manifest}")
     print(f"STL fab     : {stl_path}")
-    print(f"  Source SVG : {svg_path.relative_to(ROOT)}")
+    print(f"STL preview : {preview_stl_path}")
+    try:
+        svg_label = svg_path.resolve().relative_to(ROOT.resolve())
+    except ValueError:
+        svg_label = svg_path
+    print(f"  Source SVG : {svg_label}")
     print(f"  Faces GLB  : {manifest['metrics']['faceCount']:,}")
     print(f"  Taille GLB : {manifest['metrics']['fileSizeBytes']:,} octets")
     print(f"  Hauteur    : {summary.height_mm:.1f} mm")

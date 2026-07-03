@@ -16,12 +16,13 @@ PRESENTATION_SCHEMA_VERSION = 1
 # Defaults alignes sur viewer-config.ts (fallback viewer si hints absents).
 _CAMERA_HINTS: dict[str, dict[str, Any]] = {
     "cutter": {
-        "azimuthDeg": 40,
-        "elevationDeg": 50,
-        "opticalCenterNdcY": 0.12,
-        "widthFill": 0.75,
-        "heightFill": 0.72,
-        "targetAnchor": "silhouette",
+        "azimuthDeg": 36,
+        "elevationDeg": 38,
+        "opticalCenterNdcY": 0.22,
+        "widthFill": 0.82,
+        "heightFill": 0.66,
+        "silhouetteRatio": 0.92,
+        "targetAnchor": "cutting_edge",
         "priority": "width",
     },
     "stamp": {

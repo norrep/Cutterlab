@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { PageContainer } from "@/components/layout/PageContainer";
+import { MarketingContainer } from "@/components/layout/MarketingContainer";
+import { WorkspaceContainer } from "@/components/layout/WorkspaceContainer";
 import { cn } from "@/lib/cn";
 import { ds } from "@/lib/ds";
 import { useWorkshopDraft } from "@/features/workshop/useWorkshopDraft";
@@ -108,10 +109,11 @@ function ProjectNameEditor({ className = "" }: { className?: string }) {
 export function AppHeader() {
   const pathname = usePathname();
   const isWorkshop = pathname.startsWith("/workshop");
+  const HeaderContainer = isWorkshop ? WorkspaceContainer : MarketingContainer;
 
   return (
     <header data-component="app-header" className={ds.header}>
-      <PageContainer
+      <HeaderContainer
         className={cn(
           "flex h-16 items-center gap-4",
           isWorkshop && "grid grid-cols-[1fr_auto_1fr] justify-normal",
@@ -139,31 +141,37 @@ export function AppHeader() {
         >
           {navItems.map((item) => {
             const isActive = "match" in item && pathname.startsWith(item.match);
+            const className = cn(
+              "shrink-0 rounded-button px-3 py-1.5 text-sm",
+              ds.transition,
+              isActive
+                ? "bg-accent-lime/12 font-semibold text-foreground hover:bg-accent-lime/18"
+                : "muted" in item && item.muted
+                  ? "text-muted/70 hover:text-muted"
+                  : "text-muted hover:text-foreground",
+            );
+
+            if (item.href.startsWith("#")) {
+              return (
+                <a key={item.label} href={item.href} className={className}>
+                  {item.label}
+                </a>
+              );
+            }
+
             return (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={cn(
-                  "shrink-0 rounded-button px-3 py-1.5 text-sm",
-                  ds.transition,
-                  isActive
-                    ? "bg-accent-lime/12 font-semibold text-foreground hover:bg-accent-lime/18"
-                    : "muted" in item && item.muted
-                      ? "text-muted/70 hover:text-muted"
-                      : "text-muted hover:text-foreground",
-                )}
-              >
+              <Link key={item.label} href={item.href} className={className}>
                 {item.label}
               </Link>
             );
           })}
         </nav>
-      </PageContainer>
+      </HeaderContainer>
 
       {isWorkshop ? (
-        <PageContainer className="flex justify-center border-t border-border/60 py-2 sm:hidden">
+        <WorkspaceContainer className="flex justify-center border-t border-border/60 py-2 sm:hidden">
           <ProjectNameEditor className="max-w-full" />
-        </PageContainer>
+        </WorkspaceContainer>
       ) : null}
     </header>
   );

@@ -778,12 +778,17 @@ def simplify_mesh_for_preview(mesh: trimesh.Trimesh, max_faces: int = 8000):
 def prepare_mesh_for_preview(
     mesh: trimesh.Trimesh,
     frame_origin: tuple[float, float, float],
+    *,
+    simplify: bool = True,
+    max_faces: int = 8000,
 ):
     """
-    Prepare le maillage pour l'apercu : simplification + origine au coin
-    bas de la zone de coupe (hors poignee). N'affecte pas le STL exporte.
+    Prepare le maillage pour l'apercu : origine au coin bas de la zone de coupe.
+    La simplification est optionnelle (Plotly legacy) — desactivee pour le GLB MVP.
     """
-    preview = simplify_mesh_for_preview(mesh.copy())
+    preview = mesh.copy()
+    if simplify:
+        preview = simplify_mesh_for_preview(preview, max_faces)
     preview.apply_translation([-frame_origin[0], -frame_origin[1], -frame_origin[2]])
     return preview
 

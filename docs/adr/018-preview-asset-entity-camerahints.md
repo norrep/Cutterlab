@@ -58,6 +58,16 @@ Les profils cutter / stamp ne sont **pas** définis uniquement dans le viewer. L
 
 - Double artefact par preview (GLB + JSON) en dev local.
 - Légère duplication fallbacks Python / viewer-config (volontaire, documentée).
+- GLB MVP plus lourd qu’avec decimation (~300 Ko / ~17k faces sur le sample cutter) — acceptable pour topologie propre.
+
+## Géométrie preview MVP (juillet 2026)
+
+Aligné [ADR-017 amendement](./017-preview-asset-glb-web.md) et [PREVIEW_ASSET_SPEC §2.3–2.4](../PREVIEW_ASSET_SPEC.md) :
+
+- `build_preview_asset(..., simplify=False)` par défaut.
+- Hard limit 25 000 faces côté worker.
+- Le manifest `metrics.faceCount` reflète le mesh complet exporté.
+- Optimisation (Draco, meshopt, decimation) = post-MVP — **ne pas modifier** sans ADR dédié.
 
 ## Peut-on revenir dessus plus tard ? (Oui / Non)
 

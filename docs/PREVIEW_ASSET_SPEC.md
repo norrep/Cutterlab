@@ -13,9 +13,10 @@
 La preview est le **héros** de l’Atelier. L’utilisateur doit ressentir :
 
 1. **Compréhension immédiate** — « voici mon outil »
-2. **Confiance** — rendu premium, stable, sans jargon technique
-3. **Plaisir tactile** — interaction fluide, moment de révélation à l’apparition
-4. **Continuité** — chaque régénération met à jour l’aperçu sans rupture brutale
+2. **Reconnaissance du dessin** — pour un cutter : *« mon contour est devenu la lame tranchante »* (focal `cutting_edge`, Sprint 4.6)
+3. **Confiance** — rendu premium, stable, sans jargon technique
+4. **Plaisir tactile** — interaction fluide, moment de révélation à l’apparition
+5. **Continuité** — chaque régénération met à jour l’aperçu sans rupture brutale
 
 ### Nomenclature — Preview Asset (ex « Preview Mesh »)
 
@@ -68,19 +69,25 @@ Mesh fabrication (source de vérité)
 À partir du mesh complet, appliquer **dans cet ordre** :
 
 1. **Copie** — ne jamais modifier le mesh fabrication.
-2. **Simplification** — decimation quadric, cible ~8000 faces (ajustable par produit si besoin).
-3. **Recentrage preview** — origine au cadre de coupe (cutter) ou empreinte (stamp), via `prepare_mesh_for_preview()`.
-4. **Lissage des normales** — fusion de sommets + normales lissées avec angle de crease explicite.
-5. **Export GLB** — mesh unique ; matériau PLA appliqué côté viewer (pas embarqué en MVP).
+2. **Recentrage preview** — origine au cadre de coupe (cutter) ou empreinte (stamp), via `prepare_mesh_for_preview(simplify=False)` en MVP.
+3. **Export GLB** — mesh unique ; matériau PLA appliqué côté viewer (pas embarqué en MVP).
+
+**Simplification (post-MVP ou opt-in)**
+
+- Decimation quadric (`simplify_mesh_for_preview()`, cible ~8000 faces) **désactivée par défaut** en MVP (juillet 2026).
+- **Raison validée** : la decimation dégrade les parois fines (triangles aberrants, silhouette « explosée ») sur les emporte-pièces à nervures.
+- **Préférence produit MVP** : GLB plus lourd mais topologiquement propre plutôt qu’un GLB optimisé mais cassé.
+- Réactivation possible via `build_preview_asset(..., simplify=True)` quand un algorithme respecte les parois fines.
 
 **Hors MVP** (Preview Asset étendu) :
 
 - Thumbnail PNG — sprint dédié (galerie, historique, partage, emails).
+- Compression Draco / meshopt — sprint perf post-MVP.
 - Métadonnées optionnelles (bounds, version, productType) — format à définir au sprint thumbnail.
 
 **Non-goals Preview Asset MVP**
 
-- Watertight strict post-simplification.
+- Watertight strict post-traitement (le mesh preview hérite du mesh moteur).
 - Micro-détails d’impression (< 0.2 mm visibles).
 - Textures PBR embarquées.
 
@@ -89,11 +96,11 @@ Mesh fabrication (source de vérité)
 | Propriété | Cible MVP | Notes |
 |-----------|-----------|-------|
 | Format | `.glb` (glTF 2.0 binaire) | Pas de STL dans le viewer web |
-| Faces | ≤ 8000 | Aligné sur `simplify_mesh_for_preview()` |
+| Faces | ≤ 25 000 (hard limit worker) | **Sans decimation** par défaut ; sample cutter ~17k faces |
 | Échelle | Normalisée côté viewer | mm moteur → normalisation ProductViewer |
 | Matériau embarqué | Aucun requis | Identité PLA = viewer |
-| Compression Draco | Post-MVP | |
-| Taille fichier | < 500 Ko typique | Alert si > 1 Mo |
+| Compression Draco / meshopt | Post-MVP | |
+| Taille fichier | < 500 Ko typique (sans decimation) ; alert si > 1 Mo | Sample cutter ~300 Ko |
 
 ### 2.5 Entité Asset (alignement architecture)
 
@@ -109,9 +116,9 @@ Chaque génération produit au minimum :
 
 ### 2.6 Parité visuelle preview ↔ fabrication
 
-Écarts acceptables : simplification micro-arêtes, lissage facettes fines.
+Écarts acceptables (post-MVP, si simplification réactivée) : micro-arêtes lissées par decimation.
 
-Écarts **non** acceptables : changement de silhouette, pièce absente/déformée, proportions différentes.
+Écarts **non** acceptables : changement de silhouette, pièce absente/déformée, proportions différentes, parois fines « explosées ».
 
 **Critère d’acceptation** : silhouette ≥ 95 % perçue identique sur 3 formes de référence (simple, moyenne, complexe).
 
@@ -251,7 +258,7 @@ Pas de parité visuelle stricte mobile/desktop — priorité fluidité orbit.
 | Contrainte | Cible |
 |------------|-------|
 | First meaningful frame | < 1,5 s desktop (hors réseau) |
-| Parse GLB 8k faces | < 200 ms |
+| Parse GLB ~17k faces | < 300 ms |
 | FPS orbit | ≥ 55 fps desktop ; ≥ 30 fps mobile |
 | Révélation `first` | ≤ 650 ms, interruptible |
 | Révélation `update` | ≤ 280 ms |
@@ -346,11 +353,11 @@ Param change → generate
 
 ### Preview Asset (worker)
 
-- [ ] GLB produit par job generate réussi
+- [ ] GLB produit par job generate réussi (ou script local MVP)
 - [ ] STL fabrication séparé, inchangé
-- [ ] ≤ 8000 faces, < 500 Ko typique
-- [ ] Silhouette ≥ 95 % vs STL (3 refs)
-- [ ] Signed URL servie à l’Atelier
+- [ ] ≤ 25 000 faces, mesh preview **non simplifié** par défaut
+- [ ] Silhouette identique au mesh preview recentré (pas de decimation MVP)
+- [ ] Signed URL servie à l’Atelier (prod) / fixture locale (dev)
 
 ### ProductViewer
 
@@ -371,7 +378,7 @@ Param change → generate
 ### Hors MVP (explicitement exclu)
 
 - [ ] Thumbnail PNG
-- [ ] Draco compression
+- [ ] Draco / meshopt compression
 - [ ] Préférence « skip animations » persistée
 
 ---
@@ -382,7 +389,8 @@ Param change → generate
 |---------|-----|-------------------------|
 | Preview Asset GLB | ✅ | |
 | Thumbnail PNG | | ✅ galerie, historique, partage, emails |
-| Draco | | ✅ |
+| Draco / meshopt | | ✅ |
+| Decimation preview (opt-in) | ❌ off par défaut | ✅ quand algo parois fines OK |
 | Préférence skip animations | | ✅ |
 | Matériaux multi-zones | | ✅ V2 produit |
 | Plotly admin | legacy only | |
@@ -400,6 +408,8 @@ Param change → generate
 | 5 | Révélation | **Orchestration = ProductViewer**. Atelier passe `revealMode` uniquement. |
 | 6 | Nomenclature | **Preview Asset** remplace Preview Mesh. |
 | 7 | cameraHints | **Output moteur** (`presentation_profiles.py`), **input optionnel viewer**. Caméra finale toujours côté ProductViewer. Voir [ADR-018](./adr/018-preview-asset-entity-camerahints.md). |
+| 8 | Géométrie GLB MVP | **Mesh preview complet, non simplifié** ; `simplify=False` par défaut ; hard limit 25k faces ; Draco/meshopt post-MVP. Voir §2.3–2.4. |
+| 9 | Focal produit | **Décision DA validée** — cutter : `focusFeature: "cutting_edge"` ; stamp : `"imprint"`. Sprint **4.6** après briques renderer 1–5. MVP sans multi-régions GLB. Cible : `geometryRegions`. Voir §8ter. |
 
 ---
 
@@ -410,7 +420,105 @@ Param change → generate
 
 - Defaults cutter / stamp : `presentation_profiles.py` (pas viewer-config seul).
 - Viewer : `resolveCameraHints()` → fallback `viewer-config.ts` si absents.
-- Champs MVP : `azimuthDeg`, `elevationDeg`, `opticalCenterNdcY`, `widthFill`, `heightFill`, `targetAnchor`, `priority`.
+- Champs MVP actuels : `azimuthDeg`, `elevationDeg`, `opticalCenterNdcY`, `widthFill`, `heightFill`, `targetAnchor`, `priority`.
+- Champs **Sprint 4.6** (planifiés, non implémentés) : `focusFeature`, `focusHeightBand` — voir §8ter.
+
+---
+
+## 8ter. Focal produit — `focusFeature` & `geometryRegions`
+
+> **Décision actée (juillet 2026)** — documentée en parallèle dans [HERO_PRODUCT_RENDERER.md §5bis](./HERO_PRODUCT_RENDERER.md).  
+> **Non implémenté** tant que les briques renderer gated (étapes 1–5) ne sont pas validées.
+
+### Intention
+
+Le Preview Asset ne sert pas seulement à afficher un mesh : il porte une **intention de présentation** — quelle partie de l’outil doit capter l’attention en premier.
+
+| toolType | `focusFeature` | Message visuel |
+|----------|----------------|----------------|
+| `cutter` | **`cutting_edge`** | Le dessin utilisateur = contour tranchant extérieur |
+| `stamp` | **`imprint`** | L’empreinte / face de contact |
+| (futur) | `handle` | Poignée |
+| (futur) | `surface_pattern` / `cylinder_axis` | Rouleau, motifs cylindriques |
+| fallback | `full_object` | Objet entier (rétrocompat, comportement actuel) |
+
+### Contrat manifest — champs planifiés
+
+**MVP Sprint 4.6** (GLB mesh unique inchangé) :
+
+```json
+{
+  "cameraHints": {
+    "azimuthDeg": 40,
+    "elevationDeg": 50,
+    "focusFeature": "cutting_edge",
+    "focusHeightBand": { "min": 0.55, "max": 0.95 },
+    "targetAnchor": "silhouette",
+    "priority": "width"
+  }
+}
+```
+
+```json
+{
+  "cameraHints": {
+    "focusFeature": "imprint",
+    "focusHeightBand": { "min": 0.0, "max": 0.35 },
+    "targetAnchor": "imprint_face"
+  }
+}
+```
+
+- **`focusFeature`** : output sémantique moteur (`presentation_profiles.py`), consommé par Hero Renderer + `frame-camera.ts`.
+- **`focusHeightBand`** : bande verticale normalisée du bbox (0 = sol, 1 = haut) — aide le cadrage sans tag géométrique.
+- **Séparation ADR-018** : le moteur exprime l’intention ; le viewer résout viewport, distance, orbit.
+
+**Cible (post MVP-DA-1, `schemaVersion` 2)** :
+
+```json
+{
+  "presentationIntent": {
+    "focusFeature": "cutting_edge",
+    "primaryRegion": "cutting_edge",
+    "secondaryRegions": ["handle", "ribs"]
+  },
+  "geometryRegions": {
+    "cutting_edge": { "nodeName": "cutting_edge", "faceCount": 4201 },
+    "handle": { "nodeName": "handle", "faceCount": 0 },
+    "ribs": { "nodeName": "ribs", "faceCount": 0 }
+  }
+}
+```
+
+### Solution MVP — sans GLB multi-régions
+
+| Couche | Responsable | Action |
+|--------|-------------|--------|
+| Manifest | Python | `focusFeature` + hints par `toolType` |
+| Caméra | ProductViewer | Target / bande verticale selon `focusFeature` |
+| Lumière | Hero Renderer | Profil focal (key, rim, fill) — **matériau inchangé** |
+| GLB | Worker | **Aucun changement** — mesh unique exporté |
+
+### Solution cible — `geometryRegions`
+
+| Élément | Description |
+|---------|-------------|
+| Export GLB | Scene avec nœuds nommés (`cutting_edge`, `handle`, `ribs`, …) depuis `build_cutter_parts` |
+| Manifest | `geometryRegions` + `presentationIntent.primaryRegion` |
+| Viewer | Fit hybride, éventuel AO baked sur parois internes (Python), même matériau PLA partout |
+| Fabrication | STL inchangé — dual asset préservé ([ADR-017](./adr/017-preview-asset-glb-web.md)) |
+
+### Interdits (DA)
+
+- Surlignage couleur, outline, glow sur la lame  
+- Matériau ou shader différent par région (MVP)  
+- Heuristique viewer « faces radiales » sans tag moteur (fragile — **hors MVP**)
+
+### Priorisation
+
+1. **Maintenant** : finir briques renderer Hero (étapes 1–5, voir [HERO_PRODUCT_RENDERER.md](./HERO_PRODUCT_RENDERER.md)).  
+2. **Ensuite** : Sprint **4.6 — MVP-DA-1** (manifest + caméra + lumière focal).  
+3. **Plus tard** : GLB multi-régions + `geometryRegions`.
 
 ---
 
@@ -418,11 +526,13 @@ Param change → generate
 
 | Risque | Mitigation |
 |--------|------------|
-| GLB simplifié ≠ forme | Tests silhouette ; seuil decimation |
+| GLB decimation dégrade parois | **Decimation off MVP** ; tests silhouette avant réactivation ; hard limit 25k |
 | Caméra saute | Seuil 10 % + productType |
 | Animation fatigue | `update` discret + skip |
 | Double asset désync | Même job, version id atomique |
 | SSAO mobile | Désactivé par défaut |
+| Focal trop serré (Sprint 4.6) | Fit bbox global + target bande ; gate test 2 s |
+| GLB multi-régions prématuré | Sprint 4.6 MVP sans changement GLB ; cible après validation MVP-DA-1 |
 
 ---
 
@@ -431,6 +541,8 @@ Param change → generate
 | Document | Lien |
 |----------|------|
 | ADR-017 | [017-preview-asset-glb-web.md](./adr/017-preview-asset-glb-web.md) |
+| ADR-018 | [018-preview-asset-entity-camerahints.md](./adr/018-preview-asset-entity-camerahints.md) |
+| Hero Product Renderer / focal | [HERO_PRODUCT_RENDERER.md §5bis](./HERO_PRODUCT_RENDERER.md) |
 | Architecture | [ARCHITECTURE.md](./ARCHITECTURE.md) |
 | Design | [DESIGN.md](./DESIGN.md) |
 | Viewer code | `apps/web/features/product-viewer/` |

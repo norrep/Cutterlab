@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sprint DA — 13 prototypes Cutterlab</title>
+  <style>
+    :root {
+      --bg: #eceae6;
+      --card: #f6f4f0;
+      --text: #1a1917;
+      --muted: #6b6760;
+      --accent: #9ab84a;
+      --ceramic: #9bb896;
+      --blueprint-bg: #0f2847;
+      --blueprint-line: #6ecfff;
+      --cutterlab-lime: #c5db5a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2.5rem 1.5rem 4rem;
+    }
+
+    header {
+      max-width: 920px;
+      margin: 0 auto 2.5rem;
+    }
+
+    header p.label {
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    header h1 {
+      font-size: 1.65rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.75rem;
+    }
+
+    header .brief {
+      font-size: 0.88rem;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 680px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.25rem;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+
+    figure {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .frame {
+      position: relative;
+      aspect-ratio: 5 / 4;
+      background: var(--card);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+
+    .frame img.base {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center 52%;
+      pointer-events: none;
+    }
+
+    .badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 20;
+      background: rgba(255,255,255,0.88);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    figcaption { padding: 0 2px; }
+
+    figcaption .name {
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 0.2rem;
+    }
+
+    figcaption .intention {
+      font-size: 0.72rem;
+      line-height: 1.4;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+
+    figcaption .why {
+      font-size: 0.68rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* ── A Photo produit ── */
+    .concept-a .base { filter: none; }
+
+    /* ── B Contour héros ── */
+    .concept-b .base.body { opacity: 0.28; filter: saturate(0.2) brightness(1.05); }
+    .concept-b .base.edge {
+      opacity: 1;
+      filter: contrast(2.2) brightness(1.35) saturate(0.15);
+      mask-image: linear-gradient(168deg, #000 8%, #000 22%, transparent 42%);
+      -webkit-mask-image: linear-gradient(168deg, #000 8%, #000 22%, transparent 42%);
+    }
+
+    /* ── C Ghost ── */
+    .concept-c .base.body { opacity: 0.1; filter: blur(0.4px); }
+    .concept-c .base.edge {
+      opacity: 0.95;
+      filter: contrast(1.4) brightness(1.1);
+      mask-image: linear-gradient(168deg, #000 5%, #000 28%, transparent 50%);
+      -webkit-mask-image: linear-gradient(168deg, #000 5%, #000 28%, transparent 50%);
+    }
+
+    /* ── D Wireframe ── */
+    .concept-d .base { opacity: 0.06; }
+    .concept-d svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* ── E Clay ── */
+    .concept-e .base {
+      filter: saturate(0) brightness(1.18) contrast(0.78);
+    }
+    .concept-e::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 70% 55% at 50% 58%, rgba(255,255,255,0.5), transparent);
+      pointer-events: none;
+    }
+
+    /* ── F Dual Material ── */
+    .concept-f .base.body { filter: saturate(0) brightness(1.12); opacity: 0.92; }
+    .concept-f .base.edge {
+      filter: sepia(0.35) saturate(2.5) hue-rotate(68deg) brightness(1.05);
+      mask-image: linear-gradient(168deg, #000 6%, #000 26%, transparent 46%);
+      -webkit-mask-image: linear-gradient(168deg, #000 6%, #000 26%, transparent 46%);
+      mix-blend-mode: multiply;
+      opacity: 0.85;
+    }
+    .concept-f .swatch {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      font-size: 0.55rem;
+      color: var(--ceramic);
+      background: rgba(255,255,255,0.8);
+      padding: 2px 5px;
+      border-radius: 3px;
+      z-index: 5;
+    }
+
+    /* ── G Edge Highlight ── */
+    .concept-g .base { filter: saturate(0) brightness(1.2); opacity: 0.55; }
+    .concept-g svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* ── H Technical CAD ── */
+    .concept-h .base { filter: saturate(0) brightness(1.05) contrast(0.9); opacity: 0.35; }
+    .concept-h svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* ── I Blueprint ── */
+    .concept-i { background: var(--blueprint-bg); }
+    .concept-i .base { opacity: 0.12; filter: invert(1) hue-rotate(180deg); }
+    .concept-i .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(110,207,255,0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(110,207,255,0.08) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .concept-i svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* ── J Floating Line ── */
+    .concept-j .base { opacity: 0.04; }
+    .concept-j svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .concept-j .shadow-hint {
+      position: absolute;
+      bottom: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 42%;
+      height: 6%;
+      background: radial-gradient(ellipse, rgba(0,0,0,0.06), transparent 70%);
+    }
+
+    /* ── K Progressive Reveal ── */
+    .concept-k .base {
+      mask-image: linear-gradient(175deg, #000 0%, #000 32%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.15) 78%, transparent 100%);
+      -webkit-mask-image: linear-gradient(175deg, #000 0%, #000 32%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.15) 78%, transparent 100%);
+    }
+
+    /* ── L Apple ── */
+    .concept-l .base {
+      transform: scale(0.34);
+      transform-origin: center 62%;
+      object-position: center 58%;
+    }
+
+    /* ── M Cutterlab Signature ── */
+    .concept-m { background: #f0ece4; }
+    .concept-m .base.body { opacity: 0.2; filter: saturate(0); }
+    .concept-m .base.edge {
+      filter: sepia(0.4) saturate(3) hue-rotate(45deg) brightness(1.15);
+      mask-image: linear-gradient(168deg, #000 4%, #000 24%, transparent 44%);
+      -webkit-mask-image: linear-gradient(168deg, #000 4%, #000 24%, transparent 44%);
+    }
+    .concept-m .grain {
+      position: absolute;
+      inset: 0;
+      opacity: 0.35;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+    .concept-m svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    footer {
+      max-width: 920px;
+      margin: 2.5rem auto 0;
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="label">Sprint DA — exploration radicale</p>
+    <h1>13 langages visuels · étoile test · même fond · même angle</h1>
+    <p class="brief">
+      Mockups conceptuels — pas de Three.js, pas de micro-réglages renderer.
+      Critère : <em>« Laquelle donne le plus envie de transformer son dessin en outil ? »</em>
+      — pas « laquelle est la plus réaliste ? »
+    </p>
+  </header>
+
+  <div class="grid">
+
+    <!-- A -->
+    <figure>
+      <div class="frame concept-a">
+        <span class="badge">A</span>
+        <img class="base" src="base-test-star.png" alt="" />
+      </div>
+      <figcaption>
+        <p class="name">A — Photo produit</p>
+        <p class="intention">Notre rendu actuel — le benchmark réaliste.</p>
+        <p class="why">Référence honnête : montre l'objet complet mais ne raconte pas encore « votre dessin ».</p>
+      </figcaption>
+    </figure>
+
+    <!-- B -->
+    <figure>
+      <div class="frame concept-b">
+        <span class="badge">B</span>
+        <img class="base body" src="base-test-star.png" alt="" />
+        <img class="base edge" src="base-test-star.png" alt="" />
+      </div>
+      <figcaption>
+        <p class="name">B — Contour héros</p>
+        <p class="intention">La ligne de coupe brille — le corps s'efface.</p>
+        <p class="why">Le regard accroche immédiatement le tracé utilisateur, pas la matière.</p>
+      </figcaption>
+    </figure>
+
+    <!-- C -->
+    <figure>
+      <div class="frame concept-c">
+        <span class="badge">C</span>
+        <img class="base body" src="base-test-star.png" alt="" />
+        <img class="base edge" src="base-test-star.png" alt="" />
+      </div>
+      <figcaption>
+        <p class="name">C — Ghost</p>
+        <p class="intention">Volume fantôme — lame opaque et lisible.</p>
+        <p class="why">On lit d'abord la silhouette du dessin ; le 3D ne distrait plus.</p>
+      </figcaption>
+    </figure>
+
+    <!-- D -->
+    <figure>
+      <div class="frame concept-d">
+        <span class="badge">D</span>
+        <img class="base" src="base-test-star.png" alt="" />
+        <svg class="overlay" viewBox="0 0 400 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#8a8780" stroke-width="0.7" opacity="0.85">
+            <path d="M198 88 C168 72 138 78 118 98 C98 118 92 148 98 178 C104 208 128 228 158 232 C148 210 152 182 168 162 C184 142 210 138 232 148"/>
+            <path d="M202 88 C232 72 262 78 282 98 C302 118 308 148 302 178 C296 208 272 228 242 232 C252 210 248 182 232 162 C216 142 190 138 168 148"/>
+            <path d="M158 232 L242 232 L238 248 L162 248 Z"/>
+            <path d="M175 165 L225 165 M185 195 L215 195 M198 148 L198 210"/>
+            <ellipse cx="198" cy="118" rx="22" ry="14" stroke-dasharray="3 2"/>
+          </g>
+          <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98 C298 118 304 148 298 178 C292 208 268 228 238 232 C248 210 244 182 228 162 C212 142 186 138 168 148 C152 168 148 196 158 218 C128 214 104 194 98 164 C92 134 98 104 118 98 Z" stroke="#5a5854" stroke-width="1.4" fill="none"/>
+        </svg>
+      </div>
+      <figcaption>
+        <p class="name">D — Wireframe</p>
+        <p class="intention">Corps filaire discret — lame pleine implicite.</p>
+        <p class="why">Structure technique en arrière-plan ; le contour extérieur domine.</p>
+      </figcaption>
+    </figure>
+
+    <!-- E -->
+    <figure>
+      <div class="frame concept-e">
+        <span class="badge">E</span>
+        <img class="base" src="base-test-star.png" alt="" />
+      </div>
+      <figcaption>
+        <p class="name">E — Clay</p>
+        <p class="intention">Blanc mat, zéro texture — seule la lumière sculpte.</p>
+        <p class="why">Supprime le bruit matière ; la forme = le dessin pur en volume.</p>
+      </figcaption>
+    </figure>
+
+    <!-- F -->
+    <figure>
+      <div class="frame concept-f">
+        <span class="badge">F</span>
+        <img class="base body" src="base-test-star.png" alt="" />
+        <img class="base edge" src="base-test-star.png" alt="" />
+        <span class="swatch">céramique</span>
+      </div>
+      <figcaption>
+        <p class="name">F — Dual Material</p>
+        <p class="intention">Corps neutre — lame teintée métier (vert céramique ici).</p>
+        <p class="why">Deux lectures instantanées : objet + zone qui porte le dessin.</p>
+      </figcaption>
+    </figure>
+
+    <!-- G -->
+    <figure>
+      <div class="frame concept-g">
+        <span class="badge">G</span>
+        <img class="base" src="base-test-star.png" alt="" />
+        <svg class="overlay" viewBox="0 0 400 320" fill="none">
+          <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98 C298 118 304 148 298 178 C292 205 270 225 242 230 C250 208 246 180 230 160 C214 140 188 136 170 146 C154 164 150 192 160 214 C130 210 106 190 100 160 C94 130 100 100 118 98 Z" stroke="#ffffff" stroke-width="2.2" fill="none" opacity="0.95"/>
+          <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98" stroke="#fffef8" stroke-width="1" fill="none" opacity="0.6"/>
+        </svg>
+      </div>
+      <figcaption>
+        <p class="name">G — Edge Highlight</p>
+        <p class="intention">Volume blanc — fin liseré lumineux sur la tranche de coupe.</p>
+        <p class="why">Une seule ligne guide l'œil — pas de glow, juste une lecture.</p>
+      </figcaption>
+    </figure>
+
+    <!-- H -->
+    <figure>
+      <div class="frame concept-h">
+        <span class="badge">H</span>
+        <img class="base" src="base-test-star.png" alt="" />
+        <svg class="overlay" viewBox="0 0 400 320" fill="none">
+          <g stroke="#4a4844" stroke-width="0.65">
+            <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98 C298 118 304 148 298 178 C292 208 268 228 238 232 L162 232 C128 228 104 208 98 178 C92 148 98 118 118 98 Z"/>
+            <path d="M162 232 L238 232 L234 252 L166 252 Z"/>
+            <path d="M170 146 L230 146 M175 175 L225 175 M180 205 L220 205"/>
+            <path d="M198 88 L198 232 M168 148 L228 148"/>
+          </g>
+          <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98 C298 118 304 148 298 178 C292 208 268 228 238 232 L162 232 C128 228 104 208 98 178 C92 148 98 118 118 98 Z" stroke="#2e2c28" stroke-width="1.1" fill="none"/>
+        </svg>
+      </div>
+      <figcaption>
+        <p class="name">H — Technical CAD</p>
+        <p class="intention">Volume gris — arêtes de coupe tracées comme en CAO.</p>
+        <p class="why">Parle aux makers ; le contour devient cotation visuelle.</p>
+      </figcaption>
+    </figure>
+
+    <!-- I -->
+    <figure>
+      <div class="frame concept-i">
+        <span class="badge">I</span>
+        <div class="grid-bg"></div>
+        <img class="base" src="base-test-star.png" alt="" />
+        <svg class="overlay" viewBox="0 0 400 320" fill="none">
+          <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98 C298 118 304 148 298 178 C292 208 268 228 238 232 L162 232 C128 228 104 208 98 178 C92 148 98 118 118 98 Z" stroke="#6ecfff" stroke-width="1.3" fill="none"/>
+          <path d="M162 232 L238 232" stroke="#6ecfff" stroke-width="0.8" stroke-dasharray="4 3"/>
+        </svg>
+      </div>
+      <figcaption>
+        <p class="name">I — Blueprint</p>
+        <p class="intention">Graphique pur — volume discret, contour bleu, traits fins.</p>
+        <p class="why">Le dessin redevient plan — familiarité immédiate pour le créateur.</p>
+      </figcaption>
+    </figure>
+
+    <!-- J -->
+    <figure>
+      <div class="frame concept-j">
+        <span class="badge">J</span>
+        <img class="base" src="base-test-star.png" alt="" />
+        <div class="shadow-hint"></div>
+        <svg class="overlay" viewBox="0 0 400 320" fill="none">
+          <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98 C298 118 304 148 298 178 C292 208 268 228 238 232 L162 232 C128 228 104 208 98 178 C92 148 98 118 118 98 Z" stroke="#2a2926" stroke-width="2" fill="none"/>
+        </svg>
+      </div>
+      <figcaption>
+        <p class="name">J — Floating Line</p>
+        <p class="intention">Corps effacé — le contour semble flotter dans l'espace.</p>
+        <p class="why">Le dessin existe avant l'objet ; le volume n'arrive qu'au second regard.</p>
+      </figcaption>
+    </figure>
+
+    <!-- K -->
+    <figure>
+      <div class="frame concept-k">
+        <span class="badge">K</span>
+        <img class="base" src="base-test-star.png" alt="" />
+      </div>
+      <figcaption>
+        <p class="name">K — Progressive Reveal</p>
+        <p class="intention">Contour net — le reste naît par dégradé depuis le dessin.</p>
+        <p class="why">Raconte la transformation : ligne → outil, en une image.</p>
+      </figcaption>
+    </figure>
+
+    <!-- L -->
+    <figure>
+      <div class="frame concept-l">
+        <span class="badge">L</span>
+        <img class="base" src="base-test-star.png" alt="" />
+      </div>
+      <figcaption>
+        <p class="name">L — Apple</p>
+        <p class="intention">90 % de vide — objet petit, premium, contour lisible.</p>
+        <p class="why">Le vide magnifie la forme ; désir plutôt que documentation.</p>
+      </figcaption>
+    </figure>
+
+    <!-- M -->
+    <figure>
+      <div class="frame concept-m">
+        <span class="badge">M</span>
+        <img class="base body" src="base-test-star.png" alt="" />
+        <img class="base edge" src="base-test-star.png" alt="" />
+        <div class="grain"></div>
+        <svg class="overlay" viewBox="0 0 400 320" fill="none">
+          <path d="M118 98 C138 78 168 72 198 88 C228 72 258 78 278 98 C298 118 304 148 298 178 C292 208 268 228 238 232 L162 232 C128 228 104 208 98 178 C92 148 98 118 118 98 Z" stroke="#c5db5a" stroke-width="1.6" fill="none" opacity="0.9"/>
+        </svg>
+      </div>
+      <figcaption>
+        <p class="name">M — Cutterlab Signature</p>
+        <p class="intention">Identité propriétaire — chaud, grain, contour lime, anti-réaliste.</p>
+        <p class="why">Immédiatement « du Cutterlab » — pas une photo, une promesse de transformation.</p>
+      </figcaption>
+    </figure>
+
+  </div>
+
+  <footer>
+    Mockups 2D · base photographique unique · Sprint DA exploration<br />
+    Question : laquelle donne envie de transformer son dessin en outil ?
+  </footer>
+</body>
+</html>

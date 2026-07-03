@@ -19,7 +19,7 @@ export function WorkshopPage() {
           onReplaceDrawing={() => replaceDrawing()}
         />
       }
-      preview={<PreviewViewport hasDrawing={draft.hasDrawing} />}
+      preview={<PreviewViewport hasDrawing={draft.hasDrawing} useCase={draft.useCase} />}
       assistant={<CreationAssistant workshop={workshop} />}
     />
   );

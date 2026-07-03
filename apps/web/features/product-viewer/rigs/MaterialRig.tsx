@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo } from "react";
-import * as THREE from "three";
-import { createProductMaterial } from "@/features/product-viewer/config/material-config";
-import { useRenderPreset } from "@/features/product-viewer/state/render-preset-context";
+import type * as THREE from "three";
+import { createHeroPlaMaterial } from "@/features/rendering/hero-renderer/materials/create-hero-pla-material";
+import {
+  DEFAULT_MATERIAL_PROFILE_ID,
+  getMaterialProfile,
+} from "@/features/rendering/hero-renderer/materials/material-profiles";
+import { useHeroMaterial } from "@/features/rendering/hero-renderer/materials/use-hero-material";
 
-export { createProductMaterial, PRODUCT_MATERIAL } from "@/features/product-viewer/config/material-config";
+export { useHeroMaterial as useProductMaterial };
 
-/** Matériau PLA hero — preset centralisé. */
-export function useProductMaterial(): THREE.MeshStandardMaterial {
-  const { material } = useRenderPreset();
-  return useMemo(() => createProductMaterial(material), [material]);
+/** @deprecated Préférer createHeroPlaMaterial(profile.color). */
+export function createProductMaterial(color?: string): THREE.MeshStandardMaterial {
+  const profile = getMaterialProfile(DEFAULT_MATERIAL_PROFILE_ID);
+  return createHeroPlaMaterial(color ?? profile.color);
 }
+
+/** @deprecated Préférer MATERIAL_PROFILES. */
+export const PRODUCT_MATERIAL = getMaterialProfile(DEFAULT_MATERIAL_PROFILE_ID);

@@ -8,11 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "capture:composition-board": "node scripts/capture-composition-board.mjs",
+    "capture:da-exploration": "node scripts/capture-da-exploration.mjs",
+    "capture:test-star-base": "node scripts/capture-test-star-base.mjs",
+    "capture:hero-moment-storyboard": "node scripts/capture-hero-moment-storyboard.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
+    "n8ao": "^1.10.2",
     "next": "16.2.10",
     "react": "19.2.4",
     "react-dom": "19.2.4",
@@ -27,6 +32,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
     "eslint-config-prettier": "^10.1.8",
+    "playwright": "^1.61.1",
     "prettier": "^3.9.4",
     "tailwindcss": "^4",
     "typescript": "^5"

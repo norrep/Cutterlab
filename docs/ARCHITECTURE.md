@@ -169,7 +169,8 @@ Accès fichiers : **signed URLs** courtes — jamais chemins disque exposés.
 
 ## Preview 3D
 
-- **MVP** : **Preview Asset** GLB (~8000 faces, normales lissées) produit par le worker, servi via signed URL, rendu **React Three Fiber** (`ProductViewer`). Voir [ADR-017](./adr/017-preview-asset-glb-web.md) et [PREVIEW_ASSET_SPEC.md](./PREVIEW_ASSET_SPEC.md).
+- **MVP** : **Preview Asset** GLB (mesh preview non simplifié, ~17k faces sample) produit par le worker, servi via signed URL. Voir [ADR-017](./adr/017-preview-asset-glb-web.md) et [PREVIEW_ASSET_SPEC.md](./PREVIEW_ASSET_SPEC.md).
+- **Rendu web** : `ProductViewer` (interaction, caméra, orbit) consomme le **Hero Product Renderer** — moteur de rendu produit réutilisable (Atelier, Galerie, Boutique…). Voir [HERO_PRODUCT_RENDERER.md](./HERO_PRODUCT_RENDERER.md).
 - **Fabrication** : STL (`ManufacturableAsset`) — jamais affiché directement dans le viewer web.
 - **Thumbnail PNG** : hors MVP — sprint dédié (galerie, partage, emails).
 - Plotly reste pour exports admin legacy (e-mail `preview.html`) — pas pour le web V2.

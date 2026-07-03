@@ -13,19 +13,24 @@ export const VIEWER_PRESENTATION = {
   toneMappingExposure: HERO_RENDER_PRESET.toneMappingExposure,
 } as const;
 
+/** Caméra — lecture « contour héros » : légèrement moins réaliste, dessin immédiat. */
 export const VIEWER_CAMERA = {
-  fov: 26,
-  azimuthDeg: 40,
-  elevationDeg: 50,
+  fov: 24,
+  azimuthDeg: 36,
+  elevationDeg: 38,
 } as const;
 
-/** Cadrage produit — calculé une seule fois au chargement. */
+/**
+ * Cadrage produit — calculé une seule fois au chargement.
+ * Le contour de coupe domine le cadre ; intérieur et renforts restent secondaires.
+ */
 export const VIEWER_COMPOSITION = {
-  widthFill: 0.75,
-  heightFill: 0.72,
-  opticalCenterNdcY: 0.12,
-  silhouetteRatio: 0.88,
-  distanceMargin: 0.85,
+  targetAnchor: "cutting_edge" as const,
+  widthFill: 0.82,
+  heightFill: 0.66,
+  opticalCenterNdcY: 0.22,
+  silhouetteRatio: 0.92,
+  distanceMargin: 0.88,
   refinePasses: 10,
 } as const;
 
@@ -33,6 +38,9 @@ export const VIEWER_ORBIT = {
   dampingFactor: 0.088,
   rotateSpeed: 0.9,
   zoomSpeed: 1.05,
+  /** Empêche la vue plongeante dans le creux — le contour reste lisible. */
+  minPolarAngle: 0.52,
+  maxPolarAngle: 1.32,
 } as const;
 
 export const VIEWER_INTERACTION = {
@@ -46,4 +54,9 @@ export const VIEWER_INTERACTION = {
 export const VIEWER_MODEL = {
   targetMaxSize: 1.1,
   groundOffset: 0.003,
+  /** Épaisseur visible de la zone de coupe (mm source → normalisé via viewerUnitsPerMm). */
+  cuttingZoneMm: 1,
 } as const;
+
+/** Vert Cutterlab — zone de coupe (`--cl-accent-lime`). */
+export const VIEWER_CUTTING_ZONE_COLOR = "#c5ef00";

@@ -26,8 +26,9 @@ Un audit rendu (juin 2026) et une spec produit ([PREVIEW_ASSET_SPEC.md](../PREVI
    ```
    mesh fabrication
      → ManufacturableAsset (.stl)
-     → prepare_mesh_for_preview() → simplify → smooth normals → Preview Asset (.glb)
+     → prepare_mesh_for_preview(simplify=False) → Preview Asset (.glb)
    ```
+   **Amendement MVP (juillet 2026)** : la decimation quadric (`simplify_mesh_for_preview`) est **désactivée par défaut** — elle dégradait les parois fines (triangles aberrants, mesh « explosé »). Le GLB embarque le mesh preview recentré complet (hard limit 25k faces). Draco / meshopt reportés post-MVP. Réactivation opt-in via `build_preview_asset(..., simplify=True)` quand l’algorithme le permettra.
 
 5. **ProductViewer** :
    - charge le GLB via `modelUrl` ;
@@ -71,7 +72,7 @@ Un audit rendu (juin 2026) et une spec produit ([PREVIEW_ASSET_SPEC.md](../PREVI
 ## Inconvénients assumés
 
 - **Double asset** par génération : sync et versionning à maintenir (même job id).
-- **Parité visuelle** : simplification ~8000 faces peut lisser des micro-détails — acceptable si silhouette conservée.
+- **Parité visuelle** : en MVP le mesh preview est **non simplifié** — parité stricte avec le mesh recentré ; la decimation (~8000 faces) reste une option post-MVP si elle respecte les parois fines.
 - **Contradiction doc** : remplace la ligne « Pas de glTF en V1 » de `ARCHITECTURE.md` — assumée explicitement ici.
 - **SSAO desktop-only** : léger écart visuel mobile/desktop — acceptable pour perf.
 
@@ -81,7 +82,7 @@ Un audit rendu (juin 2026) et une spec produit ([PREVIEW_ASSET_SPEC.md](../PREVI
 
 - Le STL fabrication ne change pas — seul le format preview web est réversible.
 - En cas d’échec GLB, fallback temporaire STL côté viewer reste techniquement possible (non prévu MVP).
-- Draco, thumbnails, matériaux multi-zones sont des extensions, pas des remplacements.
+- Draco, meshopt, thumbnails, decimation preview opt-in, matériaux multi-zones sont des extensions, pas des remplacements.
 
 **Non** pour le principe dual asset : la commande doit toujours référencer un mesh fabrication immutable, jamais un asset preview.
 

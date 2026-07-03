@@ -5,48 +5,71 @@
   "modelUrl": "/preview/sample-cutter.glb",
   "bounds": {
     "min": [
-      -3.6967889106089302,
-      -3.2403261017393135,
-      -4.000000000000023
+      -3.99996285559763,
+      -3.995051307817178,
+      -4.000000000000018
     ],
     "max": [
-      86.09579464988225,
-      98.83259833398881,
-      12.000507738623085
+      83.99996285559763,
+      84.0898223825374,
+      7.70000000000001
     ],
     "center": [
-      41.19950286963666,
-      47.79613611612475,
-      4.000253869311531
+      40.0,
+      40.047385537360114,
+      1.849999999999996
     ],
     "size": [
-      89.79258356049118,
-      102.07292443572813,
-      16.000507738623106
+      87.99992571119526,
+      88.08487369035458,
+      11.700000000000028
     ],
-    "volume": 146650.91916985062
+    "volume": 90692.10939006551
   },
   "orientation": {
     "upAxis": "Z",
     "groundPlane": "xy",
     "frameOrigin": [
-      106.87153256295268,
-      87.08728373949404,
+      59.99999999999998,
+      59.03803563888259,
       4.0
     ]
   },
+  "geometryRegions": {
+    "cutting_edge": {
+      "nodeName": "cutting_edge",
+      "faceCount": 1272
+    },
+    "handle": {
+      "nodeName": "handle",
+      "faceCount": 1608
+    },
+    "rib_0": {
+      "nodeName": "rib_0",
+      "faceCount": 12
+    },
+    "rib_1": {
+      "nodeName": "rib_1",
+      "faceCount": 12
+    },
+    "product": {
+      "nodeName": "product",
+      "faceCount": 2904
+    }
+  },
   "metrics": {
-    "faceCount": 14566,
-    "fileSizeBytes": 350764,
+    "faceCount": 2904,
+    "fileSizeBytes": 107068,
     "engineVersion": "cutterlab-preview-asset-1"
   },
   "cameraHints": {
-    "azimuthDeg": 40,
-    "elevationDeg": 50,
-    "opticalCenterNdcY": 0.12,
-    "widthFill": 0.75,
-    "heightFill": 0.72,
-    "targetAnchor": "silhouette",
+    "azimuthDeg": 36,
+    "elevationDeg": 38,
+    "opticalCenterNdcY": 0.22,
+    "widthFill": 0.82,
+    "heightFill": 0.66,
+    "silhouetteRatio": 0.92,
+    "targetAnchor": "cutting_edge",
     "priority": "width"
   }
 }
