@@ -37,6 +37,7 @@ from .structure_context import (
 from .structure_solver import solve_structure
 from .cutter_engineering_resolver import (
     CutterEngineeringResolution,
+    EngineeringResolvedCutter,
     companion_structure_decision,
     resolve_cutter_engineering,
 )
@@ -102,6 +103,7 @@ __all__ = [
     "build_structure_inputs",
     "companion_structure_decision",
     "CutterEngineeringResolution",
+    "EngineeringResolvedCutter",
     "derive_analysis",
     "derive_objectives",
     "integrate_blade_solver",

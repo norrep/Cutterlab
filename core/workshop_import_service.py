@@ -27,10 +27,9 @@ from image_vectorizer import (
 )
 from order_system import generate_preview_tool
 from core.material_intent import MaterialIntelligence, MaterialUserOverrides
-from core.companion import build_companion_messages, companion_intro
+from core.companion import companion_intro
 from core.engineering_intelligence.cutter_engineering_resolver import (
-    CutterEngineeringResolution,
-    companion_structure_decision,
+    EngineeringResolvedCutter,
     resolve_cutter_engineering,
 )
 from core.material_intent.parameters import MaterialResolveResult
@@ -253,7 +252,7 @@ def _resolve_cutter_with_blade_solver(
     fine_details: bool = WORKSHOP_PREVIEW_FINE_DETAILS,
     kid_safe: bool = False,
     size_spec: WorkshopSizeSpec | None = None,
-) -> CutterEngineeringResolution:
+) -> EngineeringResolvedCutter:
     """Material Intelligence + Blade + Structure Solver → CutterParams + manifest."""
     return resolve_cutter_engineering(
         material_intent=material_intent,
@@ -529,8 +528,7 @@ def build_preview_for_motif(
 
     timer = get_clean_timer()
     engineering_fragment: dict[str, Any] | None = None
-    blade_decision = None
-    resolution = None
+    resolution: EngineeringResolvedCutter | None = None
     size_spec = _workshop_size_from_svg_bytes(svg_bytes, product_type, width_mm)
     solidity_label = "Standard"
     if product_type == "cutter":
@@ -543,8 +541,7 @@ def build_preview_for_motif(
         )
         material = resolution.material
         params = resolution.cutter_params
-        engineering_fragment = resolution.engineering_fragment
-        blade_decision = resolution.blade_decision
+        engineering_fragment = resolution.engineering_intelligence
         solidity_label = resolution.solidity_label
     else:
         material = _resolve_material_intelligence(
@@ -622,15 +619,19 @@ def build_preview_for_motif(
     manifest["materialIntelligence"] = MaterialIntelligence.manifest_fragment(material)
     if engineering_fragment is not None:
         manifest["engineeringIntelligence"] = engineering_fragment
-    companion_messages, low_confidence_note = build_companion_messages(
-        material,
-        blade_decision,
-        companion_structure_decision(resolution) if product_type == "cutter" else None,
-    )
-    manifest["companionIntro"] = companion_intro()
-    manifest["companionMessages"] = companion_messages
-    if low_confidence_note:
-        manifest["lowConfidenceNote"] = low_confidence_note
+    if product_type == "cutter" and resolution is not None:
+        manifest["companionIntro"] = companion_intro()
+        manifest["companionMessages"] = list(resolution.companion_messages)
+        if resolution.low_confidence_note:
+            manifest["lowConfidenceNote"] = resolution.low_confidence_note
+    else:
+        from core.companion import build_companion_messages
+
+        companion_messages, low_confidence_note = build_companion_messages(material)
+        manifest["companionIntro"] = companion_intro()
+        manifest["companionMessages"] = companion_messages
+        if low_confidence_note:
+            manifest["lowConfidenceNote"] = low_confidence_note
 
     output_dir.mkdir(parents=True, exist_ok=True)
     glb_path = output_dir / "model.glb"

@@ -367,14 +367,35 @@ Décrit **comment** le moteur réfléchira — 8 étapes, solvers, validation, p
 
 ## 13 — Solvers Engineering livrés (symboliques)
 
-| Sprint | Solver | Doc | Code |
-|--------|--------|-----|------|
+| Sprint | Solver / couche | Doc | Code |
+|--------|-----------------|-----|------|
 | 6.5.1 | Blade | — | `solve_blade()` |
 | 6.5.2 P0 | Structure | [STRUCTURE_SOLVER.md](./STRUCTURE_SOLVER.md) | `solve_structure()` |
 | 6.5.3 P0 | Ergonomics | [ERGONOMICS_SOLVER.md](./ERGONOMICS_SOLVER.md) | `solve_ergonomics()` |
 | 6.5.3 bis | Ergonomics mapping | [ERGONOMICS_PHYSICAL_MAPPING.md](./ERGONOMICS_PHYSICAL_MAPPING.md) | `resolve_ergonomics_physical()` |
+| 6.5.3 ter | Resolution Pipeline | — | `resolve_cutter_engineering()` → `EngineeringResolvedCutter` |
 
-Intégration Atelier : Blade ✅ · Structure ✅ · Ergonomics — planifié (6.5.3).
+### Pipeline Atelier cutter (Sprint 6.5.3 ter)
+
+```
+resolve_cutter_engineering()
+        ↓
+Material Intelligence → Blade Solver → Structure Solver → Ergonomics Solver
+        ↓
+Manufacturing Mapping (blade / structure / ergonomics physique)
+        ↓
+EngineeringResolvedCutter
+        ↓
+Workshop (preview + manifest) · Companion (messages)
+```
+
+**Point d'entrée unique** pour l'intelligence métier cutter : Workshop et Companion n'orchestrent plus les solvers séparément.
+
+**Source de vérité :** `EngineeringResolvedCutter` — décisions, paramètres physiques, `engineeringIntelligence`, `companionMessages`, `warnings`, `fallbackUsed`.
+
+**Alias temporaires (rétrocompat) :** `CutterEngineeringResolution`, property `engineering_fragment` → à retirer après migration des appelants.
+
+**Intégration mesh :** Blade ✅ · Structure ✅ · Ergonomics physique — **non appliqué au générateur** (planifié sprint suivant).
 
 ---
 

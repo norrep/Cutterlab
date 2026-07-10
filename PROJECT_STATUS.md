@@ -135,7 +135,8 @@ Documentation : [MATERIAL_INTELLIGENCE_ENGINE.md](./docs/product/MATERIAL_INTELL
 | **6.5.2 ter** | Structure Validation & Companion Sync | **Livré** — [structure-validation/](./docs/product/structure-validation/index.html) |
 | **6.5.3 P0** | Ergonomics Solver — architecture symbolique | **Livré** — [ERGONOMICS_SOLVER.md](./docs/product/ERGONOMICS_SOLVER.md) |
 | **6.5.3 bis** | Ergonomics Physical Mapping | **Livré** — [ERGONOMICS_PHYSICAL_MAPPING.md](./docs/product/ERGONOMICS_PHYSICAL_MAPPING.md) |
-| **6.5.3** | Ergonomics Solver — intégration Atelier | Planifié |
+| **6.5.3 ter** | Engineering Resolution Pipeline | **Livré** — `resolve_cutter_engineering()` · `EngineeringResolvedCutter` |
+| **6.5.3** | Ergonomics Solver — intégration mesh Atelier | Planifié |
 | **6.5.2** | Manufacturing solvers (suite) | Planifié |
 | **6.6** | UI Material Selector — 4 cartes | Planifié |
 | **6.7** | Companion connecté — voix artisan | Planifié |

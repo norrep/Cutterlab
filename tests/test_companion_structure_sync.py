@@ -129,10 +129,13 @@ def test_companion_message_changes_with_size() -> None:
 
 
 def test_companion_fallback_legacy_no_misleading_structure_message() -> None:
+    from dataclasses import replace
+
     from core.companion import build_companion_messages, resolve_workshop_companion
     from core.engineering_intelligence.cutter_engineering_resolver import (
-        CutterEngineeringResolution,
+        EngineeringResolvedCutter,
         companion_structure_decision,
+        resolve_cutter_engineering,
     )
     from core.engineering_intelligence.structure_bridge import (
         integrate_structure_solver_from_material,
@@ -162,14 +165,33 @@ def test_companion_fallback_legacy_no_misleading_structure_message() -> None:
             max_dimension_mm=150.0,
         )
 
-    resolution = CutterEngineeringResolution(
+    baseline = resolve_cutter_engineering(
+        material_intent="clay",
+        context_id="companion-fallback-baseline",
+        width_mm=40.0,
+        max_dimension_mm=40.0,
+    )
+    resolution = replace(
+        baseline,
         material=material,
         cutter_params=structure.cutter_params,
-        engineering_fragment=structure.manifest_fragment,
-        blade_decision=blade.decision,
         structure_decision=structure.decision,
-        solidity_label="Standard",
+        engineering_intelligence=structure.manifest_fragment,
         structure_fallback_used=structure.fallback_used,
+        fallback_used={"structure": structure.fallback_used},
+        warnings=(structure.warning,) if structure.warning else (),
+        companion_messages=(),
+        low_confidence_note=None,
+    )
+    resolution = replace(
+        resolution,
+        companion_messages=tuple(
+            build_companion_messages(
+                material,
+                blade.decision,
+                companion_structure_decision(resolution),
+            )[0]
+        ),
     )
     assert companion_structure_decision(resolution) is None
 

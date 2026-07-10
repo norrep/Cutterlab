@@ -101,7 +101,7 @@ def _validate_size(
         max_dimension_mm=size_mm,
     )
     decision = resolution.structure_decision
-    structure_manifest = resolution.engineering_fragment.get("structure", {})
+    structure_manifest = resolution.engineering_intelligence.get("structure", {})
 
     mesh, info = generate_cutter(
         str(fixture),
