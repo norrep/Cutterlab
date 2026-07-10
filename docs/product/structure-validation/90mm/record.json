@@ -1,0 +1,14 @@
+{
+  "sizeMm": 90.0,
+  "structureDecision": {
+    "reinforcementProfile": "standard",
+    "handleProfile": "standard",
+    "strategy": "single_rib",
+    "orientation": "geometry_driven"
+  },
+  "fallbackUsed": false,
+  "mainRibsGenerated": 1,
+  "mainRibsMax": 1,
+  "ribOrientationMode": "geometry_driven",
+  "previewImage": "90mm/preview.svg"
+}

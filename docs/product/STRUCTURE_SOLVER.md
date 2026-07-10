@@ -124,3 +124,35 @@ Manifest structure :
 
 Fallback : `source: "legacy_fallback"`, `fallbackUsed: true`, `warning` explicite.
 
+---
+
+## Synchronisation Companion (Sprint 6.5.2 ter)
+
+Source de vérité unique :
+
+```
+resolve_cutter_engineering()   [cutter_engineering_resolver.py]
+        ↓
+Preview (CutterParams + manifest engineeringIntelligence)
+Companion API (companionMessages via companion_structure_decision)
+```
+
+| Chemin | Entrée | Structure |
+|--------|--------|-----------|
+| Preview Atelier | `size_spec` depuis SVG + `fine_details=true` | `engineeringIntelligence.structure` |
+| Companion API | `width_mm` (+ dimensions optionnelles CLI) + `fine_details=true` | `companionMessages` |
+| Manifest preview | même résolution que Preview | `companionMessages` + `engineeringIntelligence` |
+
+Règles Companion :
+
+- `Strategy.NONE` → aucun message de renfort
+- `fallbackUsed: true` → aucun message Engineering structure (warning manifest uniquement)
+- Jamais d'exposition de `strategy`, `reinforcementProfile`, `ruleRefs` ni mm dans les messages utilisateur
+
+Validation visuelle paliers (motif `test-star`, argile) :
+
+- Script : `scripts/validate_structure_visual.py`
+- Rapport : [structure-validation/index.html](./structure-validation/index.html)
+- Tailles : 40 / 90 / 120 / 150 / 220 mm — previews SVG + `report.json`
+
+Tests : `tests/test_companion_structure_sync.py`

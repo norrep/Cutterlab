@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Structure Validation — test-star</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
+    h1 { font-size: 1.25rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 0.5rem 0.75rem; vertical-align: top; }
+    th { background: #f4f4f4; text-align: left; }
+    img { max-width: 220px; height: auto; display: block; }
+    .checks { margin-top: 1.5rem; font-size: 0.95rem; }
+    .checks li { margin: 0.35rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Validation structure — motif test-star</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>Taille</th>
+        <th>Strategy</th>
+        <th>ReinforcementProfile</th>
+        <th>Orientation</th>
+        <th>Nervures générées</th>
+        <th>main_ribs_max</th>
+        <th>Preview</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>40 mm</td><td>handle_only</td><td>light</td><td>none</td><td>0</td><td>0</td><td><img src="40mm/preview.svg" alt="40 mm" /></td></tr><tr><td>90 mm</td><td>single_rib</td><td>standard</td><td>geometry_driven</td><td>1</td><td>1</td><td><img src="90mm/preview.svg" alt="90 mm" /></td></tr><tr><td>120 mm</td><td>multi_rib</td><td>standard</td><td>geometry_driven</td><td>2</td><td>2</td><td><img src="120mm/preview.svg" alt="120 mm" /></td></tr><tr><td>150 mm</td><td>grid</td><td>industrial</td><td>geometry_driven</td><td>2</td><td>2</td><td><img src="150mm/preview.svg" alt="150 mm" /></td></tr><tr><td>220 mm</td><td>grid</td><td>industrial</td><td>geometry_driven</td><td>2</td><td>2</td><td><img src="220mm/preview.svg" alt="220 mm" /></td></tr>
+    </tbody>
+  </table>
+  <ul class="checks">
+    <li>Petit format (40 mm) : pas de renfort inutile</li>
+    <li>Progression cohérente des renforts avec la taille</li>
+    <li>Nervures dans le contour (vérification visuelle)</li>
+    <li>Orientation pertinente selon la stratégie</li>
+    <li>Preview propre à chaque palier</li>
+  </ul>
+</body>
+</html>

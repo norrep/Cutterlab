@@ -1,0 +1,14 @@
+{
+  "sizeMm": 220.0,
+  "structureDecision": {
+    "reinforcementProfile": "industrial",
+    "handleProfile": "xl",
+    "strategy": "grid",
+    "orientation": "geometry_driven"
+  },
+  "fallbackUsed": false,
+  "mainRibsGenerated": 2,
+  "mainRibsMax": 2,
+  "ribOrientationMode": "geometry_driven",
+  "previewImage": "220mm/preview.svg"
+}

@@ -17,6 +17,11 @@ from .structure_context import (
     build_structure_inputs,
 )
 from .structure_solver import solve_structure
+from .cutter_engineering_resolver import (
+    CutterEngineeringResolution,
+    companion_structure_decision,
+    resolve_cutter_engineering,
+)
 from .structure_bridge import (
     StructureIntegrationResult,
     apply_structure_physical,
@@ -64,6 +69,8 @@ __all__ = [
     "STRUCTURE_VERY_LARGE_MIN_MM",
     "build_engineering_context",
     "build_structure_inputs",
+    "companion_structure_decision",
+    "CutterEngineeringResolution",
     "derive_analysis",
     "derive_objectives",
     "integrate_blade_solver",
@@ -72,6 +79,7 @@ __all__ = [
     "apply_structure_physical",
     "integrate_structure_solver",
     "integrate_structure_solver_from_material",
+    "resolve_cutter_engineering",
     "solve_blade",
     "solve_structure",
 ]

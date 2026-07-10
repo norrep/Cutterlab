@@ -34,16 +34,16 @@ _BLADE_BENEFITS: dict[str, str] = {
 
 _STRUCTURE_BENEFITS: dict[StructureStrategy, str] = {
     StructureStrategy.HANDLE_ONLY: (
-        "Nous avons renforcé la base de votre outil pour améliorer sa tenue."
+        "Nous renforçons la base de votre outil pour améliorer sa tenue."
     ),
     StructureStrategy.SINGLE_RIB: (
         "Une traverse discrète stabilise votre outil pendant la découpe."
     ),
     StructureStrategy.MULTI_RIB: (
-        "Nous avons ajouté plusieurs renforts pour conserver une bonne rigidité."
+        "Plusieurs renforts maintiennent une bonne rigidité sur ce format."
     ),
     StructureStrategy.GRID: (
-        "La structure a été renforcée dans les deux directions pour cette grande pièce."
+        "La structure est renforcée dans les deux directions pour ce grand format."
     ),
 }
 
@@ -88,7 +88,10 @@ def build_companion_messages(
         if blade_benefit:
             add(blade_benefit)
 
-    if structure_decision is not None:
+    if (
+        structure_decision is not None
+        and structure_decision.strategy != StructureStrategy.NONE
+    ):
         structure_benefit = _STRUCTURE_BENEFITS.get(structure_decision.strategy)
         if structure_benefit:
             add(structure_benefit)

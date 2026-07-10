@@ -28,10 +28,11 @@ from image_vectorizer import (
 from order_system import generate_preview_tool
 from core.material_intent import MaterialIntelligence, MaterialUserOverrides
 from core.companion import build_companion_messages, companion_intro
-from core.engineering_intelligence.workshop_bridge import integrate_blade_solver
-from core.engineering_intelligence.structure_bridge import integrate_structure_solver_from_material
-from core.engineering_intelligence.types import BladeSolverDecision
-from core.engineering_intelligence.structure_models import StructureDecision
+from core.engineering_intelligence.cutter_engineering_resolver import (
+    CutterEngineeringResolution,
+    companion_structure_decision,
+    resolve_cutter_engineering,
+)
 from core.material_intent.parameters import MaterialResolveResult
 from core.workshop_size import (
     WorkshopSizeSpec,
@@ -252,65 +253,15 @@ def _resolve_cutter_with_blade_solver(
     fine_details: bool = WORKSHOP_PREVIEW_FINE_DETAILS,
     kid_safe: bool = False,
     size_spec: WorkshopSizeSpec | None = None,
-) -> tuple[
-    MaterialResolveResult,
-    CutterParams,
-    dict[str, Any],
-    BladeSolverDecision,
-    StructureDecision | None,
-    str,
-]:
+) -> CutterEngineeringResolution:
     """Material Intelligence + Blade + Structure Solver → CutterParams + manifest."""
-    material = _resolve_material_intelligence(
-        product_type="cutter",
+    return resolve_cutter_engineering(
         material_intent=material_intent,
-        fine_details=fine_details,
-    )
-    computed_width = size_spec.computed_width_mm if size_spec else width_mm
-    computed_height = size_spec.computed_height_mm if size_spec else width_mm
-    max_dimension = size_spec.max_dimension_mm if size_spec else width_mm
-    aspect_ratio = size_spec.aspect_ratio if size_spec else 1.0
-    size_class = size_spec.size_class.value if size_spec else None
-    blade = integrate_blade_solver(
-        material,
         context_id=context_id,
-        product_type="cutter",
-        width_mm=computed_width,
-        height_mm=computed_height,
-        max_dimension_mm=max_dimension,
-        aspect_ratio=aspect_ratio,
-        size_class=size_class,
+        width_mm=width_mm,
         fine_details=fine_details,
         kid_safe=kid_safe,
-    )
-    structure = integrate_structure_solver_from_material(
-        material,
-        blade.cutter_params,
-        blade.decision,
-        context_id=context_id,
-        product_type="cutter",
-        width_mm=computed_width,
-        height_mm=computed_height,
-        max_dimension_mm=max_dimension,
-        aspect_ratio=aspect_ratio,
-        size_class=size_class,
-        fine_details=fine_details,
-        kid_safe=kid_safe,
-    )
-    engineering_fragment = dict(blade.manifest_fragment)
-    engineering_fragment.update(structure.manifest_fragment)
-    solidity_label = (
-        structure.solidity_label
-        if not structure.fallback_used
-        else (material.solidity_label or "Standard")
-    )
-    return (
-        material,
-        structure.cutter_params,
-        engineering_fragment,
-        blade.decision,
-        structure.decision,
-        solidity_label,
+        size_spec=size_spec,
     )
 
 
@@ -579,24 +530,22 @@ def build_preview_for_motif(
     timer = get_clean_timer()
     engineering_fragment: dict[str, Any] | None = None
     blade_decision = None
-    structure_decision = None
+    resolution = None
     size_spec = _workshop_size_from_svg_bytes(svg_bytes, product_type, width_mm)
     solidity_label = "Standard"
     if product_type == "cutter":
-        (
-            material,
-            params,
-            engineering_fragment,
-            blade_decision,
-            structure_decision,
-            solidity_label,
-        ) = _resolve_cutter_with_blade_solver(
+        resolution = _resolve_cutter_with_blade_solver(
             material_intent=material_intent,
             width_mm=width_mm,
             context_id=f"workshop-{session_id}",
             fine_details=WORKSHOP_PREVIEW_FINE_DETAILS,
             size_spec=size_spec,
         )
+        material = resolution.material
+        params = resolution.cutter_params
+        engineering_fragment = resolution.engineering_fragment
+        blade_decision = resolution.blade_decision
+        solidity_label = resolution.solidity_label
     else:
         material = _resolve_material_intelligence(
             product_type=product_type,
@@ -676,7 +625,7 @@ def build_preview_for_motif(
     companion_messages, low_confidence_note = build_companion_messages(
         material,
         blade_decision,
-        structure_decision,
+        companion_structure_decision(resolution) if product_type == "cutter" else None,
     )
     manifest["companionIntro"] = companion_intro()
     manifest["companionMessages"] = companion_messages
@@ -868,12 +817,13 @@ def _polygons_for_contour_display(
     if not polygons:
         return [], None
 
-    _, params, _, _, _, _ = _resolve_cutter_with_blade_solver(
+    resolution = _resolve_cutter_with_blade_solver(
         material_intent=material_intent,
         width_mm=width_mm,
         context_id="workshop-contour",
         fine_details=WORKSHOP_PREVIEW_FINE_DETAILS,
     )
+    params = resolution.cutter_params
     main = polygons[0]
     islands = polygons[1:]
     main_out, islands_out = apply_contour_fidelity_to_shapes(

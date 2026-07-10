@@ -1,0 +1,83 @@
+{
+  "fixture": "fixtures/test-star.svg",
+  "materialIntent": "clay",
+  "sizesMm": [
+    40.0,
+    90.0,
+    120.0,
+    150.0,
+    220.0
+  ],
+  "records": [
+    {
+      "sizeMm": 40.0,
+      "structureDecision": {
+        "reinforcementProfile": "light",
+        "handleProfile": "standard",
+        "strategy": "handle_only",
+        "orientation": "none"
+      },
+      "fallbackUsed": false,
+      "mainRibsGenerated": 0,
+      "mainRibsMax": 0,
+      "ribOrientationMode": "none",
+      "previewImage": "40mm/preview.svg"
+    },
+    {
+      "sizeMm": 90.0,
+      "structureDecision": {
+        "reinforcementProfile": "standard",
+        "handleProfile": "standard",
+        "strategy": "single_rib",
+        "orientation": "geometry_driven"
+      },
+      "fallbackUsed": false,
+      "mainRibsGenerated": 1,
+      "mainRibsMax": 1,
+      "ribOrientationMode": "geometry_driven",
+      "previewImage": "90mm/preview.svg"
+    },
+    {
+      "sizeMm": 120.0,
+      "structureDecision": {
+        "reinforcementProfile": "standard",
+        "handleProfile": "standard",
+        "strategy": "multi_rib",
+        "orientation": "geometry_driven"
+      },
+      "fallbackUsed": false,
+      "mainRibsGenerated": 2,
+      "mainRibsMax": 2,
+      "ribOrientationMode": "geometry_driven",
+      "previewImage": "120mm/preview.svg"
+    },
+    {
+      "sizeMm": 150.0,
+      "structureDecision": {
+        "reinforcementProfile": "industrial",
+        "handleProfile": "xl",
+        "strategy": "grid",
+        "orientation": "geometry_driven"
+      },
+      "fallbackUsed": false,
+      "mainRibsGenerated": 2,
+      "mainRibsMax": 2,
+      "ribOrientationMode": "geometry_driven",
+      "previewImage": "150mm/preview.svg"
+    },
+    {
+      "sizeMm": 220.0,
+      "structureDecision": {
+        "reinforcementProfile": "industrial",
+        "handleProfile": "xl",
+        "strategy": "grid",
+        "orientation": "geometry_driven"
+      },
+      "fallbackUsed": false,
+      "mainRibsGenerated": 2,
+      "mainRibsMax": 2,
+      "ribOrientationMode": "geometry_driven",
+      "previewImage": "220mm/preview.svg"
+    }
+  ]
+}
