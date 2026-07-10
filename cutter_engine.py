@@ -69,6 +69,9 @@ class CutterParams:
     min_cavity_width: float = 8.0
     min_island_area: float = 10.0
     samples: int = SAMPLES_DEFAULT
+    # Structure Solver (Sprint 6.5.2 bis) — contrôle des nervures sans décision métier ici.
+    main_ribs_max: int = 2
+    rib_orientation_mode: str = "geometry_driven"
 
 
 @dataclass
@@ -120,6 +123,12 @@ def cutting_width(polygon: Polygon) -> float:
     return maxx - minx
 
 
+def bounding_cutting_dimensions(polygon: Polygon) -> tuple[float, float]:
+    """Largeur et hauteur utiles de decoupe (bounding box, sans poignee)."""
+    minx, miny, maxx, maxy = polygon.bounds
+    return maxx - minx, maxy - miny
+
+
 def cutting_frame_from_main(main: Polygon, params: CutterParams):
     """
     Origine et dimensions de la zone de coupe dans le repere du maillage imprime.
@@ -141,6 +150,26 @@ def scale_shapes_to_width(main, islands, target_width_mm: float):
         raise ValueError("Le contour principal est trop petit pour etre mis a l'echelle.")
 
     factor = target_width_mm / current
+    origin = (main.centroid.x, main.centroid.y)
+
+    main_scaled = scale_shape(main, factor, factor, origin=origin)
+    islands_scaled = [
+        scale_shape(island, factor, factor, origin=origin) for island in islands
+    ]
+    return main_scaled, islands_scaled, factor
+
+
+def scale_shapes_to_max_dimension(main, islands, target_max_mm: float):
+    """
+    Met a l'echelle pour que la plus grande dimension du contour principal
+    atteigne target_max_mm (mm). L'autre dimension suit les proportions.
+    """
+    width, height = bounding_cutting_dimensions(main)
+    current_max = max(width, height)
+    if current_max < 1e-6:
+        raise ValueError("Le contour principal est trop petit pour etre mis a l'echelle.")
+
+    factor = target_max_mm / current_max
     origin = (main.centroid.x, main.centroid.y)
 
     main_scaled = scale_shape(main, factor, factor, origin=origin)
@@ -236,6 +265,44 @@ def effective_cavity(outer, islands, params: CutterParams):
 # ---------------------------------------------------------------------------
 # Outils geometriques
 # ---------------------------------------------------------------------------
+
+CONTOUR_FIDELITY_MODES = ("inside", "center", "outside")
+
+
+def apply_contour_fidelity_offset(polygon, blade_thickness: float, mode: str = "outside"):
+    """
+    Décale le contour de fabrication pour que le bord détecté corresponde au
+    bord intérieur (inside), centré (center) ou extérieur (outside) de la lame.
+    """
+    fidelity = (mode or "outside").lower()
+    if fidelity == "outside" or fidelity not in CONTOUR_FIDELITY_MODES:
+        return polygon
+    offset = blade_thickness if fidelity == "inside" else blade_thickness / 2.0
+    if offset <= 0:
+        return polygon
+    expanded = polygon.buffer(offset, join_style=2, mitre_limit=2.0)
+    if expanded.is_empty:
+        raise ValueError(
+            "Forme trop petite pour la fidélité du contour avec cette épaisseur de lame."
+        )
+    if not expanded.is_valid:
+        expanded = expanded.buffer(0)
+    return expanded
+
+
+def apply_contour_fidelity_to_shapes(main, islands, params: CutterParams, mode: str = "outside"):
+    """Applique la fidélité du contour au main et aux ilots (lame adaptative)."""
+    main_out = apply_contour_fidelity_offset(main, params.blade_thickness, mode)
+    islands_out = [
+        apply_contour_fidelity_offset(
+            island,
+            adaptive_blade_thickness(island, params),
+            mode,
+        )
+        for island in islands
+    ]
+    return main_out, islands_out
+
 
 def make_ring(outer, wall_thickness):
     inner = outer.buffer(-wall_thickness)
@@ -704,6 +771,9 @@ def build_bridge_rib(main, island, z_bottom, z_top, params):
 
 def build_ribs(outer, params: CutterParams, islands=None):
     islands = islands or []
+    if params.main_ribs_max <= 0:
+        return [], 0, 0, ["Nervures principales : désactivées (stratégie structure)."]
+
     cavity = effective_cavity(outer, islands, params)
     z_bottom, z_top = rib_height_bounds(params)
     cavity_ribs = []
@@ -713,22 +783,30 @@ def build_ribs(outer, params: CutterParams, islands=None):
         messages.append("Nervures principales : cavite trop petite.")
     else:
         min_side, max_side = cavity_size(cavity)
-        angle_a, angle_b = principal_angles(cavity)
+        angle_long, angle_perp = principal_angles(cavity)
+        mode = params.rib_orientation_mode
 
-        rib_a = build_connected_rib(
-            outer, angle_a, z_bottom, z_top, params, islands
-        )
-        if rib_a is not None:
-            cavity_ribs.append(rib_a)
+        if mode == "horizontal":
+            angles = [angle_long]
+        elif mode == "vertical":
+            angles = [angle_perp]
+        elif mode in {"both", "grid"}:
+            angles = [angle_long, angle_perp]
+        else:
+            angles = [angle_long]
+            if (
+                params.main_ribs_max >= 2
+                and min_side >= params.min_cavity_width
+                and max_side >= params.min_cavity_width * 1.4
+            ):
+                angles.append(angle_perp)
 
-        if min_side >= params.min_cavity_width and max_side >= (
-            params.min_cavity_width * 1.4
-        ):
-            rib_b = build_connected_rib(
-                outer, angle_b, z_bottom, z_top, params, islands
+        for angle_deg in angles[: params.main_ribs_max]:
+            rib = build_connected_rib(
+                outer, angle_deg, z_bottom, z_top, params, islands
             )
-            if rib_b is not None:
-                cavity_ribs.append(rib_b)
+            if rib is not None:
+                cavity_ribs.append(rib)
 
         messages.append(
             f"Nervures principales : {len(cavity_ribs)} "
@@ -814,20 +892,27 @@ def assemble_cutter(main, islands, params: CutterParams):
 def generate_cutter(
     svg_path: str,
     params: CutterParams,
+    target_max_dimension_mm: float | None = None,
     target_cutting_width_mm: float | None = None,
     depth_label: str = "Standard",
     solidity_label: str = "Standard",
+    contour_fidelity: str = "outside",
 ):
     """
     Point d'entree principal : SVG -> maillage 3D pret pour Bambu Studio.
 
-    target_cutting_width_mm : si renseigne, met a l'echelle le SVG pour
-    atteindre cette largeur de decoupe (sans compter la poignee).
+    target_max_dimension_mm : si renseigne, met a l'echelle le SVG pour que
+    la plus grande dimension de decoupe atteigne cette valeur (mm).
+    target_cutting_width_mm : legacy — largeur seule (tests / API historique).
     """
     main, islands = load_polygons(svg_path, params)
 
     scale_factor = 1.0
-    if target_cutting_width_mm is not None:
+    if target_max_dimension_mm is not None:
+        main, islands, scale_factor = scale_shapes_to_max_dimension(
+            main, islands, target_max_dimension_mm
+        )
+    elif target_cutting_width_mm is not None:
         main, islands, scale_factor = scale_shapes_to_width(
             main, islands, target_cutting_width_mm
         )
@@ -841,6 +926,16 @@ def generate_cutter(
         raise ValueError(
             "La forme est trop petite pour cette largeur et ces réglages. "
             "Augmentez la largeur ou réduisez la finesse de coupe."
+        )
+
+    main, islands = apply_contour_fidelity_to_shapes(
+        main, islands, params, contour_fidelity
+    )
+
+    if not is_viable_cutter_shape(main, params):
+        raise ValueError(
+            "La forme est trop petite pour la fidélité du contour choisie. "
+            "Réduisez l'épaisseur de lame ou choisissez « Extérieur »."
         )
 
     mesh, main_ribs, bridge_ribs, rib_messages = assemble_cutter(

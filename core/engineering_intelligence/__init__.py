@@ -17,6 +17,12 @@ from .structure_context import (
     build_structure_inputs,
 )
 from .structure_solver import solve_structure
+from .structure_bridge import (
+    StructureIntegrationResult,
+    apply_structure_physical,
+    integrate_structure_solver,
+    integrate_structure_solver_from_material,
+)
 from .workshop_bridge import (
     BladeIntegrationResult,
     build_engineering_context,
@@ -62,6 +68,10 @@ __all__ = [
     "derive_objectives",
     "integrate_blade_solver",
     "BladeIntegrationResult",
+    "StructureIntegrationResult",
+    "apply_structure_physical",
+    "integrate_structure_solver",
+    "integrate_structure_solver_from_material",
     "solve_blade",
     "solve_structure",
 ]

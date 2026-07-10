@@ -89,3 +89,38 @@ Champs symboliques uniquement — aucun mm, aucune géométrie :
 - Intégration Workshop / génération GLB
 - Valeurs mm (nervures, espacements, parois)
 - Analyse géométrique Three.js
+
+---
+
+## Intégration Atelier (Sprint 6.5.2 bis)
+
+Pipeline cutter :
+
+```
+Material Intelligence → Blade Solver → Structure Solver → CutterParams → générateur
+```
+
+| Module | Rôle |
+|--------|------|
+| `structure_bridge.py` | `integrate_structure_solver_from_material()` — applique le mapping, fallback explicite |
+| `structure_mapping.py` | `resolve_structure_physical()` — profils → `rim_*`, `rib_*`, `main_ribs_max` |
+| `cutter_engine.py` | `main_ribs_max`, `rib_orientation_mode` — exécution géométrique |
+| `workshop_import_service.py` | Chaîne Blade + Structure, manifest `engineeringIntelligence.structure` |
+
+Manifest structure :
+
+```json
+{
+  "structure": {
+    "reinforcementProfile": "light",
+    "strategy": "single_rib",
+    "orientation": "horizontal",
+    "source": "engineering",
+    "fallbackUsed": false,
+    "physical": { "source": "structure_profile_v1" }
+  }
+}
+```
+
+Fallback : `source: "legacy_fallback"`, `fallbackUsed: true`, `warning` explicite.
+
