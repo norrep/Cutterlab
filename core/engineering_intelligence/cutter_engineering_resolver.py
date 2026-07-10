@@ -30,6 +30,7 @@ from core.material_intent.parameters import MaterialResolveResult
 from core.workshop_size import WorkshopSizeSpec
 
 from .analysis import derive_analysis
+from .ergonomics_bridge import ErgonomicsIntegrationResult, apply_ergonomics_physical
 from .ergonomics_models import ErgonomicsDecision
 from .ergonomics_solver import solve_ergonomics
 from .objectives import derive_objectives
@@ -62,6 +63,8 @@ class EngineeringResolvedCutter:
     warnings: tuple[str, ...]
     unsupported_features: tuple[str, ...]
     fallback_used: dict[str, bool]
+    ergonomics_applied: dict[str, Any]
+    ergonomics_had_visible_effect: bool
     structure_fallback_used: bool
 
     @property
@@ -101,6 +104,7 @@ def _ergonomics_manifest_fragment(
     physical: ErgonomicsPhysicalParameters,
     *,
     structure_fallback_context: bool,
+    applied_physical: dict[str, Any],
 ) -> dict[str, Any]:
     reason = decision.reasons[0] if decision.reasons else ""
     return {
@@ -116,6 +120,7 @@ def _ergonomics_manifest_fragment(
             "confidence": decision.confidence.value,
             "physical": {
                 "source": physical.source,
+                "applied": applied_physical,
             },
             "structureFallbackContext": structure_fallback_context,
         }
@@ -127,12 +132,14 @@ def _aggregate_warnings(
     structure_warning: str | None,
     ergonomics_warnings: tuple[str, ...],
     ergonomics_decision_warnings: tuple[str, ...],
+    ergonomics_integration_warnings: tuple[str, ...] = (),
 ) -> tuple[str, ...]:
     collected: list[str] = []
     if structure_warning:
         collected.append(structure_warning)
     collected.extend(ergonomics_decision_warnings)
     collected.extend(ergonomics_warnings)
+    collected.extend(ergonomics_integration_warnings)
     return tuple(dict.fromkeys(w for w in collected if w))
 
 
@@ -249,6 +256,13 @@ def resolve_cutter_engineering(
         structure_strategy=structure_for_ergonomics.strategy,
     )
 
+    ergonomics_integration = apply_ergonomics_physical(
+        structure.cutter_params,
+        ergonomics_mapping.parameters,
+        structure_physical=structure_physical,
+        cleaning_profile=ergonomics_decision.cleaning_profile,
+    )
+
     engineering_intelligence = dict(blade.manifest_fragment)
     engineering_intelligence.update(structure.manifest_fragment)
     engineering_intelligence.update(
@@ -256,6 +270,7 @@ def resolve_cutter_engineering(
             ergonomics_decision,
             ergonomics_mapping.parameters,
             structure_fallback_context=structure.fallback_used,
+            applied_physical=ergonomics_integration.applied_physical,
         )
     )
 
@@ -269,6 +284,7 @@ def resolve_cutter_engineering(
         structure_warning=structure.warning,
         ergonomics_warnings=ergonomics_mapping.warnings,
         ergonomics_decision_warnings=ergonomics_decision.warnings,
+        ergonomics_integration_warnings=ergonomics_integration.warnings,
     )
     fallback_used = {
         "structure": structure.fallback_used,
@@ -285,11 +301,13 @@ def resolve_cutter_engineering(
         material,
         blade.decision,
         structure_for_companion,
+        ergonomics_decision=ergonomics_decision,
+        ergonomics_had_visible_effect=ergonomics_integration.had_visible_effect,
     )
 
     return EngineeringResolvedCutter(
         material=material,
-        cutter_params=structure.cutter_params,
+        cutter_params=ergonomics_integration.cutter_params,
         blade_decision=blade.decision,
         structure_decision=structure.decision,
         ergonomics_decision=ergonomics_decision,
@@ -303,5 +321,7 @@ def resolve_cutter_engineering(
         warnings=warnings,
         unsupported_features=ergonomics_mapping.unsupported_features,
         fallback_used=fallback_used,
+        ergonomics_applied=ergonomics_integration.applied_physical,
+        ergonomics_had_visible_effect=ergonomics_integration.had_visible_effect,
         structure_fallback_used=structure.fallback_used,
     )

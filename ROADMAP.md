@@ -406,7 +406,8 @@ Roadmap **technique**, organisée en sprints. Chaque sprint a un objectif clair,
 | **6.5.3 P0** | Ergonomics Solver — architecture symbolique | **Livré** — [ERGONOMICS_SOLVER.md](./docs/product/ERGONOMICS_SOLVER.md) · `solve_ergonomics()` |
 | **6.5.3 bis** | Ergonomics Physical Mapping | **Livré** — [ERGONOMICS_PHYSICAL_MAPPING.md](./docs/product/ERGONOMICS_PHYSICAL_MAPPING.md) |
 | **6.5.3 ter** | Engineering Resolution Pipeline | **Livré** — `resolve_cutter_engineering()` · `EngineeringResolvedCutter` |
-| **6.5.3** | Ergonomics Solver — intégration mesh Atelier | Planifié |
+| **6.5.4** | Ergonomics Integration — Phase 1 (poignée) | **Livré** — `apply_ergonomics_physical()` · `rim_thickness` / `rim_height` |
+| **6.5.3** | Ergonomics Solver — intégration mesh avancée (congés, relief) | Planifié |
 | **6.5.2** | Manufacturing solvers (suite) | Planifié |
 | **6.6** | UI Material Selector — 4 cartes matière | Planifié |
 | **6.7** | Companion connecté — voix artisan | Planifié |

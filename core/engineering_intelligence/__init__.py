@@ -3,6 +3,10 @@
 from .analysis import derive_analysis
 from .blade_solver import solve_blade
 from .objectives import derive_objectives
+from .ergonomics_bridge import (
+    ErgonomicsIntegrationResult,
+    apply_ergonomics_physical,
+)
 from .ergonomics_models import (
     CleaningProfile,
     EdgeComfort,
@@ -68,6 +72,8 @@ from .types import (
 
 __all__ = [
     "BladeSolverDecision",
+    "apply_ergonomics_physical",
+    "ErgonomicsIntegrationResult",
     "CleaningProfile",
     "EdgeComfort",
     "ErgonomicsDecision",

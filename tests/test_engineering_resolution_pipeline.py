@@ -83,19 +83,19 @@ def test_companion_and_preview_share_same_decisions() -> None:
 def test_blade_structure_ergonomics_coherent() -> None:
     resolution = _resolve(width_mm=220.0, max_dimension_mm=220.0)
 
-    assert resolution.cutter_params.blade_height == pytest.approx(
-        resolution.blade_physical.blade_height_mm
-    )
-    assert resolution.cutter_params.blade_thickness == pytest.approx(
-        resolution.blade_physical.blade_thickness_mm
-    )
     if resolution.structure_physical is not None:
-        assert resolution.cutter_params.rim_thickness == pytest.approx(
-            resolution.structure_physical.rim_thickness_mm
+        assert resolution.cutter_params.blade_height == pytest.approx(
+            resolution.blade_physical.blade_height_mm
         )
-        assert resolution.cutter_params.rim_height == pytest.approx(
-            resolution.structure_physical.rim_height_mm
+        assert resolution.cutter_params.blade_thickness == pytest.approx(
+            resolution.blade_physical.blade_thickness_mm
         )
+    assert resolution.cutter_params.rim_thickness == pytest.approx(
+        resolution.ergonomics_applied["handleWidthMm"]
+    )
+    assert resolution.cutter_params.rim_height == pytest.approx(
+        resolution.ergonomics_applied["handleHeightMm"]
+    )
 
     ergo = resolution.ergonomics_decision
     physical = resolution.ergonomics_physical
@@ -245,17 +245,16 @@ def test_workshop_cutter_wrapper_delegates_to_resolver() -> None:
     assert "return resolve_cutter_engineering(" in source
 
 
-def test_ergonomics_physical_not_applied_to_cutter_params() -> None:
-    """Ergonomics mapping résolu mais non consommé par CutterParams / mesh (6.5.3 ter)."""
+def test_ergonomics_physical_applied_to_cutter_params() -> None:
+    """Ergonomics handle_width/height pilotent rim_thickness/rim_height (6.5.4)."""
     resolution = _resolve(width_mm=220.0, max_dimension_mm=220.0)
-    assert resolution.structure_physical is not None
     assert resolution.cutter_params.rim_thickness == pytest.approx(
-        resolution.structure_physical.rim_thickness_mm
+        resolution.ergonomics_applied["handleWidthMm"]
     )
     assert resolution.cutter_params.rim_height == pytest.approx(
-        resolution.structure_physical.rim_height_mm
+        resolution.ergonomics_applied["handleHeightMm"]
     )
-    assert resolution.ergonomics_physical.handle_width_mm > 0
+    assert resolution.ergonomics_had_visible_effect is True
 
 
 def test_warnings_and_fallbacks_exposed_not_masked() -> None:

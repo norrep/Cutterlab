@@ -180,6 +180,8 @@ def test_companion_fallback_legacy_no_misleading_structure_message() -> None:
         structure_fallback_used=structure.fallback_used,
         fallback_used={"structure": structure.fallback_used},
         warnings=(structure.warning,) if structure.warning else (),
+        ergonomics_applied={},
+        ergonomics_had_visible_effect=False,
         companion_messages=(),
         low_confidence_note=None,
     )

@@ -395,7 +395,19 @@ Workshop (preview + manifest) · Companion (messages)
 
 **Alias temporaires (rétrocompat) :** `CutterEngineeringResolution`, property `engineering_fragment` → à retirer après migration des appelants.
 
-**Intégration mesh :** Blade ✅ · Structure ✅ · Ergonomics physique — **non appliqué au générateur** (planifié sprint suivant).
+**Intégration mesh :** Blade ✅ · Structure ✅ · Ergonomics poignée (largeur/hauteur) ✅ · congés / relief — planifié.
+
+### Intégration ergonomie Phase 1 (Sprint 6.5.4)
+
+| Paramètre ergonomique | Champ générateur | Statut |
+|-----------------------|------------------|--------|
+| `handle_width_mm` | `rim_thickness` | ✅ Appliqué |
+| `handle_height_mm` | `rim_height` | ✅ Appliqué |
+| `pressure_spread_factor` | — | Warning, non appliqué |
+| `open_handle` | — | Warning, non appliqué |
+| `cleaning_clearance_mm` | — | Warning si profil ≠ STANDARD |
+| `upper_edge_radius_mm` | — | Unsupported (documenté) |
+| `grip_relief_*` | — | Unsupported (documenté) |
 
 ---
 

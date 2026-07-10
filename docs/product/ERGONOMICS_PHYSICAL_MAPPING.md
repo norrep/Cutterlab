@@ -56,14 +56,14 @@ Audit `CutterParams` / `cutter_engine.py` (juillet 2026) :
 
 | Décision ergonomique | Paramètre physique | Support générateur |
 |----------------------|-------------------|-------------------|
-| Largeur poignée | `handle_width_mm` | **Absent** — proxy actuel : `rim_thickness` (Structure) |
-| Hauteur poignée | `handle_height_mm` | **Partiel** — proxy : `rim_height` (Structure) |
+| Largeur poignée | `handle_width_mm` | **Oui** — `rim_thickness` (Sprint 6.5.4) |
+| Hauteur poignée | `handle_height_mm` | **Oui** — `rim_height` (Sprint 6.5.4) |
 | Bord supérieur arrondi | `upper_edge_radius_mm` | **Absent** — fallback chanfrein documenté |
 | Transition lame–poignée | `lower_transition_radius_mm` | **Absent** — `HANDLE_Z_OVERLAP_MM` fixe uniquement |
 | Chanfrein inférieur | `lower_chamfer_mm` | **Absent** |
 | Relief de prise | `grip_relief_*` | **Absent** — désactivé V1 |
-| Nettoyage | `cleaning_clearance_mm`, `open_handle` | **Absent** — réservé intégration future |
-| Répartition pression | `pressure_spread_factor` | **Absent** — métadonnée pour Manufacturing futur |
+| Nettoyage | `cleaning_clearance_mm`, `open_handle` | **Non** — warning explicite, comportement inchangé |
+| Répartition pression | `pressure_spread_factor` | **Non** — warning explicite, comportement inchangé |
 
 Le générateur construit la poignée via `handle_profile()` = `outer.buffer(rim_thickness)` — pas de congé ni chanfrein paramétrable aujourd'hui.
 
@@ -117,7 +117,7 @@ Exemples :
 
 ## Limites connues
 
-- Paramètres non branchés au Workshop ni à `CutterParams`
+- Paramètres poignée branchés via `apply_ergonomics_physical()` (Sprint 6.5.4)
 - Pas de congé réel dans le mesh
 - Relief préhension désactivé
 - Validation physique impossible sans imprimante

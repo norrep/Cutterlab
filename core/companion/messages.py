@@ -1,12 +1,11 @@
-"""Companion — traduction bénéfices utilisateur (Sprint 6.5.1 ter + 6.5.2 bis).
-
-Aucune logique moteur — agrège Material Intelligence + décisions Engineering existantes.
-"""
+"""Companion — traduction bénéfices utilisateur (Sprint 6.5.1 ter + 6.5.2 bis + 6.5.4)."""
 
 from __future__ import annotations
 
+from core.engineering_intelligence.ergonomics_models import ErgonomicsDecision, GripIntent
 from core.engineering_intelligence.structure_models import StructureDecision, StructureStrategy
 from core.engineering_intelligence.types import BladeSolverDecision, ConfidenceLevel
+from core.manufacturing_profiles import HandleProfile
 from core.material_intent.parameters import MaterialResolveResult
 from core.material_intent.types import MaterialIntent
 
@@ -53,6 +52,35 @@ _SKIP_PREFIXES = (
     "Vous travaillez avec",
 )
 
+_COMPACT_GRIP_BENEFIT = (
+    "Nous privilégions une prise compacte pour conserver la précision."
+)
+_EXPANDED_GRIP_BENEFIT = (
+    "Nous avons élargi la zone d'appui pour améliorer le confort."
+)
+
+
+def _ergonomics_companion_benefit(
+    decision: ErgonomicsDecision,
+    *,
+    had_visible_effect: bool,
+) -> str | None:
+    if not had_visible_effect:
+        return None
+    if decision.grip_intent in (GripIntent.PINCH, GripIntent.FINGERTIPS):
+        return _COMPACT_GRIP_BENEFIT
+    if decision.grip_intent in (GripIntent.PALM, GripIntent.TWO_HANDS):
+        return _EXPANDED_GRIP_BENEFIT
+    if decision.handle_profile in (
+        HandleProfile.COMFORT,
+        HandleProfile.XL,
+        HandleProfile.ERGONOMIC,
+    ):
+        return _EXPANDED_GRIP_BENEFIT
+    if decision.handle_profile == HandleProfile.MINIMAL:
+        return _COMPACT_GRIP_BENEFIT
+    return None
+
 
 def _is_displayable_material_message(message: str) -> bool:
     stripped = message.strip()
@@ -70,6 +98,8 @@ def build_companion_messages(
     blade_decision: BladeSolverDecision | None = None,
     structure_decision: StructureDecision | None = None,
     *,
+    ergonomics_decision: ErgonomicsDecision | None = None,
+    ergonomics_had_visible_effect: bool = False,
     max_messages: int = 3,
 ) -> tuple[list[str], str | None]:
     """Retourne (companionMessages, lowConfidenceNote optionnelle)."""
@@ -95,6 +125,14 @@ def build_companion_messages(
         structure_benefit = _STRUCTURE_BENEFITS.get(structure_decision.strategy)
         if structure_benefit:
             add(structure_benefit)
+
+    if ergonomics_decision is not None:
+        ergonomics_benefit = _ergonomics_companion_benefit(
+            ergonomics_decision,
+            had_visible_effect=ergonomics_had_visible_effect,
+        )
+        if ergonomics_benefit:
+            add(ergonomics_benefit)
 
     material_context = _MATERIAL_CONTEXT.get(material.parameters.material_intent)
     if material_context:
