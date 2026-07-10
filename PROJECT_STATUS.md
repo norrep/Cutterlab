@@ -41,6 +41,24 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 
 ---
 
+## Priorité produit actuelle
+
+**Sprint 5 — Living Workshop** — le cœur de Cutterlab.
+
+Connecter en un seul système : dessin → moteur Python → Preview Asset → Hero → configurateur → prix → fabrication.
+
+→ Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WORKSHOP.md)
+
+**Parallèle — architecture moteur :** [ADR-021 — Drawing Interpretation Engine](./docs/adr/021-drawing-interpretation-engine.md) — direction acceptée, implémentation planifiée par phases (voir [ROADMAP.md](./ROADMAP.md) track moteur).
+
+**Pivot produit — Material Intelligence™ :** [ADR-023](./docs/adr/023-material-intelligence-engine.md) — Sprint **6.2 Material Policies livré** · **Handbook** [R-001→R-020](./docs/engineering/CUTTERLAB_ENGINEERING_HANDBOOK.md).
+
+**Corpus :** [benchmark/](../../benchmark/) — CBG M0 (555 fixtures) + **M1** (gold, scoring, visualizer, rapports).
+
+**Règle de complétion :** aucune évolution DIE significative terminée sans évaluation benchmark — [ADR-021](./docs/adr/021-drawing-interpretation-engine.md).
+
+---
+
 ## Développement
 
 ### Phase 1 — Frontend mocké
@@ -49,7 +67,7 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 - [x] **Sprint 2** — Home
 - [x] **Sprint 3** — Atelier (layout & panneaux)
 - [x] **Sprint 4** — Preview 3D product rendering (R3F studio, STL Python, interactions, cadrage silhouette)
-- [ ] **Sprint 5** — Gallery & finition Phase 1 — *prochain*
+- [ ] **Sprint 5** — Gallery & finition Phase 1 — **reporté** (priorité Living Workshop)
 
 ### Phase 2 — API & persistance
 
@@ -72,9 +90,99 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 
 ---
 
+## Track produit — Living Workshop (Sprint 5)
+
+Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WORKSHOP.md)
+
+| Sous-sprint | Objectif | Statut |
+|-------------|----------|--------|
+| **5.1** | Import intelligent — contour détecté = source de vérité Hero | **Terminé** |
+| **5.2** | Nettoyage intelligent | **En cours** |
+| **5.3** | Dimensionnement vivant | Planifié |
+| **5.4** | Usage intelligent + Journal d’optimisation | **Gelé** — requalifié par [ADR-023](./docs/adr/023-material-intelligence-engine.md) → Sprint 6 |
+| **5.5** | Prix vivant | Planifié |
+| **5.6** | Architecture Tampons | Planifié |
+
+**Prérequis clôturés :**
+- [x] **Sprint 4C** — Hero Moment + Atelier Reveal + orbit — [SPRINT_4C](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md)
+- [x] Hero Product Renderer — mature, gelé
+
+---
+
+## Track produit — Material Intelligence™ (Sprint 6)
+
+**Statut :** direction **acceptée** — documentation 6.1 + **6.1 bis clôturées** (juillet 2026)
+
+Documentation : [MATERIAL_INTELLIGENCE_ENGINE.md](./docs/product/MATERIAL_INTELLIGENCE_ENGINE.md) · [ADR-023](./docs/adr/023-material-intelligence-engine.md)
+
+| Sous-sprint | Objectif | Statut |
+|-------------|----------|--------|
+| **6.1** | Architecture — ADR + spec | **Terminé** |
+| **6.1 bis** | Raffinement produit — terminologie, cartes, Companion, Demain | **Terminé** |
+| **6.2** | Material Policies (interne) | **Livré** |
+| **6.2 bis** | Engineering Handbook — 20 règles (v1.1) | **Terminé** |
+| **6.3** | Engineering Intelligence — Responsibility Map | **Terminé** |
+| **6.3 bis** | Manufacturing & Production Intelligence | **Terminé** |
+| **6.4** | Engineering Decision Pipeline | **Terminé** |
+| **6.4 bis** | Engineering Resolution Loop | **Terminé** |
+| **6.4 ter** | Atelier Field Notes | **Terminé** |
+| **6.5 P0** | Manufacturing Profiles | **Livré** |
+| **6.5.1** | Blade Solver | **Livré** |
+| **6.5.1 bis** | Blade Solver — intégration Atelier | **Livré** |
+| **6.5.1 ter** | Cutterlab Companion | **Livré** |
+| **6.5.2 P0** | Structure Solver — architecture symbolique | **Livré** — [STRUCTURE_SOLVER.md](./docs/product/STRUCTURE_SOLVER.md) |
+| **6.5.2** | Ergonomics / Manufacturing solvers (suite) | Planifié |
+| **6.6** | UI Material Selector — 4 cartes | Planifié |
+| **6.7** | Companion connecté — voix artisan | Planifié |
+| **6.8** | Paramètres automatiques | Planifié |
+| **6.9** | Tests | Planifié |
+
+**Terminologie :** Material Intelligence™ = fonctionnalité produit · MaterialPolicy = implémentation interne.
+
+**Question UX :** « Que souhaitez-vous découper ? »
+
+**Handbook :** [CUTTERLAB_ENGINEERING_HANDBOOK.md](./docs/engineering/CUTTERLAB_ENGINEERING_HANDBOOK.md) · **Pipeline :** [ENGINEERING_DECISION_PIPELINE.md](./docs/product/ENGINEERING_DECISION_PIPELINE.md) · **Fabrication :** [MANUFACTURING_INTELLIGENCE.md](./docs/product/MANUFACTURING_INTELLIGENCE.md)
+
+**Principe :** Cutterlab = **service de fabrication** — ProductionRecipe = référence atelier (pas export STL utilisateur).
+
+**Gate implémentation :** 6.5 P0 profiles ✅ — Rule Engine (6.5) peut démarrer.
+
+**Profils :** [MANUFACTURING_PROFILES.md](./docs/product/MANUFACTURING_PROFILES.md) · `core/manufacturing_profiles/`
+
+**Mémoire terrain :** [field_notes/](./docs/field_notes/README.md)
+
+**Discipline architecture :** [FUTURE_IDEAS.md](./FUTURE_IDEAS.md) — « Est-ce que ça permet de mieux fabriquer un outil aujourd'hui ? »
+
+---
+
+## Track moteur — Drawing Interpretation Engine (ADR-021)
+
+**Statut :** direction **acceptée** — juillet 2026
+
+| Phase | Objectif | Statut |
+|-------|----------|--------|
+| **0** | Instrumentation shadow mode | Planifié |
+| **1** | Candidats & crop multi-dessins | Planifié |
+| **2** | Classification sémantique | Planifié |
+| **3** | Pipeline SVG | Planifié |
+| **4** | Tool Interpretation Policies | Planifié |
+| **5** | Corpus + pilotage benchmark | **M1 livré** — [benchmark/](../../benchmark/) visualizer & scoring |
+| **M2** | Runner moteur + score géométrique | **Livré** — `run_engine.py`, `geometric_v1` |
+| **M3+** | CI Boss gate | Planifié |
+
+→ [ADR-021](./docs/adr/021-drawing-interpretation-engine.md) · [Spec technique](./docs/product/DRAWING_INTERPRETATION_ENGINE.md) · **Gate :** évaluation CBG obligatoire pour clôturer toute phase
+
+---
+
 ## Backlog post-MVP (non démarré)
 
+**Reporté après Living Workshop :**
 - [ ] Gallery publique & publication Creation
+- [ ] Page Shop / boutique
+- [ ] Bloc infos produit (4C.4 — annulé)
+
+**Autres :**
+- [ ] Sprint 4.6 — Focal `cutting_edge` (renderer gelé)
 - [ ] Comptes utilisateur & bibliothèque
 - [ ] Outils additionnels (rouleau, rib, profil, poignée)
 - [ ] IA génération / édition dessin
@@ -88,7 +196,7 @@ Le développement se poursuit exclusivement par sprints → [ROADMAP.md](./ROADM
 
 ## Dernière mise à jour
 
-Sprint 4 validé — visualisation produit Atelier (studio PLA, cadrage silhouette, interactions fluides, palette Home). Prochain : Sprint 5 (Gallery & finition Phase 1).
+**Juillet 2026** — … **ADR-023** (Material Intelligence™) … Sprint 6.2 Material Policies **livré**. **Engineering Handbook** (6.2 bis) — 20 règles R-001→R-020.
 
 ---
 

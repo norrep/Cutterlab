@@ -1,0 +1,91 @@
+# Structure Solver — Sprint 6.5.2 P0
+
+Documentation de l'état initial. Toutes les règles sont des **hypothèses** à valider via impressions réelles et Field Notes.
+
+## Question
+
+> Comment obtenir un cutter suffisamment rigide, avec le minimum de matière supplémentaire ?
+
+Le Structure Solver **n'exprime qu'un besoin symbolique**. Il ne génère jamais de nervures, barres, congés ou chanfreins. La traduction géométrique appartient à **Manufacturing Intelligence**.
+
+## Architecture
+
+```
+EngineeringContext + BladeSolverDecision
+        ↓
+build_structure_inputs()     [structure_context.py — seuils & projection]
+        ↓
+solve_structure()            [structure_solver.py — règles MVP]
+        ↓
+StructureDecision            [structure_models.py — profils symboliques]
+        ↓
+(futur) Manufacturing Intelligence — mapping physique versionné
+```
+
+| Fichier | Rôle |
+|---------|------|
+| `structure_models.py` | `StructureDecision`, `StructureStrategy`, `ReinforcementOrientation`, `EvidenceLevel` |
+| `structure_context.py` | Seuils provisoires, `StructureSolverInputs`, `build_structure_inputs()` |
+| `structure_solver.py` | `solve_structure()` — cascade du moins au plus intrusif |
+
+Profils réutilisés depuis `core/manufacturing_profiles/` : `ReinforcementProfile`, `HandleProfile`.
+
+## Philosophie — cascade du moins intrusif
+
+1. **Rien faire** — `Strategy.NONE` + `ReinforcementProfile.NONE`
+2. **Transition lame ↔ poignée** — `Strategy.HANDLE_ONLY`
+3. **Renforcer la poignée** — `HandleProfile` adapté
+4. **Traverse unique** — `Strategy.SINGLE_RIB`
+5. **Traverses multiples** — `Strategy.MULTI_RIB`
+6. **Réseau complet** — `Strategy.GRID` (dernier recours)
+
+Le solver ne saute jamais directement au palier le plus lourd.
+
+## Règles MVP (hypothèses)
+
+| Règle | EvidenceLevel | Seuil / condition | Décision |
+|-------|---------------|-------------------|----------|
+| R-006 | HYPOTHESIS | `max_dimension_mm < 80` et faible complexité | Aucun renfort |
+| R-006 | HYPOTHESIS | `max_dimension_mm ≥ 80` | Évaluation structurelle |
+| R-008 | HYPOTHESIS | Lame renforcée + format < 100 mm | `HANDLE_ONLY` + LIGHT |
+| R-008 | HYPOTHESIS | `large_cutter` (≥ 100 mm) + < 130 mm | LIGHT + `SINGLE_RIB` |
+| R-008 | HYPOTHESIS | `max_dimension_mm ≥ 130` | STANDARD + `MULTI_RIB` |
+| R-007 | HYPOTHESIS | Associée aux paliers avec traverses | Densité symbolique |
+| R-009 | HYPOTHESIS | Complexité élevée | +1 palier de renfort |
+| R-009 | HYPOTHESIS | ≥ 150 mm + densité ≥ 0,85 | GRID + HEAVY |
+
+Seuils définis dans `structure_context.py` — **provisoires**.
+
+## Sortie `StructureDecision`
+
+Champs symboliques uniquement — aucun mm, aucune géométrie :
+
+- `reinforcement_profile` — `ReinforcementProfile`
+- `handle_profile` — `HandleProfile`
+- `orientation` — `ReinforcementOrientation`
+- `strategy` — `StructureStrategy`
+- `rule_refs` — références Handbook (R-006…R-009)
+- `reasons` — justification interne (français)
+- `confidence` — `ConfidenceLevel`
+- `rule_evidence` — niveau de preuve par règle (`EvidenceLevel.HYPOTHESIS`)
+
+## Tests
+
+`tests/test_structure_solver.py` — cohérence du moteur, pas justesse physique.
+
+## TODO — futures versions (Field Notes)
+
+- [ ] Calibrer `STRUCTURE_NONE_MAX_MM` / `STRUCTURE_VERY_LARGE_MIN_MM` empiriquement
+- [ ] Lier `estimated_stiffness` à un palier structurel validé
+- [ ] Intégrer `robustness_override` utilisateur
+- [ ] Détection goulets R-009 (géométrie filaire) via DIE
+- [ ] Mapping Manufacturing Intelligence (`resolve_structure_physical`)
+- [ ] Intégration pipeline Atelier (sprint dédié post-validation)
+- [ ] Règles combinées taille × matière (gap R-008 connu)
+- [ ] Promouvoir règles de HYPOTHESIS → CONFIRMED via Field Notes
+
+## Hors périmètre Sprint 6.5.2
+
+- Intégration Workshop / génération GLB
+- Valeurs mm (nervures, espacements, parois)
+- Analyse géométrique Three.js
