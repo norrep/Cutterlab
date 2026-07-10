@@ -113,10 +113,16 @@ Seuils centralisés dans `ergonomics_context.py` — **provisoires**.
 
 `tests/test_ergonomics_solver.py` — cohérence architecturale, pas vérité ergonomique physique.
 
+## Mapping physique (Sprint 6.5.3 bis) ✅
+
+`resolve_ergonomics_physical()` — [ERGONOMICS_PHYSICAL_MAPPING.md](./ERGONOMICS_PHYSICAL_MAPPING.md)
+
+Tables versionnées : `ergonomics_profiles_v1.py` · mapping : `ergonomics_mapping.py`
+
 ## TODO — futures versions (Field Notes)
 
 - [ ] Calibrer les seuils `ERGONOMICS_*_MM` empiriquement
-- [ ] Mapping Manufacturing Intelligence (`resolve_ergonomics_physical`)
+- [x] Mapping Manufacturing Intelligence (`resolve_ergonomics_physical`) — V1 hypothèses
 - [ ] Intégration pipeline Atelier (sprint dédié post-validation)
 - [ ] Companion — messages bénéfices ergonomiques
 - [ ] Résolution des conflits structure ↔ ergonomie (Resolution Loop)

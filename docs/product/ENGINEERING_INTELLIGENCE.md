@@ -372,6 +372,7 @@ Décrit **comment** le moteur réfléchira — 8 étapes, solvers, validation, p
 | 6.5.1 | Blade | — | `solve_blade()` |
 | 6.5.2 P0 | Structure | [STRUCTURE_SOLVER.md](./STRUCTURE_SOLVER.md) | `solve_structure()` |
 | 6.5.3 P0 | Ergonomics | [ERGONOMICS_SOLVER.md](./ERGONOMICS_SOLVER.md) | `solve_ergonomics()` |
+| 6.5.3 bis | Ergonomics mapping | [ERGONOMICS_PHYSICAL_MAPPING.md](./ERGONOMICS_PHYSICAL_MAPPING.md) | `resolve_ergonomics_physical()` |
 
 Intégration Atelier : Blade ✅ · Structure ✅ · Ergonomics — planifié (6.5.3).
 
@@ -382,6 +383,7 @@ Intégration Atelier : Blade ✅ · Structure ✅ · Ergonomics — planifié (6
 - [ENGINEERING_DECISION_PIPELINE.md](./ENGINEERING_DECISION_PIPELINE.md)
 - [STRUCTURE_SOLVER.md](./STRUCTURE_SOLVER.md)
 - [ERGONOMICS_SOLVER.md](./ERGONOMICS_SOLVER.md)
+- [ERGONOMICS_PHYSICAL_MAPPING.md](./ERGONOMICS_PHYSICAL_MAPPING.md)
 - [CUTTERLAB_ENGINEERING_HANDBOOK.md](../engineering/CUTTERLAB_ENGINEERING_HANDBOOK.md)
 - [MATERIAL_INTELLIGENCE_ENGINE.md](./MATERIAL_INTELLIGENCE_ENGINE.md)
 - [ADR-021 — Drawing Interpretation Engine](../adr/021-drawing-interpretation-engine.md)
