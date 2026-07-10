@@ -133,7 +133,9 @@ Documentation : [MATERIAL_INTELLIGENCE_ENGINE.md](./docs/product/MATERIAL_INTELL
 | **6.5.2 P0** | Structure Solver — architecture symbolique | **Livré** — [STRUCTURE_SOLVER.md](./docs/product/STRUCTURE_SOLVER.md) |
 | **6.5.2 bis** | Structure Solver — intégration Atelier | **Livré** |
 | **6.5.2 ter** | Structure Validation & Companion Sync | **Livré** — [structure-validation/](./docs/product/structure-validation/index.html) |
-| **6.5.2** | Ergonomics / Manufacturing solvers (suite) | Planifié |
+| **6.5.3 P0** | Ergonomics Solver — architecture symbolique | **Livré** — [ERGONOMICS_SOLVER.md](./docs/product/ERGONOMICS_SOLVER.md) |
+| **6.5.3** | Ergonomics Solver — intégration Atelier | Planifié |
+| **6.5.2** | Manufacturing solvers (suite) | Planifié |
 | **6.6** | UI Material Selector — 4 cartes | Planifié |
 | **6.7** | Companion connecté — voix artisan | Planifié |
 | **6.8** | Paramètres automatiques | Planifié |

@@ -1,8 +1,26 @@
-"""Engineering Intelligence — Sprint 6.5.1 (Blade Solver) + 6.5.2 (Structure Solver)."""
+"""Engineering Intelligence — Sprint 6.5.1 (Blade) + 6.5.2 (Structure) + 6.5.3 (Ergonomics)."""
 
 from .analysis import derive_analysis
 from .blade_solver import solve_blade
 from .objectives import derive_objectives
+from .ergonomics_models import (
+    CleaningProfile,
+    EdgeComfort,
+    ErgonomicsDecision,
+    GripIntent,
+    PressureDistribution,
+    VisibilityPriority,
+)
+from .ergonomics_context import (
+    ERGONOMICS_FINGERTIPS_MAX_MM,
+    ERGONOMICS_HAND_MAX_MM,
+    ERGONOMICS_PALM_MAX_MM,
+    ERGONOMICS_PINCH_MAX_MM,
+    ERGONOMICS_TWO_HANDS_MIN_MM,
+    ErgonomicsSolverInputs,
+    build_ergonomics_inputs,
+)
+from .ergonomics_solver import solve_ergonomics
 from .structure_models import (
     EvidenceLevel,
     ReinforcementOrientation,
@@ -49,6 +67,19 @@ from .types import (
 
 __all__ = [
     "BladeSolverDecision",
+    "CleaningProfile",
+    "EdgeComfort",
+    "ErgonomicsDecision",
+    "ErgonomicsSolverInputs",
+    "ERGONOMICS_FINGERTIPS_MAX_MM",
+    "ERGONOMICS_HAND_MAX_MM",
+    "ERGONOMICS_PALM_MAX_MM",
+    "ERGONOMICS_PINCH_MAX_MM",
+    "ERGONOMICS_TWO_HANDS_MIN_MM",
+    "GripIntent",
+    "PressureDistribution",
+    "VisibilityPriority",
+    "build_ergonomics_inputs",
     "ConfidenceLevel",
     "EngineeringAnalysis",
     "EngineeringContext",
@@ -81,5 +112,6 @@ __all__ = [
     "integrate_structure_solver_from_material",
     "resolve_cutter_engineering",
     "solve_blade",
+    "solve_ergonomics",
     "solve_structure",
 ]
