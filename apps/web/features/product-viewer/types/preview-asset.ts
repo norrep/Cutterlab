@@ -1,5 +1,21 @@
 /** Contrat Preview Asset — aligne manifest Python et API future. */
 
+export interface FunctionalBandDescriptor {
+  enabled: boolean;
+  heightMm?: number;
+  color?: string;
+  bandTopPreviewZ?: number;
+  bandBottomPreviewZ?: number;
+}
+
+export interface PreviewGeometryDescriptor {
+  source: string;
+  pipelineVersion: string;
+  regionStrategy?: "multi_region" | "shader";
+  optimized?: boolean;
+  faceCount?: number;
+}
+
 export interface PreviewAssetBounds {
   min: [number, number, number];
   max: [number, number, number];
@@ -18,6 +34,15 @@ export interface PreviewAssetMetrics {
   faceCount: number;
   fileSizeBytes: number;
   engineVersion?: string;
+}
+
+/** Sprint 6.5.2 — taille max & dimensions calculées (manifest Atelier). */
+export interface WorkshopSizeInfo {
+  maxDimensionMm: number;
+  computedWidthMm: number;
+  computedHeightMm: number;
+  aspectRatio: number;
+  sizeClass: string;
 }
 
 /** Intention de presentation — output moteur, input optionnel viewer. */
@@ -52,4 +77,29 @@ export interface PreviewAssetView {
   orientation: PreviewAssetOrientation;
   metrics: PreviewAssetMetrics;
   cameraHints?: CameraHints;
+  /** Sprint 5.1 — contour détecté Cutterlab (pas le fichier importé brut). */
+  detectedContour?: {
+    svgUrl?: string;
+    points?: string;
+    viewBoxSize?: number;
+    viewBoxWidth?: number;
+    viewBoxHeight?: number;
+  };
+  /** Sprint 6.5.1 ter — bénéfices Companion (pas de technique). */
+  companionIntro?: string;
+  companionMessages?: string[];
+  lowConfidenceNote?: string;
+  /** Atelier — rotations viewer (Y = tourner face caméra). */
+  workshopPreview?: {
+    rotateY180?: boolean;
+    rotateZ180?: boolean;
+    /** @deprecated Ignoré — préférer rotateZ180 explicite */
+    flipModelY?: boolean;
+  };
+  /** Sprint 6.5.2 — taille max & dimensions calculées. */
+  workshopSize?: WorkshopSizeInfo;
+  /** Phase 2 — bande fonctionnelle shader (pas de nœud cutting_zone). */
+  functionalBand?: FunctionalBandDescriptor;
+  /** Traçabilité pipeline preview. */
+  previewGeometry?: PreviewGeometryDescriptor;
 }

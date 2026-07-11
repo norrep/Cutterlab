@@ -264,7 +264,7 @@ COMING_SOON_MESSAGE = (
 
 CUTTER_WIDTH_DEFAULT = 80.0
 CUTTER_WIDTH_MIN = 10.0
-CUTTER_WIDTH_MAX = 300.0
+CUTTER_WIDTH_MAX = 250.0
 
 STAMP_WIDTH_DEFAULT = 45.0
 STAMP_WIDTH_MIN = 10.0
@@ -298,6 +298,13 @@ BASE_PRINT_MIN_STAMP = 60
 # Défaut validé : PREVIEW_RENDER_MODE = "studio"
 # Revenir au rendu historique : PREVIEW_RENDER_MODE = "current"
 # Fallback sécurité : mode inconnu ou erreur de rendu → "current"
+
+# Phase 1 — GLB dérivé du mesh fabrication (pas de rebuild Hero).
+PREVIEW_SINGLE_MESH_SOURCE = True
+
+# Phase 2 — pipeline preview : "legacy" | "single_source_regions" | "single_product_mesh"
+PREVIEW_PIPELINE_MODE = "single_product_mesh"
+
 PREVIEW_RENDER_MODE = "studio"
 PREVIEW_RENDER_MODES = {
     "current": "Rendu actuel (line art blanc + contour noir) — secours et retour arrière",

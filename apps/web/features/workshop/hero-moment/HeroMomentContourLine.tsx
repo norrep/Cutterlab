@@ -5,6 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useViewerStore } from "@/features/product-viewer/state/viewer-store";
 import {
+  isContourPulseActivity,
+  usePreviewActivity,
+} from "@/features/workshop/preview-activity";
+import {
   HERO_MOMENT_CUTTERLAB_LIME,
   HERO_MOMENT_EDGE_TUBE_RADIUS,
 } from "@/features/workshop/hero-moment/hero-moment-config";
@@ -18,9 +22,19 @@ import { useHeroMoment } from "@/features/workshop/hero-moment/HeroMomentContext
 
 interface HeroMomentContourLineProps {
   modelReady: boolean;
+  contourPoints?: string | null;
+  contourViewBoxWidth?: number;
+  contourViewBoxHeight?: number;
 }
 
-const CUTTING_MESH_NAMES = ["ProductModelCuttingEdge", "ProductModelMesh"];
+const CUTTING_MESH_NAMES = [
+  "ProductModelCuttingEdge",
+  "ProductModelMesh",
+  "ProductModelHeroProduct",
+  "ProductModelProduct",
+];
+const REFINING_CONTOUR_OPACITY = 0.88;
+const REFINING_PULSE_HZ = 0.7;
 
 function findCuttingMesh(group: THREE.Object3D): THREE.Mesh | undefined {
   for (const name of CUTTING_MESH_NAMES) {
@@ -32,13 +46,31 @@ function findCuttingMesh(group: THREE.Object3D): THREE.Mesh | undefined {
 
 /**
  * Arête tranchante + contour détecté — tube mesh vert Cutterlab.
- * (Line2 WebGL est trop fin / invisible sur la plupart des GPU Windows.)
+ * Pulse discret pendant l'affinage N3 (hors Hero Renderer).
  */
-export function HeroMomentContourLine({ modelReady }: HeroMomentContourLineProps) {
+export function HeroMomentContourLine({
+  modelReady,
+  contourPoints: contourPointsProp,
+  contourViewBoxWidth: contourViewBoxWidthProp,
+  contourViewBoxHeight: contourViewBoxHeightProp,
+}: HeroMomentContourLineProps) {
   const { modelGroupRef, extrudeGroupRef } = useViewerStore();
-  const { state } = useHeroMoment();
+  const {
+    state,
+    contourPoints: contourPointsFromContext,
+    contourViewBoxWidth: contourViewBoxWidthFromContext,
+    contourViewBoxHeight: contourViewBoxHeightFromContext,
+  } = useHeroMoment();
+  const previewActivity = usePreviewActivity();
+  const contourPulse = isContourPulseActivity(previewActivity);
+
+  const contourPoints = contourPointsProp ?? contourPointsFromContext;
+  const contourViewBoxWidth = contourViewBoxWidthProp ?? contourViewBoxWidthFromContext;
+  const contourViewBoxHeight = contourViewBoxHeightProp ?? contourViewBoxHeightFromContext;
+
   const profileRef = useRef<ContourProfile | null>(null);
   const groupRef = useRef<THREE.Group>(null);
+  const materialRef = useRef<THREE.MeshBasicMaterial>(null);
   const [portalTarget, setPortalTarget] = useState<THREE.Object3D | null>(null);
   const [ringVersion, setRingVersion] = useState(0);
 
@@ -52,10 +84,20 @@ export function HeroMomentContourLine({ modelReady }: HeroMomentContourLineProps
     const mesh = findCuttingMesh(extrude);
     if (!mesh) return;
 
-    profileRef.current = buildContourProfile(mesh);
+    profileRef.current = buildContourProfile(mesh, contourPoints, {
+      width: contourViewBoxWidth,
+      height: contourViewBoxHeight,
+    });
     setPortalTarget(root);
-    setRingVersion((v) => v + 1);
-  }, [modelReady, modelGroupRef, extrudeGroupRef]);
+    setRingVersion((version) => version + 1);
+  }, [
+    contourPoints,
+    contourViewBoxWidth,
+    contourViewBoxHeight,
+    modelReady,
+    modelGroupRef,
+    extrudeGroupRef,
+  ]);
 
   const edgeCurve = useMemo(() => {
     const profile = profileRef.current;
@@ -69,30 +111,49 @@ export function HeroMomentContourLine({ modelReady }: HeroMomentContourLineProps
     return Math.max(64, count * 10);
   }, [ringVersion]);
 
-  useFrame(() => {
-    const profile = profileRef.current;
-    const extrude = extrudeGroupRef.current;
-    const group = groupRef.current;
-    if (!profile || !extrude || !group) return;
-
-    const edgeY =
-      state.extrudeT <= 0
-        ? profile.minY
-        : cuttingEdgeY(profile, state.extrudeT);
-    const lift = state.extrudeT > 0 ? profile.height * 0.035 : 0;
-    group.position.y = extrude.position.y + edgeY + lift;
-  });
-
-  const visible =
-    modelReady &&
-    portalTarget != null &&
-    profileRef.current != null &&
-    edgeCurve != null &&
+  const heroPresentationVisible =
     state.extrudeT <= 0.02 &&
     state.showDetectedContour &&
     state.contourLineOpacity > 0.01;
 
-  if (!visible) return null;
+  const refiningOverlayVisible =
+    contourPulse && state.extrudeT > 0.98 && state.interactionEnabled;
+
+  const shouldRender =
+    modelReady &&
+    portalTarget != null &&
+    profileRef.current != null &&
+    edgeCurve != null &&
+    (heroPresentationVisible || refiningOverlayVisible);
+
+  useFrame(({ clock }) => {
+    const profile = profileRef.current;
+    const extrude = extrudeGroupRef.current;
+    const group = groupRef.current;
+    const material = materialRef.current;
+    if (!profile || !extrude || !group) return;
+
+    const pulseActive =
+      contourPulse && state.extrudeT > 0.98 && state.interactionEnabled;
+
+    const edgeY =
+      pulseActive || state.extrudeT <= 0
+        ? profile.minY
+        : cuttingEdgeY(profile, state.extrudeT);
+    const lift = pulseActive || state.extrudeT > 0 ? profile.height * 0.035 : 0;
+    group.position.y = extrude.position.y + edgeY + lift;
+
+    if (!material) return;
+
+    const heroOpacity = state.contourLineOpacity;
+    const baseOpacity = pulseActive ? REFINING_CONTOUR_OPACITY : heroOpacity;
+    const wave = pulseActive
+      ? 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * Math.PI * 2 * REFINING_PULSE_HZ))
+      : 1;
+    material.opacity = Math.min(1, baseOpacity * wave);
+  });
+
+  if (!shouldRender) return null;
 
   return createPortal(
     <group ref={groupRef} renderOrder={31}>
@@ -107,10 +168,11 @@ export function HeroMomentContourLine({ modelReady }: HeroMomentContourLineProps
           ]}
         />
         <meshBasicMaterial
+          ref={materialRef}
           color={HERO_MOMENT_CUTTERLAB_LIME}
           toneMapped={false}
           transparent
-          opacity={state.contourLineOpacity}
+          opacity={refiningOverlayVisible ? REFINING_CONTOUR_OPACITY : state.contourLineOpacity}
           depthTest={false}
           depthWrite={false}
         />

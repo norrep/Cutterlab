@@ -1,0 +1,734 @@
+{
+  "phase": "1.5",
+  "devCompareUrl": "/workshop/dev-preview-compare",
+  "cases": [
+    {
+      "name": "test-star",
+      "description": "Référence étoile",
+      "widthMm": 80.0,
+      "timingMs": {
+        "meshGeneration": 264.5,
+        "legacyRegionPrep": 170.1,
+        "singleRegionPrep": 841.3,
+        "legacyGlbExport": 4.3,
+        "singleGlbExport": 11.9
+      },
+      "serverProfileSteps": [
+        {
+          "step": "copy_production_mesh",
+          "ms": 0.8,
+          "faces": 8358,
+          "vertices": 4173,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_wall",
+          "ms": 0.65,
+          "faces": 6496,
+          "vertices": 3248,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_handle",
+          "ms": 0.61,
+          "faces": 6640,
+          "vertices": 3320,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_rib_0",
+          "ms": 0.07,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_rib_1",
+          "ms": 0.06,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 1
+        },
+        {
+          "step": "translate_wall",
+          "ms": 1.37,
+          "faces": 6496,
+          "vertices": 3248,
+          "copies": 0
+        },
+        {
+          "step": "clip_cutting_edge_zone",
+          "ms": 777.74,
+          "faces": 6496,
+          "vertices": 4872,
+          "copies": 0
+        },
+        {
+          "step": "clip_cutting_zone",
+          "ms": 0,
+          "faces": 6496,
+          "vertices": 4872,
+          "copies": 0
+        },
+        {
+          "step": "translate_handle",
+          "ms": 1.68,
+          "faces": 6640,
+          "vertices": 3320,
+          "copies": 0
+        },
+        {
+          "step": "translate_product",
+          "ms": 1.5,
+          "faces": 8358,
+          "vertices": 4173,
+          "copies": 0
+        },
+        {
+          "step": "translate_rib_0",
+          "ms": 0.57,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 0
+        },
+        {
+          "step": "translate_rib_1",
+          "ms": 0.3,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 0
+        },
+        {
+          "step": "fix_normals_regions",
+          "ms": 18.28,
+          "faces": 0,
+          "vertices": 0,
+          "copies": 0
+        },
+        {
+          "step": "build_scene_and_export_glb",
+          "ms": 11.87,
+          "faces": 8358,
+          "vertices": 4173,
+          "copies": 0
+        }
+      ],
+      "production": {
+        "faces": 8358,
+        "bytesStl": 417984
+      },
+      "legacyGlb": {
+        "bytes": 167872,
+        "facesProduct": 4172,
+        "weight": {
+          "totalBytes": 167872,
+          "regionCount": 4,
+          "regions": {
+            "cutting_edge": {
+              "faces": 1280,
+              "vertices": 960,
+              "stlProxyBytes": 64084,
+              "watertight": false
+            },
+            "cutting_zone": {
+              "faces": 1280,
+              "vertices": 960,
+              "stlProxyBytes": 64084,
+              "watertight": false
+            },
+            "handle": {
+              "faces": 1612,
+              "vertices": 806,
+              "stlProxyBytes": 80684,
+              "watertight": true
+            },
+            "product": {
+              "faces": 4172,
+              "vertices": 2726,
+              "stlProxyBytes": 208684,
+              "watertight": false
+            }
+          },
+          "stlProxyTotalBytes": 417536,
+          "duplicationAnalysis": {
+            "productFaces": 4172,
+            "heroRenderableFaces": 4172,
+            "productInFileButNotRenderedWhenHeroSplit": true,
+            "estimatedDuplicationRatio": 2.487,
+            "productShareOfStlProxy": 0.5
+          }
+        }
+      },
+      "singleGlb": {
+        "bytes": 552188,
+        "facesProduct": 8358,
+        "weight": {
+          "totalBytes": 552188,
+          "regionCount": 6,
+          "regions": {
+            "cutting_edge": {
+              "faces": 6496,
+              "vertices": 4872,
+              "stlProxyBytes": 324884,
+              "watertight": false
+            },
+            "cutting_zone": {
+              "faces": 6496,
+              "vertices": 4872,
+              "stlProxyBytes": 324884,
+              "watertight": false
+            },
+            "handle": {
+              "faces": 6640,
+              "vertices": 3320,
+              "stlProxyBytes": 332084,
+              "watertight": true
+            },
+            "product": {
+              "faces": 8358,
+              "vertices": 4173,
+              "stlProxyBytes": 417984,
+              "watertight": true
+            },
+            "rib_0": {
+              "faces": 260,
+              "vertices": 132,
+              "stlProxyBytes": 13084,
+              "watertight": true
+            },
+            "rib_1": {
+              "faces": 260,
+              "vertices": 132,
+              "stlProxyBytes": 13084,
+              "watertight": true
+            }
+          },
+          "stlProxyTotalBytes": 1426004,
+          "duplicationAnalysis": {
+            "productFaces": 8358,
+            "heroRenderableFaces": 20152,
+            "productInFileButNotRenderedWhenHeroSplit": true,
+            "estimatedDuplicationRatio": 2.582,
+            "productShareOfStlProxy": 0.293
+          }
+        }
+      },
+      "overlapDiagnostic": {
+        "clientBehavior": {
+          "whenHeroSplit": "Rend cutting_edge + cutting_zone + handle + ribs — PAS product",
+          "whenNoHeroSplit": "Rend product ou cutting_edge uniquement",
+          "productParsedFromGlb": true,
+          "productNormalizedWhenHeroSplit": false,
+          "gpuDuplicateProductPlusRegions": false,
+          "fileContainsProductPlusRegions": true
+        },
+        "overlapRisk": {
+          "wallHandleJunction": "cutting_edge et handle se chevauchent aux jonctions pré-union",
+          "ribWallFusion": "rib_* chevauche cutting_edge là où fusionnés en fabrication",
+          "zFightingLikely": "possible aux interfaces (même qu'en legacy Hero)"
+        },
+        "productFaces": 8358,
+        "heroRegionFaces": 20152,
+        "clientRendersHeroSplit": true,
+        "clientRendersProductSimultaneously": false
+      },
+      "fidelity": {
+        "bboxDeltaMm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "productFaceMatch": true
+      }
+    },
+    {
+      "name": "coeur",
+      "description": "Forme courbe",
+      "widthMm": 70.0,
+      "timingMs": {
+        "meshGeneration": 289.5,
+        "legacyRegionPrep": 183.4,
+        "singleRegionPrep": 1070.6,
+        "legacyGlbExport": 3.9,
+        "singleGlbExport": 16.3
+      },
+      "serverProfileSteps": [
+        {
+          "step": "copy_production_mesh",
+          "ms": 1.83,
+          "faces": 20488,
+          "vertices": 10238,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_wall",
+          "ms": 0.87,
+          "faces": 9300,
+          "vertices": 4650,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_handle",
+          "ms": 1.3,
+          "faces": 13504,
+          "vertices": 6752,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_rib_0",
+          "ms": 0.15,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_rib_1",
+          "ms": 0.11,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 1
+        },
+        {
+          "step": "translate_wall",
+          "ms": 1.93,
+          "faces": 9300,
+          "vertices": 4650,
+          "copies": 0
+        },
+        {
+          "step": "clip_cutting_edge_zone",
+          "ms": 944.47,
+          "faces": 9300,
+          "vertices": 6975,
+          "copies": 0
+        },
+        {
+          "step": "clip_cutting_zone",
+          "ms": 0,
+          "faces": 9300,
+          "vertices": 6975,
+          "copies": 0
+        },
+        {
+          "step": "translate_handle",
+          "ms": 2.41,
+          "faces": 13504,
+          "vertices": 6752,
+          "copies": 0
+        },
+        {
+          "step": "translate_product",
+          "ms": 3.37,
+          "faces": 20488,
+          "vertices": 10238,
+          "copies": 0
+        },
+        {
+          "step": "translate_rib_0",
+          "ms": 0.23,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 0
+        },
+        {
+          "step": "translate_rib_1",
+          "ms": 0.14,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 0
+        },
+        {
+          "step": "fix_normals_regions",
+          "ms": 25.01,
+          "faces": 0,
+          "vertices": 0,
+          "copies": 0
+        },
+        {
+          "step": "build_scene_and_export_glb",
+          "ms": 16.33,
+          "faces": 20488,
+          "vertices": 10238,
+          "copies": 0
+        }
+      ],
+      "production": {
+        "faces": 20488,
+        "bytesStl": 1024484
+      },
+      "legacyGlb": {
+        "bytes": 173628,
+        "facesProduct": 4340,
+        "weight": {
+          "totalBytes": 173628,
+          "regionCount": 4,
+          "regions": {
+            "cutting_edge": {
+              "faces": 1256,
+              "vertices": 942,
+              "stlProxyBytes": 62884,
+              "watertight": false
+            },
+            "cutting_zone": {
+              "faces": 1256,
+              "vertices": 942,
+              "stlProxyBytes": 62884,
+              "watertight": false
+            },
+            "handle": {
+              "faces": 1828,
+              "vertices": 914,
+              "stlProxyBytes": 91484,
+              "watertight": true
+            },
+            "product": {
+              "faces": 4340,
+              "vertices": 2798,
+              "stlProxyBytes": 217084,
+              "watertight": false
+            }
+          },
+          "stlProxyTotalBytes": 434336,
+          "duplicationAnalysis": {
+            "productFaces": 4340,
+            "heroRenderableFaces": 4340,
+            "productInFileButNotRenderedWhenHeroSplit": true,
+            "estimatedDuplicationRatio": 2.502,
+            "productShareOfStlProxy": 0.5
+          }
+        }
+      },
+      "singleGlb": {
+        "bytes": 1011860,
+        "facesProduct": 20488,
+        "weight": {
+          "totalBytes": 1011860,
+          "regionCount": 6,
+          "regions": {
+            "cutting_edge": {
+              "faces": 9300,
+              "vertices": 6975,
+              "stlProxyBytes": 465084,
+              "watertight": false
+            },
+            "cutting_zone": {
+              "faces": 9300,
+              "vertices": 6975,
+              "stlProxyBytes": 465084,
+              "watertight": false
+            },
+            "handle": {
+              "faces": 13504,
+              "vertices": 6752,
+              "stlProxyBytes": 675284,
+              "watertight": true
+            },
+            "product": {
+              "faces": 20488,
+              "vertices": 10238,
+              "stlProxyBytes": 1024484,
+              "watertight": true
+            },
+            "rib_0": {
+              "faces": 260,
+              "vertices": 132,
+              "stlProxyBytes": 13084,
+              "watertight": true
+            },
+            "rib_1": {
+              "faces": 260,
+              "vertices": 132,
+              "stlProxyBytes": 13084,
+              "watertight": true
+            }
+          },
+          "stlProxyTotalBytes": 2656104,
+          "duplicationAnalysis": {
+            "productFaces": 20488,
+            "heroRenderableFaces": 32624,
+            "productInFileButNotRenderedWhenHeroSplit": true,
+            "estimatedDuplicationRatio": 2.625,
+            "productShareOfStlProxy": 0.386
+          }
+        }
+      },
+      "overlapDiagnostic": {
+        "clientBehavior": {
+          "whenHeroSplit": "Rend cutting_edge + cutting_zone + handle + ribs — PAS product",
+          "whenNoHeroSplit": "Rend product ou cutting_edge uniquement",
+          "productParsedFromGlb": true,
+          "productNormalizedWhenHeroSplit": false,
+          "gpuDuplicateProductPlusRegions": false,
+          "fileContainsProductPlusRegions": true
+        },
+        "overlapRisk": {
+          "wallHandleJunction": "cutting_edge et handle se chevauchent aux jonctions pré-union",
+          "ribWallFusion": "rib_* chevauche cutting_edge là où fusionnés en fabrication",
+          "zFightingLikely": "possible aux interfaces (même qu'en legacy Hero)"
+        },
+        "productFaces": 20488,
+        "heroRegionFaces": 32624,
+        "clientRendersHeroSplit": true,
+        "clientRendersProductSimultaneously": false
+      },
+      "fidelity": {
+        "bboxDeltaMm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "productFaceMatch": true
+      }
+    },
+    {
+      "name": "rib-visible",
+      "description": "Grand cutter 2 nervures",
+      "widthMm": 120.0,
+      "timingMs": {
+        "meshGeneration": 197.8,
+        "legacyRegionPrep": 154.5,
+        "singleRegionPrep": 810.3,
+        "legacyGlbExport": 3.7,
+        "singleGlbExport": 10.4
+      },
+      "serverProfileSteps": [
+        {
+          "step": "copy_production_mesh",
+          "ms": 1.24,
+          "faces": 8542,
+          "vertices": 4265,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_wall",
+          "ms": 0.79,
+          "faces": 6876,
+          "vertices": 3438,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_handle",
+          "ms": 0.77,
+          "faces": 7092,
+          "vertices": 3546,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_rib_0",
+          "ms": 0.12,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 1
+        },
+        {
+          "step": "copy_semantic_rib_1",
+          "ms": 0.08,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 1
+        },
+        {
+          "step": "translate_wall",
+          "ms": 1.21,
+          "faces": 6876,
+          "vertices": 3438,
+          "copies": 0
+        },
+        {
+          "step": "clip_cutting_edge_zone",
+          "ms": 755.69,
+          "faces": 6876,
+          "vertices": 5157,
+          "copies": 0
+        },
+        {
+          "step": "clip_cutting_zone",
+          "ms": 0,
+          "faces": 6876,
+          "vertices": 5157,
+          "copies": 0
+        },
+        {
+          "step": "translate_handle",
+          "ms": 1.59,
+          "faces": 7092,
+          "vertices": 3546,
+          "copies": 0
+        },
+        {
+          "step": "translate_product",
+          "ms": 1.53,
+          "faces": 8542,
+          "vertices": 4265,
+          "copies": 0
+        },
+        {
+          "step": "translate_rib_0",
+          "ms": 0.2,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 0
+        },
+        {
+          "step": "translate_rib_1",
+          "ms": 0.14,
+          "faces": 260,
+          "vertices": 132,
+          "copies": 0
+        },
+        {
+          "step": "fix_normals_regions",
+          "ms": 13.76,
+          "faces": 0,
+          "vertices": 0,
+          "copies": 0
+        },
+        {
+          "step": "build_scene_and_export_glb",
+          "ms": 10.42,
+          "faces": 8542,
+          "vertices": 4265,
+          "copies": 0
+        }
+      ],
+      "production": {
+        "faces": 8542,
+        "bytesStl": 427184
+      },
+      "legacyGlb": {
+        "bytes": 169708,
+        "facesProduct": 4220,
+        "weight": {
+          "totalBytes": 169708,
+          "regionCount": 4,
+          "regions": {
+            "cutting_edge": {
+              "faces": 1288,
+              "vertices": 966,
+              "stlProxyBytes": 64484,
+              "watertight": false
+            },
+            "cutting_zone": {
+              "faces": 1288,
+              "vertices": 966,
+              "stlProxyBytes": 64484,
+              "watertight": false
+            },
+            "handle": {
+              "faces": 1644,
+              "vertices": 822,
+              "stlProxyBytes": 82284,
+              "watertight": true
+            },
+            "product": {
+              "faces": 4220,
+              "vertices": 2754,
+              "stlProxyBytes": 211084,
+              "watertight": false
+            }
+          },
+          "stlProxyTotalBytes": 422336,
+          "duplicationAnalysis": {
+            "productFaces": 4220,
+            "heroRenderableFaces": 4220,
+            "productInFileButNotRenderedWhenHeroSplit": true,
+            "estimatedDuplicationRatio": 2.489,
+            "productShareOfStlProxy": 0.5
+          }
+        }
+      },
+      "singleGlb": {
+        "bytes": 579600,
+        "facesProduct": 8542,
+        "weight": {
+          "totalBytes": 579600,
+          "regionCount": 6,
+          "regions": {
+            "cutting_edge": {
+              "faces": 6876,
+              "vertices": 5157,
+              "stlProxyBytes": 343884,
+              "watertight": false
+            },
+            "cutting_zone": {
+              "faces": 6876,
+              "vertices": 5157,
+              "stlProxyBytes": 343884,
+              "watertight": false
+            },
+            "handle": {
+              "faces": 7092,
+              "vertices": 3546,
+              "stlProxyBytes": 354684,
+              "watertight": true
+            },
+            "product": {
+              "faces": 8542,
+              "vertices": 4265,
+              "stlProxyBytes": 427184,
+              "watertight": true
+            },
+            "rib_0": {
+              "faces": 260,
+              "vertices": 132,
+              "stlProxyBytes": 13084,
+              "watertight": true
+            },
+            "rib_1": {
+              "faces": 260,
+              "vertices": 132,
+              "stlProxyBytes": 13084,
+              "watertight": true
+            }
+          },
+          "stlProxyTotalBytes": 1495804,
+          "duplicationAnalysis": {
+            "productFaces": 8542,
+            "heroRenderableFaces": 21364,
+            "productInFileButNotRenderedWhenHeroSplit": true,
+            "estimatedDuplicationRatio": 2.581,
+            "productShareOfStlProxy": 0.286
+          }
+        }
+      },
+      "overlapDiagnostic": {
+        "clientBehavior": {
+          "whenHeroSplit": "Rend cutting_edge + cutting_zone + handle + ribs — PAS product",
+          "whenNoHeroSplit": "Rend product ou cutting_edge uniquement",
+          "productParsedFromGlb": true,
+          "productNormalizedWhenHeroSplit": false,
+          "gpuDuplicateProductPlusRegions": false,
+          "fileContainsProductPlusRegions": true
+        },
+        "overlapRisk": {
+          "wallHandleJunction": "cutting_edge et handle se chevauchent aux jonctions pré-union",
+          "ribWallFusion": "rib_* chevauche cutting_edge là où fusionnés en fabrication",
+          "zFightingLikely": "possible aux interfaces (même qu'en legacy Hero)"
+        },
+        "productFaces": 8542,
+        "heroRegionFaces": 21364,
+        "clientRendersHeroSplit": true,
+        "clientRendersProductSimultaneously": false
+      },
+      "fidelity": {
+        "bboxDeltaMm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "productFaceMatch": true
+      }
+    }
+  ],
+  "decision": {
+    "conclusion": "B",
+    "label": "Prêt pour commit derrière flag uniquement",
+    "rationale": "Fidélité et architecture validées ; performances serveur et poids GLB encore insuffisants pour activation par défaut sans Phase 2.",
+    "checks": {
+      "fidelityOk": true,
+      "noGpuDuplicateProduct": true,
+      "singlePrepSlowerThanLegacy": true,
+      "singleGlbHeavier": true
+    }
+  }
+}

@@ -18,8 +18,12 @@ from presentation_profiles import PRESENTATION_SCHEMA_VERSION, get_camera_hints
 
 PREVIEW_ASSET_ENGINE_VERSION = "cutterlab-preview-asset-1"
 MAX_PREVIEW_FACES = 8000
-# MVP : mesh preview complet (sans decimation) — ~17k faces sur le sample cutter.
-MAX_PREVIEW_FACES_HARD = 25000
+# Atelier fine_details (1200 samples) — autorise plus de faces avant decimation de secours.
+MAX_PREVIEW_FACES_HARD = 45000
+
+PREVIEW_GEOMETRY_PIPELINE_VERSION = "single_mesh_source_v1"
+PREVIEW_PRODUCT_MESH_PIPELINE_VERSION = "single_product_mesh_v2"
+FUNCTIONAL_BAND_COLOR = "#c5ef00"
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,134 @@ def _bounds_payload(mesh: trimesh.Trimesh) -> dict[str, Any]:
 def _prepare_preview_mesh_for_export(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
     """Retourne une copie exportable — sans merge_vertices (preserve l'indexation)."""
     return mesh.copy()
+
+
+def _translate_to_preview_space(
+    mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+) -> trimesh.Trimesh:
+    """Copie + translation vers l'espace preview (sans simplification)."""
+    preview = mesh.copy()
+    preview.apply_translation(
+        [-frame_origin[0], -frame_origin[1], -frame_origin[2]]
+    )
+    return preview
+
+
+def build_single_product_mesh_regions(
+    production_mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+) -> dict[str, trimesh.Trimesh | None]:
+    """Mesh fabrication unique — copie + translation preview, aucune région Hero."""
+    return {"product": _translate_to_preview_space(production_mesh, frame_origin)}
+
+
+def build_functional_band_descriptor(
+    semantic_regions,
+    params,
+    frame_origin: tuple[float, float, float],
+) -> dict[str, Any]:
+    """Bande fonctionnelle shader — seuils Z preview depuis la paroi sémantique (sans clip)."""
+    from cutter_engine import cutting_zone_height
+
+    if semantic_regions is None or semantic_regions.wall.is_empty:
+        return {"enabled": False}
+
+    wall_preview = _translate_to_preview_space(semantic_regions.wall, frame_origin)
+    z_max = float(wall_preview.bounds[1][2])
+    zone_h = float(cutting_zone_height(params))
+    return {
+        "enabled": True,
+        "heightMm": zone_h,
+        "color": FUNCTIONAL_BAND_COLOR,
+        "bandTopPreviewZ": z_max,
+        "bandBottomPreviewZ": z_max - zone_h,
+    }
+
+
+def build_single_mesh_source_regions(
+    production_mesh: trimesh.Trimesh,
+    semantic_regions,
+    params,
+    frame_origin: tuple[float, float, float],
+    *,
+    prepare_for_preview: Callable[..., trimesh.Trimesh] = prepare_mesh_for_preview,
+) -> dict[str, trimesh.Trimesh | None]:
+    """
+    Régions Hero dérivées du mesh fabrication — provenance pré-union, pas de rebuild 2D.
+
+    - ``wall`` / ``handle`` / ``ribs`` : copies orientées impression depuis assemble_cutter.
+    - ``cutting_edge`` / ``cutting_zone`` : clip Z sur la paroi source (pas build_wall).
+    - ``product`` : mesh fabrication complet en espace preview.
+    """
+    from cutter_engine import cutting_zone_height, split_prepared_wall_at_cutting_zone
+
+    if semantic_regions is None:
+        raise ValueError("Provenance sémantique absente — impossible single mesh source.")
+
+    to_preview = lambda mesh: _translate_to_preview_space(mesh, frame_origin)
+
+    wall_preview = to_preview(semantic_regions.wall)
+    cutting_edge, cutting_zone = split_prepared_wall_at_cutting_zone(
+        wall_preview,
+        cutting_zone_height(params),
+    )
+    handle = to_preview(semantic_regions.handle)
+    product = to_preview(production_mesh)
+
+    regions: dict[str, trimesh.Trimesh | None] = {
+        "cutting_edge": cutting_edge,
+        "cutting_zone": cutting_zone,
+        "handle": handle,
+        "product": product,
+    }
+    for index, rib in enumerate(semantic_regions.ribs):
+        if rib is None or rib.is_empty:
+            continue
+        regions[f"rib_{index}"] = to_preview(rib)
+    return regions
+
+
+def preview_pipeline_mode() -> str:
+    """Mode pipeline preview — legacy, single_source_regions, single_product_mesh."""
+    import config
+
+    mode = getattr(config, "PREVIEW_PIPELINE_MODE", "legacy")
+    if mode in ("legacy", "single_source_regions", "single_product_mesh"):
+        return mode
+    if config.PREVIEW_SINGLE_MESH_SOURCE:
+        return "single_source_regions"
+    return "legacy"
+
+
+def build_preview_presentation_regions(
+    production_mesh: trimesh.Trimesh,
+    main,
+    params,
+    frame_origin: tuple[float, float, float],
+    *,
+    semantic_regions=None,
+    prepare_for_preview: Callable[..., trimesh.Trimesh] = prepare_mesh_for_preview,
+) -> dict[str, trimesh.Trimesh | None]:
+    """Dispatch legacy / single_source_regions / single_product_mesh."""
+    mode = preview_pipeline_mode()
+    if mode == "single_product_mesh":
+        return build_single_product_mesh_regions(production_mesh, frame_origin)
+    if mode == "single_source_regions" and semantic_regions is not None:
+        return build_single_mesh_source_regions(
+            production_mesh,
+            semantic_regions,
+            params,
+            frame_origin,
+            prepare_for_preview=prepare_for_preview,
+        )
+    return build_hero_presentation_regions(
+        production_mesh,
+        main,
+        params,
+        frame_origin,
+        prepare_for_preview=prepare_for_preview,
+    )
 
 
 def build_hero_presentation_regions(
@@ -128,6 +260,76 @@ def _concat_prepared_product(prepared: dict[str, trimesh.Trimesh]) -> trimesh.Tr
     return trimesh.util.concatenate(parts)
 
 
+def _enforce_preview_face_budget(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+    """Décimation de secours si le mesh dépasse la limite export GLB."""
+    face_count = len(mesh.faces)
+    if face_count <= MAX_PREVIEW_FACES_HARD:
+        return mesh
+    return simplify_mesh_for_preview(mesh.copy(), MAX_PREVIEW_FACES_HARD)
+
+
+def build_preview_asset_from_product(
+    product_mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    tool_type: str,
+    *,
+    fixture_id: str,
+    model_url: str,
+    functional_band: dict[str, Any] | None = None,
+    preview_geometry: dict[str, Any] | None = None,
+    enforce_face_budget: bool = True,
+) -> PreviewAssetBuildResult:
+    """GLB minimal — un seul nœud ``product`` (mesh fabrication)."""
+    prepared = product_mesh.copy()
+    if enforce_face_budget:
+        prepared = _enforce_preview_face_budget(prepared)
+
+    face_count = len(prepared.faces)
+    scene = trimesh.Scene()
+    scene.add_geometry(prepared, node_name="product", geom_name="product")
+
+    glb_bytes = scene.export(file_type="glb")
+    if not glb_bytes or len(glb_bytes) < 100:
+        raise ValueError("Export GLB product unique vide ou invalide")
+
+    bounds = _bounds_payload(prepared)
+    for key in ("min", "max", "center", "size"):
+        if any(not np.isfinite(v) for v in bounds[key]):
+            raise ValueError(f"Bounds invalides (NaN/Inf) : {key}")
+
+    manifest: dict[str, Any] = {
+        "fixtureId": fixture_id,
+        "schemaVersion": PRESENTATION_SCHEMA_VERSION,
+        "toolType": tool_type,
+        "modelUrl": model_url,
+        "bounds": bounds,
+        "orientation": {
+            "upAxis": "Z",
+            "groundPlane": "xy",
+            "frameOrigin": [float(v) for v in frame_origin],
+        },
+        "geometryRegions": {
+            "product": {"nodeName": "product", "faceCount": int(face_count)},
+        },
+        "metrics": {
+            "faceCount": int(face_count),
+            "fileSizeBytes": int(len(glb_bytes)),
+            "engineVersion": PREVIEW_ASSET_ENGINE_VERSION,
+        },
+        "cameraHints": get_camera_hints(tool_type),
+    }
+    if functional_band is not None:
+        manifest["functionalBand"] = functional_band
+    if preview_geometry is not None:
+        manifest["previewGeometry"] = preview_geometry
+
+    return PreviewAssetBuildResult(
+        glb_bytes=glb_bytes,
+        manifest=manifest,
+        preview_mesh=prepared,
+    )
+
+
 def build_preview_asset_from_regions(
     regions: dict[str, trimesh.Trimesh | None],
     frame_origin: tuple[float, float, float],
@@ -136,6 +338,8 @@ def build_preview_asset_from_regions(
     fixture_id: str,
     model_url: str,
     prepare_for_preview: Callable[..., trimesh.Trimesh] = prepare_mesh_for_preview,
+    preview_geometry: dict[str, Any] | None = None,
+    enforce_face_budget: bool = True,
 ) -> PreviewAssetBuildResult:
     """GLB multi-régions (cutting_edge, handle, rib_*) pour Hero Moment."""
     prepared: dict[str, trimesh.Trimesh] = {}
@@ -164,11 +368,10 @@ def build_preview_asset_from_regions(
         prepared["product"] = _concat_prepared_product(prepared)
 
     combined = prepared["product"]
+    if enforce_face_budget:
+        combined = _enforce_preview_face_budget(combined)
+    prepared["product"] = combined
     face_count = len(combined.faces)
-    if face_count > MAX_PREVIEW_FACES_HARD:
-        raise ValueError(
-            f"Preview mesh trop dense : {face_count} faces (max {MAX_PREVIEW_FACES_HARD})"
-        )
 
     scene = trimesh.Scene()
     for name, mesh in prepared.items():
@@ -207,6 +410,8 @@ def build_preview_asset_from_regions(
         },
         "cameraHints": get_camera_hints(tool_type),
     }
+    if preview_geometry is not None:
+        manifest["previewGeometry"] = preview_geometry
 
     return PreviewAssetBuildResult(
         glb_bytes=glb_bytes,
@@ -242,9 +447,8 @@ def build_preview_asset(
 
     face_count = len(preview.faces)
     if face_count > MAX_PREVIEW_FACES_HARD:
-        raise ValueError(
-            f"Preview mesh trop dense : {face_count} faces (max {MAX_PREVIEW_FACES_HARD})"
-        )
+        preview = simplify_mesh_for_preview(preview, MAX_PREVIEW_FACES_HARD)
+        face_count = len(preview.faces)
 
     glb_bytes = preview.export(file_type="glb")
     if not glb_bytes or len(glb_bytes) < 100:

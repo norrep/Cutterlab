@@ -106,6 +106,9 @@ Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WOR
 **Prérequis clôturés :**
 - [x] **Sprint 4C** — Hero Moment + Atelier Reveal + orbit — [SPRINT_4C](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md)
 - [x] Hero Product Renderer — mature, gelé
+- [x] **Hero Runtime Phase 2** — mesh fabrication unique (`single_product_mesh`) — [PHASE-2-HERO-RUNTIME](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md)
+
+**Preview pipeline actif :** `PREVIEW_PIPELINE_MODE = "single_product_mesh"` — GLB = 1 nœud `product`, shader reveal + bande fonctionnelle. Modes `legacy` / `single_source_regions` conservés pour comparaison (suppression prévue après stabilité).
 
 ---
 
@@ -137,6 +140,7 @@ Documentation : [MATERIAL_INTELLIGENCE_ENGINE.md](./docs/product/MATERIAL_INTELL
 | **6.5.3 bis** | Ergonomics Physical Mapping | **Livré** — [ERGONOMICS_PHYSICAL_MAPPING.md](./docs/product/ERGONOMICS_PHYSICAL_MAPPING.md) |
 | **6.5.3 ter** | Engineering Resolution Pipeline | **Livré** — `resolve_cutter_engineering()` · `EngineeringResolvedCutter` |
 | **6.5.4** | Ergonomics Integration — Phase 1 (poignée) | **Livré** — `apply_ergonomics_physical()` |
+| **6.5.5** | Handle Comfort Geometry — chanfreins poignée | **Livré** — [HANDLE_COMFORT_GEOMETRY.md](./docs/product/HANDLE_COMFORT_GEOMETRY.md) |
 | **6.5.3** | Ergonomics Solver — intégration mesh avancée (congés, relief) | Planifié |
 | **6.5.2** | Manufacturing solvers (suite) | Planifié |
 | **6.6** | UI Material Selector — 4 cartes | Planifié |

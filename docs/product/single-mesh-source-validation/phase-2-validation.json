@@ -1,0 +1,217 @@
+{
+  "phase": "2-validation",
+  "pipelineMode": "single_product_mesh",
+  "cases": [
+    {
+      "name": "simple",
+      "description": "Forme simple (étoile)",
+      "widthMm": 80.0,
+      "svg": "fixtures\\test-star.svg",
+      "timingMs": {
+        "meshGeneration": 221.1,
+        "productPrep": 1.4,
+        "glbExport": 2.9,
+        "totalPrepExport": 4.2
+      },
+      "productionFaces": 8358,
+      "glbBytes": 151124,
+      "glbNodeCount": 1,
+      "glbNodes": [
+        "product"
+      ],
+      "singleProductNodeOnly": true,
+      "faceCountMatchesProduction": true,
+      "bboxDeltaMm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fidelityOk": true,
+      "functionalBand": {
+        "bandTopPreviewZ": 7.000000000000011,
+        "bandBottomPreviewZ": 6.000000000000011,
+        "heightMm": 1.0,
+        "wallZMax": 7.000000000000011,
+        "handleZMax": -6.217248937900877e-15,
+        "handleZMin": -5.000000000000018,
+        "bandWithinWall": true,
+        "handleNotInBandZRange": true
+      },
+      "checks": {
+        "singleProductNode": true,
+        "noClipPath": true,
+        "fidelityBbox": true,
+        "bandOnWallOnly": true
+      }
+    },
+    {
+      "name": "courbe",
+      "description": "Forme courbe (cœur)",
+      "widthMm": 70.0,
+      "svg": "examples\\coeur.svg",
+      "timingMs": {
+        "meshGeneration": 241.6,
+        "productPrep": 3.0,
+        "glbExport": 6.1,
+        "totalPrepExport": 9.1
+      },
+      "productionFaces": 20488,
+      "glbBytes": 369468,
+      "glbNodeCount": 1,
+      "glbNodes": [
+        "product"
+      ],
+      "singleProductNodeOnly": true,
+      "faceCountMatchesProduction": true,
+      "bboxDeltaMm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fidelityOk": true,
+      "functionalBand": {
+        "bandTopPreviewZ": 7.000000000000011,
+        "bandBottomPreviewZ": 6.000000000000011,
+        "heightMm": 1.0,
+        "wallZMax": 7.000000000000011,
+        "handleZMax": -7.105427357601002e-15,
+        "handleZMin": -5.000000000000018,
+        "bandWithinWall": true,
+        "handleNotInBandZRange": true
+      },
+      "checks": {
+        "singleProductNode": true,
+        "noClipPath": true,
+        "fidelityBbox": true,
+        "bandOnWallOnly": true
+      }
+    },
+    {
+      "name": "rib-visible",
+      "description": "Grand cutter nervures",
+      "widthMm": 120.0,
+      "svg": "fixtures\\test-star.svg",
+      "timingMs": {
+        "meshGeneration": 217.5,
+        "productPrep": 1.4,
+        "glbExport": 3.0,
+        "totalPrepExport": 4.4
+      },
+      "productionFaces": 8542,
+      "glbBytes": 154436,
+      "glbNodeCount": 1,
+      "glbNodes": [
+        "product"
+      ],
+      "singleProductNodeOnly": true,
+      "faceCountMatchesProduction": true,
+      "bboxDeltaMm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fidelityOk": true,
+      "functionalBand": {
+        "bandTopPreviewZ": 7.000000000000016,
+        "bandBottomPreviewZ": 6.000000000000016,
+        "heightMm": 1.0,
+        "wallZMax": 7.000000000000016,
+        "handleZMax": -3.552713678800501e-15,
+        "handleZMin": -5.0000000000000195,
+        "bandWithinWall": true,
+        "handleNotInBandZRange": true
+      },
+      "checks": {
+        "singleProductNode": true,
+        "noClipPath": true,
+        "fidelityBbox": true,
+        "bandOnWallOnly": true
+      }
+    },
+    {
+      "name": "petit",
+      "description": "Petit cutter",
+      "widthMm": 40.0,
+      "svg": "fixtures\\test-star.svg",
+      "timingMs": {
+        "meshGeneration": 175.6,
+        "productPrep": 1.2,
+        "glbExport": 2.4,
+        "totalPrepExport": 3.7
+      },
+      "productionFaces": 7168,
+      "glbBytes": 129704,
+      "glbNodeCount": 1,
+      "glbNodes": [
+        "product"
+      ],
+      "singleProductNodeOnly": true,
+      "faceCountMatchesProduction": true,
+      "bboxDeltaMm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fidelityOk": true,
+      "functionalBand": {
+        "bandTopPreviewZ": 7.000000000000007,
+        "bandBottomPreviewZ": 6.000000000000007,
+        "heightMm": 1.0,
+        "wallZMax": 7.000000000000007,
+        "handleZMax": -8.881784197001252e-15,
+        "handleZMin": -5.000000000000016,
+        "bandWithinWall": true,
+        "handleNotInBandZRange": true
+      },
+      "checks": {
+        "singleProductNode": true,
+        "noClipPath": true,
+        "fidelityBbox": true,
+        "bandOnWallOnly": true
+      }
+    },
+    {
+      "name": "complexe",
+      "description": "Dessin complexe (monstera)",
+      "widthMm": 90.0,
+      "svg": "examples\\monstera.svg",
+      "timingMs": {
+        "meshGeneration": 274.6,
+        "productPrep": 3.2,
+        "glbExport": 6.5,
+        "totalPrepExport": 9.7
+      },
+      "productionFaces": 21526,
+      "glbBytes": 388136,
+      "glbNodeCount": 1,
+      "glbNodes": [
+        "product"
+      ],
+      "singleProductNodeOnly": true,
+      "faceCountMatchesProduction": true,
+      "bboxDeltaMm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fidelityOk": true,
+      "functionalBand": {
+        "bandTopPreviewZ": 7.000000000000011,
+        "bandBottomPreviewZ": 6.000000000000011,
+        "heightMm": 1.0,
+        "wallZMax": 7.000000000000011,
+        "handleZMax": -5.329070518200751e-15,
+        "handleZMin": -5.000000000000018,
+        "bandWithinWall": true,
+        "handleNotInBandZRange": true
+      },
+      "checks": {
+        "singleProductNode": true,
+        "noClipPath": true,
+        "fidelityBbox": true,
+        "bandOnWallOnly": true
+      }
+    }
+  ],
+  "allPassed": true
+}

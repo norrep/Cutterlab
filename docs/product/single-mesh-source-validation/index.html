@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Single Mesh Source — validation Phase 1</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 960px; }
+    article { margin: 1.5rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 8px; }
+    pre { background: #f6f6f6; padding: 0.75rem; overflow-x: auto; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>Single Mesh Source — Phase 1</h1>
+  <p>Comparaison legacy (rebuild Hero) vs single source (provenance fabrication).</p>
+  <article><h2>test-star</h2><p>Legacy rebuild : 151.5 ms régions · Single source : 710.7 ms régions</p><ul><li>STL : <a href="test-star/production.stl">production.stl</a> (8,358 faces)</li><li>GLB legacy : <a href="test-star/legacy-preview.glb">legacy-preview.glb</a> (167,872 o)</li><li>GLB single source : <a href="test-star/single-source-preview.glb">single-source-preview.glb</a> (552,188 o)</li></ul><p>Nervures — legacy : 0 faces · single : 260 faces</p><pre>{
+  &quot;fixture&quot;: &quot;test-star&quot;,
+  &quot;svg&quot;: &quot;fixtures\\test-star.svg&quot;,
+  &quot;widthMm&quot;: 80.0,
+  &quot;timingMs&quot;: {
+    &quot;meshGeneration&quot;: 230.0,
+    &quot;legacyRegionRebuild&quot;: 151.5,
+    &quot;singleSourceRegionPrep&quot;: 710.7,
+    &quot;legacyGlbExport&quot;: 3.7,
+    &quot;singleGlbExport&quot;: 9.1,
+    &quot;legacyTotal&quot;: 385.2,
+    &quot;singleTotal&quot;: 949.9
+  },
+  &quot;production&quot;: {
+    &quot;label&quot;: &quot;production&quot;,
+    &quot;vertices&quot;: 4173,
+    &quot;faces&quot;: 8358,
+    &quot;watertight&quot;: true,
+    &quot;components&quot;: 1,
+    &quot;bboxSize&quot;: [
+      94.4395751953125,
+      94.7500114440918,
+      17.00000000000001
+    ],
+    &quot;volume&quot;: 18008.29483551084
+  },
+  &quot;legacyGlb&quot;: {
+    &quot;label&quot;: &quot;legacy&quot;,
+    &quot;vertices&quot;: 2726,
+    &quot;faces&quot;: 4172,
+    &quot;watertight&quot;: false,
+    &quot;components&quot;: 3,
+    &quot;bboxSize&quot;: [
+      89.9085816374406,
+      89.99180476913895,
+      12.000000000000028
+    ],
+    &quot;volume&quot;: null,
+    &quot;bytes&quot;: 167872
+  },
+  &quot;singleGlb&quot;: {
+    &quot;label&quot;: &quot;single&quot;,
+    &quot;vertices&quot;: 4173,
+    &quot;faces&quot;: 8358,
+    &quot;watertight&quot;: true,
+    &quot;components&quot;: 1,
+    &quot;bboxSize&quot;: [
+      94.4395751953125,
+      94.7500114440918,
+      17.00000000000001
+    ],
+    &quot;volume&quot;: 18008.294835510842,
+    &quot;bytes&quot;: 552188
+  },
+  &quot;fidelity&quot;: {
+    &quot;bboxSizeDeltaMm&quot;: [
+      0.0,
+      0.0,
+      0.0
+    ],
+    &quot;legacyRibFaces&quot;: 0,
+    &quot;singleRibFaces&quot;: 260,
+    &quot;productFaceCountMatchesProduction&quot;: true
+  },
+  &quot;featureFlag&quot;: true
+}</pre></article><article><h2>coeur</h2><p>Legacy rebuild : 166.5 ms régions · Single source : 981.1 ms régions</p><ul><li>STL : <a href="coeur/production.stl">production.stl</a> (20,488 faces)</li><li>GLB legacy : <a href="coeur/legacy-preview.glb">legacy-preview.glb</a> (173,628 o)</li><li>GLB single source : <a href="coeur/single-source-preview.glb">single-source-preview.glb</a> (1,011,860 o)</li></ul><p>Nervures — legacy : 0 faces · single : 260 faces</p><pre>{
+  &quot;fixture&quot;: &quot;coeur&quot;,
+  &quot;svg&quot;: &quot;examples\\coeur.svg&quot;,
+  &quot;widthMm&quot;: 70.0,
+  &quot;timingMs&quot;: {
+    &quot;meshGeneration&quot;: 265.3,
+    &quot;legacyRegionRebuild&quot;: 166.5,
+    &quot;singleSourceRegionPrep&quot;: 981.1,
+    &quot;legacyGlbExport&quot;: 4.1,
+    &quot;singleGlbExport&quot;: 16.2,
+    &quot;legacyTotal&quot;: 435.8,
+    &quot;singleTotal&quot;: 1262.6
+  },
+  &quot;production&quot;: {
+    &quot;label&quot;: &quot;production&quot;,
+    &quot;vertices&quot;: 10238,
+    &quot;faces&quot;: 20488,
+    &quot;watertight&quot;: true,
+    &quot;components&quot;: 1,
+    &quot;bboxSize&quot;: [
+      82.16567611694336,
+      83.05160140991211,
+      17.00000000000001
+    ],
+    &quot;volume&quot;: 14263.865971660713
+  },
+  &quot;legacyGlb&quot;: {
+    &quot;label&quot;: &quot;legacy&quot;,
+    &quot;vertices&quot;: 2798,
+    &quot;faces&quot;: 4340,
+    &quot;watertight&quot;: false,
+    &quot;components&quot;: 3,
+    &quot;bboxSize&quot;: [
+      79.56250218320633,
+      79.98831182047905,
+      12.000000000000028
+    ],
+    &quot;volume&quot;: null,
+    &quot;bytes&quot;: 173628
+  },
+  &quot;singleGlb&quot;: {
+    &quot;label&quot;: &quot;single&quot;,
+    &quot;vertices&quot;: 10238,
+    &quot;faces&quot;: 20488,
+    &quot;watertight&quot;: true,
+    &quot;components&quot;: 1,
+    &quot;bboxSize&quot;: [
+      82.16567611694336,
+      83.05160140991211,
+      17.00000000000001
+    ],
+    &quot;volume&quot;: 14263.865971660713,
+    &quot;bytes&quot;: 1011860
+  },
+  &quot;fidelity&quot;: {
+    &quot;bboxSizeDeltaMm&quot;: [
+      0.0,
+      0.0,
+      0.0
+    ],
+    &quot;legacyRibFaces&quot;: 0,
+    &quot;singleRibFaces&quot;: 260,
+    &quot;productFaceCountMatchesProduction&quot;: true
+  },
+  &quot;featureFlag&quot;: true
+}</pre></article>
+</body>
+</html>

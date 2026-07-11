@@ -1,0 +1,66 @@
+{
+  "fixture": "test-star",
+  "svg": "fixtures\\test-star.svg",
+  "widthMm": 80.0,
+  "timingMs": {
+    "meshGeneration": 230.0,
+    "legacyRegionRebuild": 151.5,
+    "singleSourceRegionPrep": 710.7,
+    "legacyGlbExport": 3.7,
+    "singleGlbExport": 9.1,
+    "legacyTotal": 385.2,
+    "singleTotal": 949.9
+  },
+  "production": {
+    "label": "production",
+    "vertices": 4173,
+    "faces": 8358,
+    "watertight": true,
+    "components": 1,
+    "bboxSize": [
+      94.4395751953125,
+      94.7500114440918,
+      17.00000000000001
+    ],
+    "volume": 18008.29483551084
+  },
+  "legacyGlb": {
+    "label": "legacy",
+    "vertices": 2726,
+    "faces": 4172,
+    "watertight": false,
+    "components": 3,
+    "bboxSize": [
+      89.9085816374406,
+      89.99180476913895,
+      12.000000000000028
+    ],
+    "volume": null,
+    "bytes": 167872
+  },
+  "singleGlb": {
+    "label": "single",
+    "vertices": 4173,
+    "faces": 8358,
+    "watertight": true,
+    "components": 1,
+    "bboxSize": [
+      94.4395751953125,
+      94.7500114440918,
+      17.00000000000001
+    ],
+    "volume": 18008.294835510842,
+    "bytes": 552188
+  },
+  "fidelity": {
+    "bboxSizeDeltaMm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "legacyRibFaces": 0,
+    "singleRibFaces": 260,
+    "productFaceCountMatchesProduction": true
+  },
+  "featureFlag": true
+}

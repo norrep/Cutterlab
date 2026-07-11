@@ -1,6 +1,11 @@
 import * as THREE from "three";
 
-const CUTTING_MESH_NAMES = ["ProductModelCuttingEdge", "ProductModelMesh"];
+const CUTTING_MESH_NAMES = [
+  "ProductModelCuttingEdge",
+  "ProductModelMesh",
+  "ProductModelHeroProduct",
+  "ProductModelProduct",
+];
 const RIB_NAME_PREFIX = "ProductModelRib_";
 
 function findCuttingMesh(group: THREE.Object3D): THREE.Mesh | undefined {
@@ -16,6 +21,7 @@ export function snapHeroMomentRestPose(
   modelGroup: THREE.Group | null,
   extrudeGroup: THREE.Group | null,
   accessoriesGroup: THREE.Group | null,
+  singleProduct = false,
 ): void {
   if (modelGroup) {
     modelGroup.position.y = 0;
@@ -36,6 +42,13 @@ export function snapHeroMomentRestPose(
       cutting.visible = true;
       cutting.scale.set(1, 1, 1);
       cutting.position.set(0, 0, 0);
+      if (singleProduct && cutting.material instanceof THREE.MeshStandardMaterial) {
+        const shader = cutting.material.userData.shader as
+          | { uniforms: Record<string, { value: number }> }
+          | undefined;
+        if (shader?.uniforms.uRevealT) shader.uniforms.uRevealT.value = 1;
+        if (shader?.uniforms.uFunctionalColorT) shader.uniforms.uFunctionalColorT.value = 1;
+      }
     }
     extrudeGroup.traverse((child) => {
       if (child instanceof THREE.Mesh && child.name.endsWith("CuttingZone")) {

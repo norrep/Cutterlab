@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { updateHeroProductMaterialUniforms } from "@/features/product-viewer/materials/create-hero-product-material";
 import { useViewerStore } from "@/features/product-viewer/state/viewer-store";
 import { ribStaggerProgress } from "@/features/workshop/hero-moment/compute-hero-moment-state";
 import { extrudeGroupOffsetY } from "@/features/workshop/hero-moment/hero-moment-contour-math";
@@ -17,7 +18,12 @@ import {
 } from "@/features/workshop/hero-moment/hero-moment-rest-snap";
 import { useHeroMoment } from "@/features/workshop/hero-moment/HeroMomentContext";
 
-const CUTTING_MESH_NAMES = ["ProductModelCuttingEdge", "ProductModelMesh"];
+const CUTTING_MESH_NAMES = [
+  "ProductModelCuttingEdge",
+  "ProductModelMesh",
+  "ProductModelHeroProduct",
+  "ProductModelProduct",
+];
 const CUTTING_SCALE_NAME = "ProductModelCuttingScale";
 const HANDLE_MIN_SCALE = 0.04;
 
@@ -40,6 +46,7 @@ function setCuttingBladesVisible(group: THREE.Object3D, visible: boolean): void 
       child.name === "ProductModelCuttingEdge" ||
       child.name === "ProductModelMesh" ||
       child.name === "ProductModelProduct" ||
+      child.name === "ProductModelHeroProduct" ||
       child.name.endsWith("CuttingZone")
     ) {
       child.visible = visible;
@@ -66,14 +73,15 @@ function applyHandleThicken(mesh: THREE.Mesh, progress: number, minY: number): v
   mesh.visible = progress > HANDLE_MIN_SCALE;
 }
 
-/** Extrusion lame + poignée/renforts progressifs en suspension. */
+/** Hero Moment — multi-régions legacy ou révélation shader mesh unique. */
 export function HeroMomentRig() {
   const { modelGroupRef, extrudeGroupRef, accessoriesGroupRef } = useViewerStore();
-  const { state } = useHeroMoment();
+  const { state, workshopModelRotateY180, animationMode } = useHeroMoment();
   const minYRef = useRef(0.003);
   const handleMinYRef = useRef(0);
   const ribProfilesRef = useRef<RibGrowProfile[]>([]);
   const snappedRef = useRef(false);
+  const singleProduct = animationMode === "single_product";
 
   useEffect(() => {
     if (state.interactionEnabled) return;
@@ -89,22 +97,28 @@ export function HeroMomentRig() {
       minYRef.current = readMinY(cutting);
     }
 
-    const handle = accessories?.getObjectByName("ProductModelHandle") as THREE.Mesh | undefined;
+    if (singleProduct || !accessories) return;
+
+    const handle = accessories.getObjectByName("ProductModelHandle") as THREE.Mesh | undefined;
     if (handle) {
       handleMinYRef.current = readMinY(handle);
       handle.scale.set(1, 1, 1);
       handle.position.y = 0;
     }
 
-    if (accessories) {
-      const ribs = collectRibMeshes(accessories);
-      ribProfilesRef.current = ribs.map((rib) => buildRibGrowProfile(rib));
-      for (const rib of ribs) {
-        rib.scale.set(1, 1, 1);
-        rib.position.set(0, 0, 0);
-      }
+    const ribs = collectRibMeshes(accessories);
+    ribProfilesRef.current = ribs.map((rib) => buildRibGrowProfile(rib));
+    for (const rib of ribs) {
+      rib.scale.set(1, 1, 1);
+      rib.position.set(0, 0, 0);
     }
-  }, [accessoriesGroupRef, extrudeGroupRef, state.interactionEnabled, state.phase]);
+  }, [
+    accessoriesGroupRef,
+    extrudeGroupRef,
+    singleProduct,
+    state.interactionEnabled,
+    state.phase,
+  ]);
 
   useEffect(() => {
     if (!state.interactionEnabled) return;
@@ -113,9 +127,11 @@ export function HeroMomentRig() {
       modelGroupRef.current,
       extrudeGroupRef.current,
       accessoriesGroupRef.current,
+      singleProduct,
     );
     snappedRef.current = true;
   }, [
+    singleProduct,
     state.interactionEnabled,
     modelGroupRef,
     extrudeGroupRef,
@@ -129,6 +145,7 @@ export function HeroMomentRig() {
           modelGroupRef.current,
           extrudeGroupRef.current,
           accessoriesGroupRef.current,
+          singleProduct,
         );
         snappedRef.current = true;
       }
@@ -142,11 +159,25 @@ export function HeroMomentRig() {
 
     const mesh = findCuttingMesh(extrude);
     root.position.y = state.liftY;
+    const flightSign = workshopModelRotateY180 ? -1 : 1;
     root.rotation.set(
-      state.flightRotationX,
-      state.flightRotationY,
+      state.flightRotationX * flightSign,
+      state.flightRotationY * flightSign,
       state.flightRotationZ,
     );
+
+    if (singleProduct) {
+      extrude.position.y = 0;
+      extrude.scale.set(1, 1, 1);
+      if (mesh?.material instanceof THREE.MeshStandardMaterial) {
+        updateHeroProductMaterialUniforms(mesh.material, {
+          revealT: state.revealT,
+          functionalColorT: state.functionalColorT,
+        });
+      }
+      setCuttingBladesVisible(extrude, state.revealT > 0.02);
+      return;
+    }
 
     if (accessories) {
       accessories.visible = state.accessoriesActive;

@@ -407,6 +407,7 @@ Roadmap **technique**, organisée en sprints. Chaque sprint a un objectif clair,
 | **6.5.3 bis** | Ergonomics Physical Mapping | **Livré** — [ERGONOMICS_PHYSICAL_MAPPING.md](./docs/product/ERGONOMICS_PHYSICAL_MAPPING.md) |
 | **6.5.3 ter** | Engineering Resolution Pipeline | **Livré** — `resolve_cutter_engineering()` · `EngineeringResolvedCutter` |
 | **6.5.4** | Ergonomics Integration — Phase 1 (poignée) | **Livré** — `apply_ergonomics_physical()` · `rim_thickness` / `rim_height` |
+| **6.5.5** | Handle Comfort Geometry — chanfreins poignée | **Livré** — [HANDLE_COMFORT_GEOMETRY.md](./docs/product/HANDLE_COMFORT_GEOMETRY.md) |
 | **6.5.3** | Ergonomics Solver — intégration mesh avancée (congés, relief) | Planifié |
 | **6.5.2** | Manufacturing solvers (suite) | Planifié |
 | **6.6** | UI Material Selector — 4 cartes matière | Planifié |
@@ -460,6 +461,7 @@ Roadmap **technique**, organisée en sprints. Chaque sprint a un objectif clair,
 | Sprint | Objectif | Statut |
 |--------|----------|--------|
 | **4C** | Hero Moment + Atelier Reveal + orbit | **Clôturé** — [SPRINT_4C_HERO_MOMENT_ATELIER.md](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md) |
+| **Hero Runtime Ph.2** | Single product mesh — shader reveal, suppression clip | **Clôturé** — [PHASE-2-HERO-RUNTIME.md](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) |
 | **4C.4** | Bloc infos produit | **Annulé** (double emploi UI) |
 | **5** *(produit)* | **Living Workshop** — Atelier live | **Planifié** — [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WORKSHOP.md) |
 | **6** *(produit)* | **Intelligence stack** — Material · Engineering · Manufacturing | **Doc clôturée** (6.1–6.3 bis) — [MIE](./docs/product/MATERIAL_INTELLIGENCE_ENGINE.md) · [EI](./docs/product/ENGINEERING_INTELLIGENCE.md) · [MI](./docs/product/MANUFACTURING_INTELLIGENCE.md) |

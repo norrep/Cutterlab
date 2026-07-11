@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useLoader } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import * as THREE from "three";
-import { useProductMaterial } from "@/features/product-viewer/rigs/MaterialRig";
+import { VIEWER_CUTTING_ZONE_COLOR } from "@/features/product-viewer/config/viewer-config";
+import { createHeroProductMaterial } from "@/features/product-viewer/materials/create-hero-product-material";
 import { createCuttingZoneMaterial } from "@/features/product-viewer/materials/create-cutting-zone-material";
 import {
   splitCuttingZoneGeometries,
@@ -14,14 +15,25 @@ import {
   extractFirstMeshGeometry,
   extractGlbRegionGeometries,
   hasHeroMomentGlbRegions,
+  isSingleProductGlb,
   normalizeGlbGeometry,
   normalizeGlbRegionGeometries,
+  normalizeSingleProductMesh,
   normalizeStlGeometry,
   type HeroMomentGlbRegion,
   type NormalizedGlbRegions,
+  type NormalizedSingleProductMesh,
 } from "@/features/product-viewer/model/normalize-geometry";
 import { isGlbUrl } from "@/features/product-viewer/model/preview-asset-utils";
+import {
+  createPreviewPerformanceReporter,
+} from "@/features/product-viewer/perf/preview-performance";
+import {
+  isSingleProductShaderPipeline,
+  usePreviewAsset,
+} from "@/features/product-viewer/state/preview-asset-context";
 import { useViewerStore } from "@/features/product-viewer/state/viewer-store";
+import { useProductMaterial } from "@/features/product-viewer/rigs/MaterialRig";
 
 interface MeshProps {
   url: string;
@@ -127,13 +139,89 @@ function hasHeroSplitRegions(regions: NormalizedGlbRegions): boolean {
   return regions.handle != null || regions.ribs.length > 0;
 }
 
+function SingleProductMesh({
+  meshData,
+  plaColor,
+  functionalColor,
+}: {
+  meshData: NormalizedSingleProductMesh;
+  plaColor: string;
+  functionalColor: string;
+}) {
+  const { extrudeGroupRef } = useViewerStore();
+  const material = useMemo(
+    () =>
+      createHeroProductMaterial({
+        plaColor,
+        functionalColor,
+        bandTopY: meshData.bandTopY,
+        bandBottomY: meshData.bandBottomY,
+        revealMinY: meshData.revealMinY,
+        revealMaxY: meshData.revealMaxY,
+      }),
+    [
+      meshData.bandBottomY,
+      meshData.bandTopY,
+      meshData.revealMaxY,
+      meshData.revealMinY,
+      plaColor,
+      functionalColor,
+    ],
+  );
+
+  return (
+    <group ref={extrudeGroupRef} name="ProductModelExtrude">
+      <mesh
+        geometry={meshData.product}
+        material={material}
+        name="ProductModelHeroProduct"
+        castShadow
+        receiveShadow={false}
+      />
+    </group>
+  );
+}
+
 function GlbMesh({ url, onReady }: MeshProps) {
+  const preview = usePreviewAsset();
+  const shaderPipeline = isSingleProductShaderPipeline(preview);
+  const perfReporter = useMemo(
+    () =>
+      process.env.NODE_ENV === "development"
+        ? createPreviewPerformanceReporter(url)
+        : null,
+    [url],
+  );
+
+  useEffect(() => {
+    if (!perfReporter) return;
+    perfReporter.markFetchStart();
+    fetch(url, { method: "HEAD" })
+      .then((response) => {
+        const length = Number(response.headers.get("content-length") ?? 0);
+        perfReporter.markFetchEnd(length > 0 ? length : 0);
+      })
+      .catch(() => perfReporter.markFetchEnd(0));
+  }, [perfReporter, url]);
+
   const gltf = useLoader(GLTFLoader, url);
   const material = useProductMaterial();
   const zoneMaterial = useMemo(() => createCuttingZoneMaterial(), []);
   const { extrudeGroupRef, accessoriesGroupRef, productGroupRef } = useViewerStore();
+  const plaColor = "#f5f5f0";
+  const functionalColor = preview?.functionalBand?.color ?? VIEWER_CUTTING_ZONE_COLOR;
+
+  const singleProductMesh = useMemo(() => {
+    perfReporter?.markParseEnd();
+    const raw = extractGlbRegionGeometries(gltf.scene);
+    if (!shaderPipeline && !isSingleProductGlb(raw)) return null;
+    if (!raw.product) return null;
+    return normalizeSingleProductMesh(raw.product, preview?.functionalBand);
+  }, [gltf.scene, perfReporter, preview?.functionalBand, shaderPipeline]);
 
   const regionGeometries = useMemo(() => {
+    if (singleProductMesh) return null;
+    perfReporter?.markParseEnd();
     const raw = extractGlbRegionGeometries(gltf.scene);
     const normalized = normalizeGlbRegionGeometries(raw);
     if (hasHeroMomentGlbRegions(normalized)) {
@@ -145,11 +233,23 @@ function GlbMesh({ url, onReady }: MeshProps) {
       ribs: [],
       product: legacy,
     };
-  }, [gltf.scene]);
+  }, [gltf.scene, perfReporter, singleProductMesh]);
 
   useEffect(() => {
     onReady();
-  }, [regionGeometries, onReady]);
+  }, [onReady, regionGeometries, singleProductMesh]);
+
+  if (singleProductMesh) {
+    return (
+      <SingleProductMesh
+        meshData={singleProductMesh}
+        plaColor={plaColor}
+        functionalColor={functionalColor}
+      />
+    );
+  }
+
+  if (!regionGeometries) return null;
 
   const handle = regionGeometries.handle;
   const ribs = regionGeometries.ribs;
@@ -206,20 +306,28 @@ function ModelFallback() {
 interface ProductModelProps {
   modelUrl: string;
   onReady: () => void;
+  /** false = charge en arrière-plan sans accrocher modelGroupRef (swap Sprint 5.4). */
+  attachToStore?: boolean;
 }
 
 /** Charge et affiche un Preview Asset (GLB) ou STL legacy. */
-export function ProductModel({ modelUrl, onReady }: ProductModelProps) {
+export function ProductModel({
+  modelUrl,
+  onReady,
+  attachToStore = true,
+}: ProductModelProps) {
   const { modelGroupRef } = useViewerStore();
+  const detachedRef = useRef<THREE.Group>(null);
+  const rootRef = attachToStore ? modelGroupRef : detachedRef;
   const useGlb = isGlbUrl(modelUrl);
 
   return (
-    <group ref={modelGroupRef} name="ProductModelRoot">
+    <group ref={rootRef} name="ProductModelRoot">
       <Suspense fallback={<ModelFallback />}>
         {useGlb ? (
-          <GlbMesh url={modelUrl} onReady={onReady} />
+          <GlbMesh key={modelUrl} url={modelUrl} onReady={onReady} />
         ) : (
-          <StlMesh url={modelUrl} onReady={onReady} />
+          <StlMesh key={modelUrl} url={modelUrl} onReady={onReady} />
         )}
       </Suspense>
     </group>

@@ -1,3 +1,5 @@
+export type HeroAnimationMode = "multi_region" | "single_product";
+
 export type HeroMomentPhase =
   | "idle"
   | "detectedContour"
@@ -9,6 +11,7 @@ export type HeroMomentPhase =
   | "complete";
 
 export interface HeroMomentState {
+  animationMode: HeroAnimationMode;
   phase: HeroMomentPhase;
   phaseProgress: number;
   elapsedMs: number;
@@ -25,6 +28,10 @@ export interface HeroMomentState {
   handleThickenT: number;
   /** 0→1 — renforts qui montent / se tracent en suspension */
   ribTraceT: number;
+  /** 0→1 — révélation verticale mesh unique (Phase 2) */
+  revealT: number;
+  /** 0→1 — apparition couleur fonctionnelle shader */
+  functionalColorT: number;
   interactionEnabled: boolean;
   extrudeT: number;
   liftY: number;

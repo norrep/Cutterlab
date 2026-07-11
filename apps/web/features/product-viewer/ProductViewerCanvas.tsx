@@ -9,6 +9,7 @@ import { CameraRig } from "@/features/product-viewer/rigs/CameraRig";
 import { ModelRotation } from "@/features/product-viewer/rigs/ModelRotation";
 import { OrbitController } from "@/features/product-viewer/rigs/OrbitController";
 import { ProductModelSwap } from "@/features/product-viewer/model/ProductModelSwap";
+import { resolveCameraHints } from "@/features/product-viewer/model/preview-asset-utils";
 import { useRenderPreset } from "@/features/product-viewer/state/render-preset-context";
 import { HERO_COMPOSER_CONFIG } from "@/features/rendering/hero-renderer/composer/composer-config";
 import { initHeroRectAreaLightUniforms } from "@/features/rendering/hero-renderer/lighting/init-rect-area-light-uniforms";
@@ -30,7 +31,7 @@ import {
   workshopOrientationEuler,
   type WorkshopViewerOrientation,
 } from "@/features/workshop/workshop-viewer-orientation";
-import { resolveCameraHints } from "@/features/product-viewer/model/preview-asset-utils";
+import { PreviewPerformanceSampler } from "@/features/product-viewer/perf/PreviewPerformanceSampler";
 
 interface ProductViewerCanvasProps {
   modelUrl: string;
@@ -178,6 +179,11 @@ export function ProductViewerCanvas({
           />
         ) : null}
         {interactive ? <ModelRotation /> : null}
+        <PreviewPerformanceSampler
+          modelUrl={modelUrl}
+          enabled={process.env.NODE_ENV === "development"}
+          modelReady={modelReady}
+        />
         <OrbitController interactive={interactive} />
         <CameraRig modelVersion={modelVersion} cameraHints={cameraHints} onFramed={onFramed} />
       </HeroRenderer>

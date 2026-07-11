@@ -43,8 +43,13 @@ from core.workshop_size import (
 )
 from cutter_engine import CutterParams
 from preview_asset import (
-    build_hero_presentation_regions,
+    PREVIEW_GEOMETRY_PIPELINE_VERSION,
+    PREVIEW_PRODUCT_MESH_PIPELINE_VERSION,
+    build_functional_band_descriptor,
+    build_preview_asset_from_product,
     build_preview_asset_from_regions,
+    build_preview_presentation_regions,
+    preview_pipeline_mode,
     write_preview_asset_files,
 )
 from core.orientation_convention import (
@@ -588,24 +593,65 @@ def build_preview_for_motif(
     if main_fidelity is None:
         raise ValueError("Impossible de dériver le contour avec fidélité.")
 
-    regions = build_hero_presentation_regions(
+    regions = build_preview_presentation_regions(
         summary.mesh,
         main_fidelity,
         params,
         frame_origin,
+        semantic_regions=getattr(summary.info, "semantic_regions", None),
     )
 
     fixture_id = f"workshop-{session_id}"
     model_url = f"/preview/sessions/{session_id}/model.glb"
     contour_url = f"/preview/sessions/{session_id}/contour-detected.svg"
 
-    preview_result = build_preview_asset_from_regions(
-        regions,
-        frame_origin,
-        product_type,
-        fixture_id=fixture_id,
-        model_url=model_url,
-    )
+    pipeline_mode = preview_pipeline_mode()
+    semantic_regions = getattr(summary.info, "semantic_regions", None)
+
+    if pipeline_mode == "single_product_mesh" and product_type == "cutter":
+        product_region = regions.get("product")
+        if product_region is None:
+            raise ValueError("Région product absente — pipeline single_product_mesh.")
+        functional_band = build_functional_band_descriptor(
+            semantic_regions,
+            params,
+            frame_origin,
+        )
+        preview_geometry = {
+            "source": "production_mesh",
+            "pipelineVersion": PREVIEW_PRODUCT_MESH_PIPELINE_VERSION,
+            "regionStrategy": "shader",
+            "faceCount": int(len(product_region.faces)),
+        }
+        preview_result = build_preview_asset_from_product(
+            product_region,
+            frame_origin,
+            product_type,
+            fixture_id=fixture_id,
+            model_url=model_url,
+            functional_band=functional_band,
+            preview_geometry=preview_geometry,
+            enforce_face_budget=False,
+        )
+    else:
+        preview_geometry = None
+        if pipeline_mode == "single_source_regions" and product_type == "cutter":
+            product_region = regions.get("product")
+            preview_geometry = {
+                "source": "production_mesh",
+                "pipelineVersion": PREVIEW_GEOMETRY_PIPELINE_VERSION,
+                "optimized": False,
+                "faceCount": int(len(product_region.faces)) if product_region is not None else 0,
+            }
+        preview_result = build_preview_asset_from_regions(
+            regions,
+            frame_origin,
+            product_type,
+            fixture_id=fixture_id,
+            model_url=model_url,
+            preview_geometry=preview_geometry,
+            enforce_face_budget=pipeline_mode != "single_source_regions",
+        )
 
     manifest = dict(preview_result.manifest)
     manifest["sourceFileName"] = file_name

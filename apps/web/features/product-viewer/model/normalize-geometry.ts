@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { VIEWER_MODEL } from "@/features/product-viewer/config/viewer-config";
 import { stampViewerUnitsPerMm } from "@/features/product-viewer/model/cutting-zone-geometry";
+import type { FunctionalBandDescriptor } from "@/features/product-viewer/types/preview-asset";
 
 function normalizeGeometryVertices(
   geometry: THREE.BufferGeometry,
@@ -238,4 +239,79 @@ export function hasHeroMomentGlbRegions(
   regions: NormalizedGlbRegions | null,
 ): regions is NormalizedGlbRegions {
   return regions?.cutting_edge != null;
+}
+
+export interface NormalizedSingleProductMesh {
+  product: THREE.BufferGeometry;
+  bandTopY: number;
+  bandBottomY: number;
+  revealMinY: number;
+  revealMaxY: number;
+}
+
+/** Normalise le mesh product unique (Phase 2 — shader reveal + bande fonctionnelle). */
+export function normalizeSingleProductMesh(
+  rawProduct: THREE.BufferGeometry,
+  functionalBand: FunctionalBandDescriptor | undefined,
+  targetMaxSize = VIEWER_MODEL.targetMaxSize,
+): NormalizedSingleProductMesh {
+  const geometry = prepareGlbSourceGeometry(rawProduct);
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  if (!box) {
+    throw new Error("BBox product vide après préparation GLB.");
+  }
+
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const scale = targetMaxSize / maxDim;
+  geometry.scale(scale, scale, scale);
+
+  geometry.computeBoundingBox();
+  const scaledBox = geometry.boundingBox!;
+  const center = new THREE.Vector3();
+  scaledBox.getCenter(center);
+  const translate = new THREE.Vector3(
+    -center.x,
+    -scaledBox.min.y + VIEWER_MODEL.groundOffset,
+    -center.z,
+  );
+  geometry.translate(translate.x, translate.y, translate.z);
+  stampViewerUnitsPerMm(geometry, scale);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  const revealMinY = geometry.boundingBox?.min.y ?? 0;
+  const revealMaxY = geometry.boundingBox?.max.y ?? 1;
+
+  let bandTopY = revealMaxY;
+  let bandBottomY = revealMaxY - VIEWER_MODEL.cuttingZoneMm * scale;
+  if (functionalBand?.enabled) {
+    const topZ = functionalBand.bandTopPreviewZ ?? revealMaxY / scale;
+    const bottomZ = functionalBand.bandBottomPreviewZ ?? topZ - (functionalBand.heightMm ?? 1);
+    bandTopY = topZ * scale + translate.y;
+    bandBottomY = bottomZ * scale + translate.y;
+  }
+
+  const profileBox = new THREE.Box3(
+    new THREE.Vector3(scaledBox.min.x + translate.x, bandBottomY, scaledBox.min.z + translate.z),
+    new THREE.Vector3(scaledBox.max.x + translate.x, bandTopY, scaledBox.max.z + translate.z),
+  );
+  geometry.userData.cuttingProfileBox = profileBox;
+
+  return {
+    product: geometry,
+    bandTopY,
+    bandBottomY,
+    revealMinY,
+    revealMaxY,
+  };
+}
+
+export function isSingleProductGlb(
+  raw: Partial<NormalizedGlbRegions>,
+): boolean {
+  return raw.product != null && raw.cutting_edge == null && (raw.ribs?.length ?? 0) === 0;
 }

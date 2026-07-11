@@ -13,10 +13,144 @@
 La preview est le **héros** de l’Atelier. L’utilisateur doit ressentir :
 
 1. **Compréhension immédiate** — « voici mon outil »
-2. **Reconnaissance du dessin** — pour un cutter : *« mon contour est devenu la lame tranchante »* (focal `cutting_edge`, Sprint 4.6)
+2. **Reconnaissance du dessin** — pour un cutter : *« mon contour est devenu la zone fonctionnelle »* — mise en évidence via la **Couche couleur fonctionnelle** sur `cutting_zone` (§1bis) ; cadrage focal `cutting_edge` (Sprint 4.6)
 3. **Confiance** — rendu premium, stable, sans jargon technique
 4. **Plaisir tactile** — interaction fluide, moment de révélation à l’apparition
 5. **Continuité** — chaque régénération met à jour l’aperçu sans rupture brutale
+
+### 1bis. Couche couleur fonctionnelle (*Functional Color Layer*)
+
+> **Décision DA actée — juillet 2026** · Charte : [VISION.md](../VISION.md) · Sprint Hero : [SPRINT_4C_HERO_MOMENT_ATELIER.md](./product/SPRINT_4C_HERO_MOMENT_ATELIER.md)
+
+#### Règle fondamentale
+
+**La couleur Cutterlab n’est pas un habillage. C’est une information produit.**
+
+Elle ne doit **jamais** être décorative. Elle identifie la **partie fonctionnelle directement issue du dessin détecté** par Cutterlab (contour simplifié et optimisé) pour que l’utilisateur comprenne immédiatement : *« c’est mon dessin »*.
+
+#### Formulation (obligatoire)
+
+| ❌ Interdit en copy / DA | ✅ Formulation produit |
+|-------------------------|------------------------|
+| « La lame est verte » | « La partie issue du dessin utilisateur est mise en évidence » |
+| Couleur comme style | Couleur comme **signal fonctionnel** |
+
+#### Principe
+
+**Tout ce qui provient directement du dessin importé reçoit la couleur métier. Le reste de l’outil reste neutre** (poignée, renforts, structure, accessoires).
+
+La couleur sert à :
+
+- reconnaître le dessin ;
+- identifier la zone fonctionnelle ;
+- différencier les usages ;
+- donner de la personnalité à chaque outil ;
+- créer une signature visuelle Cutterlab.
+
+#### Couleur et usage
+
+| Horizon | Comportement |
+|---------|--------------|
+| **MVP (Hero 4C.1)** | Teinte Cutterlab `#c5ef00` sur la région fonctionnelle cutter (`cutting_zone`) |
+| **Cible** | Teinte liée à l’**usage** choisi : céramique, pâtisserie, pâte polymère, autre, futurs usages |
+
+#### Régions par type d’outil
+
+| toolType | Région fonctionnelle (couleur) | Origine géométrique |
+|----------|-------------------------------|---------------------|
+| `cutter` | **`cutting_zone`** | Contour de coupe issu du dessin détecté |
+| `stamp` | **`imprint`** (cible) | Relief qui imprime |
+| (futur) rouleau | motif de surface | Dessin appliqué sur la surface |
+| fallback | zone fonctionnelle taguée moteur | Partie directement dérivée du dessin |
+
+#### Preview Asset vs Manufacturable Asset
+
+| Couche | Couche couleur fonctionnelle |
+|--------|------------------------------|
+| **Preview Asset (GLB)** | ✅ Région géométrique nommée (ex. `cutting_zone` dans le GLB hero) + matériau fonctionnel appliqué côté ProductViewer — **sans modifier le Hero Renderer global** |
+| **Manufacturable Asset (STL MVP)** | ❌ Mesh unifié, **aucune** métadonnée couleur |
+| **Fabrication cible** | **3MF multi-couleur / multi-matériau** (non implémenté) — produit en parallèle du STL, jamais confondu avec le Preview Asset ([ADR-017](./adr/017-preview-asset-glb-web.md)) |
+
+**Implémenté (juillet 2026)** : nœud `cutting_zone` dans le GLB preview cutter (~1 mm au tranchant), manifest `geometryRegions.cutting_zone`, matériau `#c5ef00` côté viewer uniquement.
+
+**Phase 2 Hero Runtime (juin 2026)** — pipeline `single_product_mesh_v2` (**chemin officiel**) :
+
+| Élément | Comportement |
+|---------|--------------|
+| GLB actif | **Un seul nœud** `product` = mesh fabrication (copie + translation preview) |
+| `cutting_zone` géométrique | **Supprimé** — plus de `clip_cutting_edge_zone()` |
+| Couleur fonctionnelle | Shader ProductViewer (`functionalBand` manifest + seuils Z paroi sémantique) |
+| Animation Hero | Révélation verticale GPU (`revealT`) + apparition couleur (`functionalColorT`) |
+| Modes internes | `single_product_mesh` (**officiel**) · `single_source_regions` · `legacy` (comparaison, suppression prévue) |
+
+> Règle Phase 2 : **la géométrie de preview est toujours le mesh de fabrication** ; animations et distinctions visuelles = responsabilité du renderer.
+
+Détail : [PHASE-2-HERO-RUNTIME.md](./product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md)
+
+---
+
+### 1ter. Living Workshop — preview live (Sprint 5)
+
+> **Décision produit — juillet 2026** · [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md)
+
+En mode Atelier connecté, le Preview Asset n’est plus un fixture de démo : c’est la **sortie sérialisée du moteur** après chaque interaction significative (import, nettoyage, taille, usage).
+
+| Règle | Comportement |
+|-------|--------------|
+| Source Hero | Contour **détecté** → GLB — jamais l’image importée brute |
+| Regénération | Toute modification configurateur majeure → nouveau Preview Asset (ou état intermédiaire documenté) |
+| Continuité | Même contrat GLB (régions, manifest) — le Hero Renderer reste gelé |
+| Métadonnées | Dimensions, pricing, `usageOptimizations` (5.4+) voyagent avec le job, pas recalculées côté client |
+
+---
+
+### 1quater. Journal d’optimisation (*Usage Optimization Journal*) — Sprint 5.4
+
+> **Décision produit — juillet 2026** · Composant [5.4 Usage intelligent](./product/SPRINT_5_LIVING_WORKSHOP.md) · détail : [SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md](./product/SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md)  
+> **4C.4 bloc infos produit (PLA, nom, échelle) : annulé** — redondant avec le panneau Atelier.
+
+#### Règle
+
+Le futur bloc **ne décrit pas l’objet**. Il raconte ce que Cutterlab a **automatiquement adapté** pour l’usage choisi.
+
+Question cible : *« Qu’est-ce que Cutterlab a fait pour moi ? »* — pas *« Quelles sont les caractéristiques de cet objet ? »*.
+
+#### Affichage (hors Preview Asset GLB)
+
+- **Hors scène 3D Hero** — ne pas surcharger le Hero Moment (4C clôturé).
+- UI Atelier alimentée par le **manifest** ou réponse API `generate` — pas heuristique viewer.
+
+#### Schéma manifest (provistoire — non implémenté)
+
+```json
+{
+  "usageOptimizations": {
+    "useCaseId": "ceramic",
+    "title": "Optimisé pour la céramique",
+    "items": [
+      { "key": "reinforced_cut", "label": "Coupe renforcée", "applied": true },
+      { "key": "height_for_clay", "label": "Hauteur adaptée au grès", "applied": true },
+      { "key": "ribs_added", "label": "Renforts ajoutés", "applied": true },
+      { "key": "demold_eased", "label": "Démoulage facilité", "applied": false }
+    ]
+  }
+}
+```
+
+| Règle | Détail |
+|-------|--------|
+| Source de vérité | Moteur Python / ToolEngine au `generate` — clés stables, libellés i18n-ready |
+| Affichage | Uniquement les items `applied: true` |
+| Gate | Pas de journal si aucune adaptation réelle — **interdit le placebo marketing** |
+| Lien usage → couleur | §1bis teinte par usage et journal partagent le même `useCaseId` |
+
+#### Non objectifs
+
+- Bloc infos produit 4C.4 (matière, échelle, nom du dessin).
+- Overlay 3D dans le Hero Renderer.
+- Liste d’optimisations non reflétée dans la géométrie ou les paramètres de génération.
+
+---
 
 ### Nomenclature — Preview Asset (ex « Preview Mesh »)
 
@@ -510,15 +644,29 @@ Le Preview Asset ne sert pas seulement à afficher un mesh : il porte une **inte
 
 ### Interdits (DA)
 
-- Surlignage couleur, outline, glow sur la lame  
-- Matériau ou shader différent par région (MVP)  
+- Couleur **décorative** ou esthétique sans lien avec le dessin / la zone fonctionnelle
+- Outline, glow ou surlignage **hors** région fonctionnelle taguée moteur
+- Copy du type « la lame est verte » — voir formulation §1bis
 - Heuristique viewer « faces radiales » sans tag moteur (fragile — **hors MVP**)
+- Confondre Preview Asset et Manufacturable Asset pour la couleur (§1bis, ADR-017)
+
+**Autorisé (décision juillet 2026)** : matériau fonctionnel distinct sur la région **`cutting_zone`** (et futures régions `imprint`, etc.) — couche couleur fonctionnelle, pas habillage.
+
+### État d’implémentation `geometryRegions`
+
+| Jalon | Statut |
+|-------|--------|
+| Hero 4C.1 — GLB `cutting_zone` + viewer | **Implémenté** |
+| Hero 4C.2–4C.3 — Atelier Reveal + orbit | **Implémenté** |
+| Sprint 5 — `usageOptimizations` manifest + journal UI | **Planifié** |
+| Sprint 4.6 — manifest focal + caméra | Planifié |
+| 3MF multi-couleur fabrication | Non implémenté (cible) |
 
 ### Priorisation
 
 1. **Maintenant** : finir briques renderer Hero (étapes 1–5, voir [HERO_PRODUCT_RENDERER.md](./HERO_PRODUCT_RENDERER.md)).  
 2. **Ensuite** : Sprint **4.6 — MVP-DA-1** (manifest + caméra + lumière focal).  
-3. **Plus tard** : GLB multi-régions + `geometryRegions`.
+3. **En cours / partiel** : GLB multi-régions cutter (`cutting_zone`, Hero 4C.1) ; généralisation stamp / rouleau et palette par usage — post-MVP.
 
 ---
 
@@ -540,6 +688,9 @@ Le Preview Asset ne sert pas seulement à afficher un mesh : il porte une **inte
 
 | Document | Lien |
 |----------|------|
+| Couche couleur fonctionnelle (DA) | §1bis · [VISION.md](../VISION.md) · [SPRINT_4C](./product/SPRINT_4C_HERO_MOMENT_ATELIER.md) · [PREVIEW_HERO_JOURNAL](./product/hero-moment/PREVIEW_HERO_JOURNAL.md) |
+| Living Workshop (Sprint 5) | §1ter · [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md) |
+| Journal d’optimisation (5.4) | §1quater · [SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md](./product/SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md) |
 | ADR-017 | [017-preview-asset-glb-web.md](./adr/017-preview-asset-glb-web.md) |
 | ADR-018 | [018-preview-asset-entity-camerahints.md](./adr/018-preview-asset-entity-camerahints.md) |
 | Hero Product Renderer / focal | [HERO_PRODUCT_RENDERER.md §5bis](./HERO_PRODUCT_RENDERER.md) |

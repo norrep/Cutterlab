@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Phase 1.5 — Single Mesh Source</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 1000px; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+    th, td { border: 1px solid #ddd; padding: 0.35rem 0.5rem; text-align: left; }
+    .decision { padding: 1rem; border-radius: 8px; background: #f5f5f5; margin: 1.5rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Single Mesh Source — Phase 1.5</h1>
+  <div class="decision">
+    <p><strong>Conclusion B</strong> — Prêt pour commit derrière flag uniquement</p>
+    <p>Fidélité et architecture validées ; performances serveur et poids GLB encore insuffisants pour activation par défaut sans Phase 2.</p>
+  </div>
+  <p>Validation Atelier dev : <a href="http://localhost:3000/workshop/dev-preview-compare">/workshop/dev-preview-compare</a></p>
+  <article><h2>test-star</h2><p>Référence étoile</p><h3>Timings serveur (ms)</h3><ul><li>Mesh : 264.5</li><li>Legacy prep : 170.1</li><li>Single prep : 841.3</li></ul><h3>Profilage single-source</h3><table border='1' cellpadding='4'><tr><th>Étape</th><th>ms</th><th>Faces</th><th>Copies</th></tr><tr><td>copy_production_mesh</td><td>0.8</td><td>8358</td><td>1</td></tr><tr><td>copy_semantic_wall</td><td>0.65</td><td>6496</td><td>1</td></tr><tr><td>copy_semantic_handle</td><td>0.61</td><td>6640</td><td>1</td></tr><tr><td>copy_semantic_rib_0</td><td>0.07</td><td>260</td><td>1</td></tr><tr><td>copy_semantic_rib_1</td><td>0.06</td><td>260</td><td>1</td></tr><tr><td>translate_wall</td><td>1.37</td><td>6496</td><td>0</td></tr><tr><td>clip_cutting_edge_zone</td><td>777.74</td><td>6496</td><td>0</td></tr><tr><td>clip_cutting_zone</td><td>0</td><td>6496</td><td>0</td></tr><tr><td>translate_handle</td><td>1.68</td><td>6640</td><td>0</td></tr><tr><td>translate_product</td><td>1.5</td><td>8358</td><td>0</td></tr><tr><td>translate_rib_0</td><td>0.57</td><td>260</td><td>0</td></tr><tr><td>translate_rib_1</td><td>0.3</td><td>260</td><td>0</td></tr><tr><td>fix_normals_regions</td><td>18.28</td><td>0</td><td>0</td></tr><tr><td>build_scene_and_export_glb</td><td>11.87</td><td>8358</td><td>0</td></tr></table><h3>Poids GLB single-source</h3><pre>{
+  &quot;totalBytes&quot;: 552188,
+  &quot;regionCount&quot;: 6,
+  &quot;regions&quot;: {
+    &quot;cutting_edge&quot;: {
+      &quot;faces&quot;: 6496,
+      &quot;vertices&quot;: 4872,
+      &quot;stlProxyBytes&quot;: 324884,
+      &quot;watertight&quot;: false
+    },
+    &quot;cutting_zone&quot;: {
+      &quot;faces&quot;: 6496,
+      &quot;vertices&quot;: 4872,
+      &quot;stlProxyBytes&quot;: 324884,
+      &quot;watertight&quot;: false
+    },
+    &quot;handle&quot;: {
+      &quot;faces&quot;: 6640,
+      &quot;vertices&quot;: 3320,
+      &quot;stlProxyBytes&quot;: 332084,
+      &quot;watertight&quot;: true
+    },
+    &quot;product&quot;: {
+      &quot;faces&quot;: 8358,
+      &quot;vertices&quot;: 4173,
+      &quot;stlProxyBytes&quot;: 417984,
+      &quot;watertight&quot;: true
+    },
+    &quot;rib_0&quot;: {
+      &quot;faces&quot;: 260,
+      &quot;vertices&quot;: 132,
+      &quot;stlProxyBytes&quot;: 13084,
+      &quot;watertight&quot;: true
+    },
+    &quot;rib_1&quot;: {
+      &quot;faces&quot;: 260,
+      &quot;vertices&quot;: 132,
+      &quot;stlProxyBytes&quot;: 13084,
+      &quot;watertight&quot;: true
+    }
+  },
+  &quot;stlProxyTotalBytes&quot;: 1426004,
+  &quot;duplicationAnalysis&quot;: {
+    &quot;productFaces&quot;: 8358,
+    &quot;heroRenderableFaces&quot;: 20152,
+    &quot;productInFileButNotRenderedWhenHeroSplit&quot;: true,
+    &quot;estimatedDuplicationRatio&quot;: 2.582,
+    &quot;productShareOfStlProxy&quot;: 0.293
+  }
+}</pre><h3>Diagnostic duplication</h3><pre>{
+  &quot;clientBehavior&quot;: {
+    &quot;whenHeroSplit&quot;: &quot;Rend cutting_edge + cutting_zone + handle + ribs \u2014 PAS product&quot;,
+    &quot;whenNoHeroSplit&quot;: &quot;Rend product ou cutting_edge uniquement&quot;,
+    &quot;productParsedFromGlb&quot;: true,
+    &quot;productNormalizedWhenHeroSplit&quot;: false,
+    &quot;gpuDuplicateProductPlusRegions&quot;: false,
+    &quot;fileContainsProductPlusRegions&quot;: true
+  },
+  &quot;overlapRisk&quot;: {
+    &quot;wallHandleJunction&quot;: &quot;cutting_edge et handle se chevauchent aux jonctions pr\u00e9-union&quot;,
+    &quot;ribWallFusion&quot;: &quot;rib_* chevauche cutting_edge l\u00e0 o\u00f9 fusionn\u00e9s en fabrication&quot;,
+    &quot;zFightingLikely&quot;: &quot;possible aux interfaces (m\u00eame qu&#x27;en legacy Hero)&quot;
+  },
+  &quot;productFaces&quot;: 8358,
+  &quot;heroRegionFaces&quot;: 20152,
+  &quot;clientRendersHeroSplit&quot;: true,
+  &quot;clientRendersProductSimultaneously&quot;: false
+}</pre></article><article><h2>coeur</h2><p>Forme courbe</p><h3>Timings serveur (ms)</h3><ul><li>Mesh : 289.5</li><li>Legacy prep : 183.4</li><li>Single prep : 1070.6</li></ul><h3>Profilage single-source</h3><table border='1' cellpadding='4'><tr><th>Étape</th><th>ms</th><th>Faces</th><th>Copies</th></tr><tr><td>copy_production_mesh</td><td>1.83</td><td>20488</td><td>1</td></tr><tr><td>copy_semantic_wall</td><td>0.87</td><td>9300</td><td>1</td></tr><tr><td>copy_semantic_handle</td><td>1.3</td><td>13504</td><td>1</td></tr><tr><td>copy_semantic_rib_0</td><td>0.15</td><td>260</td><td>1</td></tr><tr><td>copy_semantic_rib_1</td><td>0.11</td><td>260</td><td>1</td></tr><tr><td>translate_wall</td><td>1.93</td><td>9300</td><td>0</td></tr><tr><td>clip_cutting_edge_zone</td><td>944.47</td><td>9300</td><td>0</td></tr><tr><td>clip_cutting_zone</td><td>0</td><td>9300</td><td>0</td></tr><tr><td>translate_handle</td><td>2.41</td><td>13504</td><td>0</td></tr><tr><td>translate_product</td><td>3.37</td><td>20488</td><td>0</td></tr><tr><td>translate_rib_0</td><td>0.23</td><td>260</td><td>0</td></tr><tr><td>translate_rib_1</td><td>0.14</td><td>260</td><td>0</td></tr><tr><td>fix_normals_regions</td><td>25.01</td><td>0</td><td>0</td></tr><tr><td>build_scene_and_export_glb</td><td>16.33</td><td>20488</td><td>0</td></tr></table><h3>Poids GLB single-source</h3><pre>{
+  &quot;totalBytes&quot;: 1011860,
+  &quot;regionCount&quot;: 6,
+  &quot;regions&quot;: {
+    &quot;cutting_edge&quot;: {
+      &quot;faces&quot;: 9300,
+      &quot;vertices&quot;: 6975,
+      &quot;stlProxyBytes&quot;: 465084,
+      &quot;watertight&quot;: false
+    },
+    &quot;cutting_zone&quot;: {
+      &quot;faces&quot;: 9300,
+      &quot;vertices&quot;: 6975,
+      &quot;stlProxyBytes&quot;: 465084,
+      &quot;watertight&quot;: false
+    },
+    &quot;handle&quot;: {
+      &quot;faces&quot;: 13504,
+      &quot;vertices&quot;: 6752,
+      &quot;stlProxyBytes&quot;: 675284,
+      &quot;watertight&quot;: true
+    },
+    &quot;product&quot;: {
+      &quot;faces&quot;: 20488,
+      &quot;vertices&quot;: 10238,
+      &quot;stlProxyBytes&quot;: 1024484,
+      &quot;watertight&quot;: true
+    },
+    &quot;rib_0&quot;: {
+      &quot;faces&quot;: 260,
+      &quot;vertices&quot;: 132,
+      &quot;stlProxyBytes&quot;: 13084,
+      &quot;watertight&quot;: true
+    },
+    &quot;rib_1&quot;: {
+      &quot;faces&quot;: 260,
+      &quot;vertices&quot;: 132,
+      &quot;stlProxyBytes&quot;: 13084,
+      &quot;watertight&quot;: true
+    }
+  },
+  &quot;stlProxyTotalBytes&quot;: 2656104,
+  &quot;duplicationAnalysis&quot;: {
+    &quot;productFaces&quot;: 20488,
+    &quot;heroRenderableFaces&quot;: 32624,
+    &quot;productInFileButNotRenderedWhenHeroSplit&quot;: true,
+    &quot;estimatedDuplicationRatio&quot;: 2.625,
+    &quot;productShareOfStlProxy&quot;: 0.386
+  }
+}</pre><h3>Diagnostic duplication</h3><pre>{
+  &quot;clientBehavior&quot;: {
+    &quot;whenHeroSplit&quot;: &quot;Rend cutting_edge + cutting_zone + handle + ribs \u2014 PAS product&quot;,
+    &quot;whenNoHeroSplit&quot;: &quot;Rend product ou cutting_edge uniquement&quot;,
+    &quot;productParsedFromGlb&quot;: true,
+    &quot;productNormalizedWhenHeroSplit&quot;: false,
+    &quot;gpuDuplicateProductPlusRegions&quot;: false,
+    &quot;fileContainsProductPlusRegions&quot;: true
+  },
+  &quot;overlapRisk&quot;: {
+    &quot;wallHandleJunction&quot;: &quot;cutting_edge et handle se chevauchent aux jonctions pr\u00e9-union&quot;,
+    &quot;ribWallFusion&quot;: &quot;rib_* chevauche cutting_edge l\u00e0 o\u00f9 fusionn\u00e9s en fabrication&quot;,
+    &quot;zFightingLikely&quot;: &quot;possible aux interfaces (m\u00eame qu&#x27;en legacy Hero)&quot;
+  },
+  &quot;productFaces&quot;: 20488,
+  &quot;heroRegionFaces&quot;: 32624,
+  &quot;clientRendersHeroSplit&quot;: true,
+  &quot;clientRendersProductSimultaneously&quot;: false
+}</pre></article><article><h2>rib-visible</h2><p>Grand cutter 2 nervures</p><h3>Timings serveur (ms)</h3><ul><li>Mesh : 197.8</li><li>Legacy prep : 154.5</li><li>Single prep : 810.3</li></ul><h3>Profilage single-source</h3><table border='1' cellpadding='4'><tr><th>Étape</th><th>ms</th><th>Faces</th><th>Copies</th></tr><tr><td>copy_production_mesh</td><td>1.24</td><td>8542</td><td>1</td></tr><tr><td>copy_semantic_wall</td><td>0.79</td><td>6876</td><td>1</td></tr><tr><td>copy_semantic_handle</td><td>0.77</td><td>7092</td><td>1</td></tr><tr><td>copy_semantic_rib_0</td><td>0.12</td><td>260</td><td>1</td></tr><tr><td>copy_semantic_rib_1</td><td>0.08</td><td>260</td><td>1</td></tr><tr><td>translate_wall</td><td>1.21</td><td>6876</td><td>0</td></tr><tr><td>clip_cutting_edge_zone</td><td>755.69</td><td>6876</td><td>0</td></tr><tr><td>clip_cutting_zone</td><td>0</td><td>6876</td><td>0</td></tr><tr><td>translate_handle</td><td>1.59</td><td>7092</td><td>0</td></tr><tr><td>translate_product</td><td>1.53</td><td>8542</td><td>0</td></tr><tr><td>translate_rib_0</td><td>0.2</td><td>260</td><td>0</td></tr><tr><td>translate_rib_1</td><td>0.14</td><td>260</td><td>0</td></tr><tr><td>fix_normals_regions</td><td>13.76</td><td>0</td><td>0</td></tr><tr><td>build_scene_and_export_glb</td><td>10.42</td><td>8542</td><td>0</td></tr></table><h3>Poids GLB single-source</h3><pre>{
+  &quot;totalBytes&quot;: 579600,
+  &quot;regionCount&quot;: 6,
+  &quot;regions&quot;: {
+    &quot;cutting_edge&quot;: {
+      &quot;faces&quot;: 6876,
+      &quot;vertices&quot;: 5157,
+      &quot;stlProxyBytes&quot;: 343884,
+      &quot;watertight&quot;: false
+    },
+    &quot;cutting_zone&quot;: {
+      &quot;faces&quot;: 6876,
+      &quot;vertices&quot;: 5157,
+      &quot;stlProxyBytes&quot;: 343884,
+      &quot;watertight&quot;: false
+    },
+    &quot;handle&quot;: {
+      &quot;faces&quot;: 7092,
+      &quot;vertices&quot;: 3546,
+      &quot;stlProxyBytes&quot;: 354684,
+      &quot;watertight&quot;: true
+    },
+    &quot;product&quot;: {
+      &quot;faces&quot;: 8542,
+      &quot;vertices&quot;: 4265,
+      &quot;stlProxyBytes&quot;: 427184,
+      &quot;watertight&quot;: true
+    },
+    &quot;rib_0&quot;: {
+      &quot;faces&quot;: 260,
+      &quot;vertices&quot;: 132,
+      &quot;stlProxyBytes&quot;: 13084,
+      &quot;watertight&quot;: true
+    },
+    &quot;rib_1&quot;: {
+      &quot;faces&quot;: 260,
+      &quot;vertices&quot;: 132,
+      &quot;stlProxyBytes&quot;: 13084,
+      &quot;watertight&quot;: true
+    }
+  },
+  &quot;stlProxyTotalBytes&quot;: 1495804,
+  &quot;duplicationAnalysis&quot;: {
+    &quot;productFaces&quot;: 8542,
+    &quot;heroRenderableFaces&quot;: 21364,
+    &quot;productInFileButNotRenderedWhenHeroSplit&quot;: true,
+    &quot;estimatedDuplicationRatio&quot;: 2.581,
+    &quot;productShareOfStlProxy&quot;: 0.286
+  }
+}</pre><h3>Diagnostic duplication</h3><pre>{
+  &quot;clientBehavior&quot;: {
+    &quot;whenHeroSplit&quot;: &quot;Rend cutting_edge + cutting_zone + handle + ribs \u2014 PAS product&quot;,
+    &quot;whenNoHeroSplit&quot;: &quot;Rend product ou cutting_edge uniquement&quot;,
+    &quot;productParsedFromGlb&quot;: true,
+    &quot;productNormalizedWhenHeroSplit&quot;: false,
+    &quot;gpuDuplicateProductPlusRegions&quot;: false,
+    &quot;fileContainsProductPlusRegions&quot;: true
+  },
+  &quot;overlapRisk&quot;: {
+    &quot;wallHandleJunction&quot;: &quot;cutting_edge et handle se chevauchent aux jonctions pr\u00e9-union&quot;,
+    &quot;ribWallFusion&quot;: &quot;rib_* chevauche cutting_edge l\u00e0 o\u00f9 fusionn\u00e9s en fabrication&quot;,
+    &quot;zFightingLikely&quot;: &quot;possible aux interfaces (m\u00eame qu&#x27;en legacy Hero)&quot;
+  },
+  &quot;productFaces&quot;: 8542,
+  &quot;heroRegionFaces&quot;: 21364,
+  &quot;clientRendersHeroSplit&quot;: true,
+  &quot;clientRendersProductSimultaneously&quot;: false
+}</pre></article>
+</body>
+</html>

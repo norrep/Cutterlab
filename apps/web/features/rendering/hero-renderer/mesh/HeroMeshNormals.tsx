@@ -35,6 +35,7 @@ export function HeroMeshNormals({
       "ProductModelHandle",
       "ProductModelProduct",
       "ProductModelProductCuttingZone",
+      "ProductModelHeroProduct",
       "ProductModelMesh",
       "ProductModelMeshCuttingZone",
     ] as const;

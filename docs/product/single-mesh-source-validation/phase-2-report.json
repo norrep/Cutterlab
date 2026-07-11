@@ -1,0 +1,119 @@
+{
+  "phase": "2",
+  "cases": [
+    {
+      "name": "test-star",
+      "description": "Référence étoile",
+      "widthMm": 80.0,
+      "timingMs": {
+        "meshGeneration": 234.5,
+        "legacyRegionPrep": 160.5,
+        "legacyGlbExport": 3.7,
+        "singleSourceRegionPrep": 717.1,
+        "singleGlbExport": 10.0,
+        "singleProductPrep": 2.8,
+        "singleProductExport": 3.1,
+        "singleProductTotal": 5.9
+      },
+      "singleProductProfileSteps": [
+        {
+          "step": "translate_product",
+          "ms": 1.04,
+          "faces": 8358
+        },
+        {
+          "step": "functional_band_descriptor",
+          "ms": 1.76,
+          "faces": 0
+        },
+        {
+          "step": "build_scene_and_export_glb",
+          "ms": 3.13,
+          "faces": 8358
+        }
+      ],
+      "glbBytes": {
+        "legacy": 167872,
+        "singleSource": 552188,
+        "singleProduct": 151124
+      },
+      "productionFaces": 8358
+    },
+    {
+      "name": "coeur",
+      "description": "Forme courbe",
+      "widthMm": 70.0,
+      "timingMs": {
+        "meshGeneration": 265.2,
+        "legacyRegionPrep": 168.6,
+        "legacyGlbExport": 4.3,
+        "singleSourceRegionPrep": 997.8,
+        "singleGlbExport": 17.2,
+        "singleProductPrep": 4.2,
+        "singleProductExport": 7.9,
+        "singleProductTotal": 12.1
+      },
+      "singleProductProfileSteps": [
+        {
+          "step": "translate_product",
+          "ms": 2.46,
+          "faces": 20488
+        },
+        {
+          "step": "functional_band_descriptor",
+          "ms": 1.72,
+          "faces": 0
+        },
+        {
+          "step": "build_scene_and_export_glb",
+          "ms": 7.9,
+          "faces": 20488
+        }
+      ],
+      "glbBytes": {
+        "legacy": 173628,
+        "singleSource": 1011860,
+        "singleProduct": 369468
+      },
+      "productionFaces": 20488
+    },
+    {
+      "name": "rib-visible",
+      "description": "Grand cutter 2 nervures",
+      "widthMm": 120.0,
+      "timingMs": {
+        "meshGeneration": 222.7,
+        "legacyRegionPrep": 154.3,
+        "legacyGlbExport": 4.3,
+        "singleSourceRegionPrep": 760.1,
+        "singleGlbExport": 9.2,
+        "singleProductPrep": 2.3,
+        "singleProductExport": 2.9,
+        "singleProductTotal": 5.2
+      },
+      "singleProductProfileSteps": [
+        {
+          "step": "translate_product",
+          "ms": 1.13,
+          "faces": 8542
+        },
+        {
+          "step": "functional_band_descriptor",
+          "ms": 1.17,
+          "faces": 0
+        },
+        {
+          "step": "build_scene_and_export_glb",
+          "ms": 2.89,
+          "faces": 8542
+        }
+      ],
+      "glbBytes": {
+        "legacy": 169708,
+        "singleSource": 579600,
+        "singleProduct": 154436
+      },
+      "productionFaces": 8542
+    }
+  ]
+}

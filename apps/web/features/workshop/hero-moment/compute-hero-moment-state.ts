@@ -13,14 +13,13 @@ import {
   HERO_MOMENT_ROTATION_GESTURE_START,
   HERO_MOMENT_TIMING,
 } from "@/features/workshop/hero-moment/hero-moment-config";
-import type { HeroMomentPhase, HeroMomentState } from "@/features/workshop/hero-moment/hero-moment-types";
+import type { HeroAnimationMode, HeroMomentPhase, HeroMomentState } from "@/features/workshop/hero-moment/hero-moment-types";
 
 const T = HERO_MOMENT_TIMING;
 const FLIGHT = HERO_MOMENT_FLIGHT_ROTATION;
 const DEG = Math.PI / 180;
 const pitchPeak = FLIGHT.pitchPeakDeg * DEG;
 const yawPeak = FLIGHT.yawPeakDeg * DEG;
-const dropPitchForward = FLIGHT.dropPitchForwardDeg * DEG;
 const HALF_PI = Math.PI / 2;
 
 function phaseAt(elapsedMs: number): HeroMomentPhase {
@@ -42,6 +41,7 @@ function segmentProgress(elapsedMs: number, start: number, end: number): number 
 const ascentSpan = T.extrude - T.pause;
 const handleStartMs = T.pause + ascentSpan * HERO_MOMENT_HANDLE_ASCENT_START;
 const ribStartMs = T.pause + ascentSpan * HERO_MOMENT_RIB_ASCENT_START;
+const functionalColorStartMs = T.pause + ascentSpan * 0.55;
 
 /** Montée unifiée — même courbe pour extrusion et envol. */
 function ascentEase(elapsedMs: number): number {
@@ -97,6 +97,25 @@ function dropEase(p: number): number {
 }
 
 /**
+ * Progression linéaire de chute après l'accroche au sommet (0 = suspend, 1 = contact).
+ */
+function dropFallProgress(elapsedMs: number): number {
+  const p = dropProgress(elapsedMs);
+  const hang = HERO_MOMENT_DROP_HANG_FRACTION;
+  if (p <= hang) return 0;
+  return (p - hang) / (1 - hang);
+}
+
+/**
+ * Retour rotation miroir de la montée — easeInOutSine sur la chute effective,
+ * indépendant de l'easeInQuint vertical (la lame retombe vite, l'inclinaison se redresse en douceur).
+ */
+function dropRotationArc(elapsedMs: number): number {
+  const fall = dropFallProgress(elapsedMs);
+  return flightArcWeight(1 - easeInOutSine(fall));
+}
+
+/**
  * Arc fluide unique — pitch et yaw synchronisés, pose stable au sommet,
  * retour miroir sinusoïdal à la chute.
  */
@@ -124,11 +143,9 @@ function computeFlightRotation(
   }
 
   if (t >= T.suspend && t < T.drop) {
-    const dropE = dropEase(dropProgress(t));
-    const arc = flightArcWeight(easeInOutSine(1 - dropE));
-    const gravityPitch = Math.sin(dropE * Math.PI) * dropPitchForward;
+    const arc = dropRotationArc(t);
     return {
-      flightRotationX: pitchPeak * arc + gravityPitch,
+      flightRotationX: pitchPeak * arc,
       flightRotationY: yawPeak * arc,
       flightRotationZ: 0,
     };
@@ -138,6 +155,7 @@ function computeFlightRotation(
 }
 
 const idleEnabled: HeroMomentState = {
+  animationMode: "multi_region",
   phase: "idle",
   phaseProgress: 0,
   elapsedMs: 0,
@@ -148,6 +166,8 @@ const idleEnabled: HeroMomentState = {
   accessoriesActive: false,
   handleThickenT: 1,
   ribTraceT: 1,
+  revealT: 1,
+  functionalColorT: 1,
   interactionEnabled: true,
   extrudeT: 1,
   liftY: 0,
@@ -161,6 +181,8 @@ const idleWaiting: HeroMomentState = {
   interactionEnabled: false,
   handleThickenT: 0,
   ribTraceT: 0,
+  revealT: 0,
+  functionalColorT: 0,
   extrudeT: 0,
 };
 
@@ -169,6 +191,7 @@ export function computeHeroMomentState(
   elapsedMs: number,
   enabled: boolean,
   active: boolean,
+  animationMode: HeroAnimationMode = "multi_region",
 ): HeroMomentState {
   if (!enabled) return idleEnabled;
   if (!active || elapsedMs < 0) return idleWaiting;
@@ -205,21 +228,44 @@ export function computeHeroMomentState(
 
   let handleThickenT = animationComplete ? 1 : 0;
   let ribTraceT = animationComplete ? 1 : 0;
+  let revealT = animationComplete ? 1 : 0;
+  let functionalColorT = animationComplete ? 1 : 0;
 
-  if (t >= handleStartMs && t < T.extrude) {
-    handleThickenT = easeOutQuint(segmentProgress(t, handleStartMs, T.extrude));
-  } else if (t >= T.extrude && t < T.endPause) {
+  if (animationMode === "single_product") {
+    if (t >= T.pause && t < T.extrude) {
+      revealT = rise;
+    } else if (t >= T.extrude) {
+      revealT = 1;
+    }
+    if (t >= functionalColorStartMs && t < T.extrude) {
+      functionalColorT = easeOutQuint(
+        segmentProgress(t, functionalColorStartMs, T.extrude),
+      );
+    } else if (t >= T.extrude) {
+      functionalColorT = 1;
+    }
     handleThickenT = 1;
-  }
-
-  if (t >= ribStartMs && t < T.extrude) {
-    ribTraceT = easeOutCubic(segmentProgress(t, ribStartMs, T.extrude));
-  } else if (t >= T.extrude && t < T.endPause) {
     ribTraceT = 1;
+  } else {
+    if (t >= handleStartMs && t < T.extrude) {
+      handleThickenT = easeOutQuint(segmentProgress(t, handleStartMs, T.extrude));
+    } else if (t >= T.extrude && t < T.endPause) {
+      handleThickenT = 1;
+    }
+
+    if (t >= ribStartMs && t < T.extrude) {
+      ribTraceT = easeOutCubic(segmentProgress(t, ribStartMs, T.extrude));
+    } else if (t >= T.extrude && t < T.endPause) {
+      ribTraceT = 1;
+    }
+    revealT = extrudeT;
+    functionalColorT = 1;
   }
 
   const accessoriesActive =
-    animationComplete || (t >= handleStartMs && t < T.endPause);
+    animationMode === "single_product"
+      ? animationComplete || t >= T.pause
+      : animationComplete || (t >= handleStartMs && t < T.endPause);
 
   const interactionEnabled = t >= T.endPause;
 
@@ -251,6 +297,7 @@ export function computeHeroMomentState(
   }
 
   return {
+    animationMode,
     phase,
     phaseProgress,
     elapsedMs: t,
@@ -261,8 +308,10 @@ export function computeHeroMomentState(
     accessoriesActive,
     handleThickenT,
     ribTraceT,
+    revealT,
+    functionalColorT,
     interactionEnabled,
-    extrudeT,
+    extrudeT: animationMode === "single_product" ? revealT : extrudeT,
     liftY,
     ...flightRotation,
   };
