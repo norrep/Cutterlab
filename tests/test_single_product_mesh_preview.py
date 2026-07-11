@@ -213,5 +213,121 @@ def test_legacy_path_still_available(star_summary) -> None:
     assert legacy["cutting_edge"] is not None
 
 
-def test_pipeline_mode_default_is_single_product() -> None:
-    assert preview_pipeline_mode() == "single_product_mesh"
+def test_pipeline_mode_default_is_legacy() -> None:
+    assert preview_pipeline_mode() == "legacy"
+
+
+def test_manifest_includes_manual_visual_validation_pending(star_summary) -> None:
+    summary = star_summary
+    frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
+    params = build_cutter_preset("Standard", "Renforcée", fine_details=True)
+
+    regions = build_single_product_mesh_regions(summary.mesh, frame_origin)
+    result = build_preview_asset_from_product(
+        regions["product"],
+        frame_origin,
+        "cutter",
+        fixture_id="manual-vis",
+        model_url="/preview/manual-vis.glb",
+        functional_band=build_functional_band_descriptor(
+            summary.info.semantic_regions,
+            params,
+            frame_origin,
+        ),
+        enforce_face_budget=False,
+    )
+
+    manual = result.manifest.get("manualVisualValidation")
+    assert manual is not None
+    assert manual["status"] == "pending"
+    assert manual["validatedBy"] is None
+    assert manual["validatedAt"] is None
+    assert manual["notes"] == []
+
+
+def test_functional_band_within_wall_z_not_handle(star_summary) -> None:
+    summary = star_summary
+    frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
+    params = build_cutter_preset("Standard", "Renforcée", fine_details=True)
+    semantic = summary.info.semantic_regions
+
+    band = build_functional_band_descriptor(semantic, params, frame_origin)
+    from preview_asset import _translate_to_preview_space
+
+    wall = _translate_to_preview_space(semantic.wall, frame_origin)
+    handle = _translate_to_preview_space(semantic.handle, frame_origin)
+
+    wall_z_max = float(wall.bounds[1][2])
+    wall_z_min = float(wall.bounds[0][2])
+    handle_z_max = float(handle.bounds[1][2])
+    handle_z_min = float(handle.bounds[0][2])
+
+    assert band["bandTopPreviewZ"] <= wall_z_max + 0.02
+    assert band["bandBottomPreviewZ"] >= wall_z_min - 0.02
+    assert band["bandTopPreviewZ"] - band["bandBottomPreviewZ"] <= band["heightMm"] + 0.05
+    assert handle_z_max < band["bandBottomPreviewZ"] - 0.02 or handle_z_min > band["bandTopPreviewZ"] + 0.02
+
+
+def test_band_thresholds_in_viewer_y_space(star_summary) -> None:
+    """Seuils bande = repère mesh rendu (rotateX -90° + scale + translate sol)."""
+    import trimesh.transformations as tf
+
+    summary = star_summary
+    frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
+    params = build_cutter_preset("Standard", "Renforcée", fine_details=True)
+    semantic = summary.info.semantic_regions
+
+    product = build_single_product_mesh_regions(summary.mesh, frame_origin)["product"]
+    band = build_functional_band_descriptor(semantic, params, frame_origin)
+
+    rotated = product.copy()
+    rotated.apply_transform(tf.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    size = rotated.bounds[1] - rotated.bounds[0]
+    target_max_size = 2.5
+    ground_offset = 0.0
+    scale = target_max_size / max(float(np.max(size)), 0.001)
+    rotated.apply_scale(scale)
+    lo = rotated.bounds[0]
+    translate_y = -float(lo[1]) + ground_offset
+
+    band_top_y = float(band["bandTopPreviewZ"]) * scale + translate_y
+    band_bottom_y = float(band["bandBottomPreviewZ"]) * scale + translate_y
+
+    wall = semantic.wall.copy()
+    wall.apply_translation([-frame_origin[0], -frame_origin[1], -frame_origin[2]])
+    wall.apply_transform(tf.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    wall.apply_scale(scale)
+    wall.apply_translation([0, translate_y, 0])
+    wall_y = wall.vertices[:, 1]
+    wall_y_max = float(np.max(wall_y))
+    wall_y_min = float(np.min(wall_y))
+
+    assert abs(band_top_y - wall_y_max) < 0.1
+    assert band_bottom_y < band_top_y
+    assert band_bottom_y >= wall_y_min - 0.05
+    assert band_top_y <= float(rotated.bounds[1][1]) + 0.05
+
+
+def test_glb_preserves_all_faces_with_standard_load(star_summary) -> None:
+    summary = star_summary
+    frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
+    params = build_cutter_preset("Standard", "Renforcée", fine_details=True)
+
+    regions = build_single_product_mesh_regions(summary.mesh, frame_origin)
+    result = build_preview_asset_from_product(
+        regions["product"],
+        frame_origin,
+        "cutter",
+        fixture_id="faces",
+        model_url="/preview/faces.glb",
+        functional_band=build_functional_band_descriptor(
+            summary.info.semantic_regions,
+            params,
+            frame_origin,
+        ),
+        enforce_face_budget=False,
+    )
+
+    loaded = trimesh.load(trimesh.util.wrap_as_stream(result.glb_bytes), file_type="glb")
+    glb_faces = sum(len(g.faces) for g in loaded.geometry.values())
+    assert glb_faces == len(summary.mesh.faces)

@@ -163,6 +163,18 @@ def main() -> int:
     payload = {
         "phase": "2-validation",
         "pipelineMode": "single_product_mesh",
+        "manualVisualValidation": {
+            "status": "pending",
+            "validatedBy": None,
+            "validatedAt": None,
+            "notes": [],
+        },
+        "validationScope": {
+            "automatedGeometric": True,
+            "automatedVisual": False,
+            "manualVisual": "pending",
+            "manualUx": "pending",
+        },
         "cases": reports,
         "allPassed": all(
             r.get("checks", {}).get("singleProductNode")

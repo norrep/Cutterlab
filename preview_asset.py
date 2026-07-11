@@ -25,6 +25,13 @@ PREVIEW_GEOMETRY_PIPELINE_VERSION = "single_mesh_source_v1"
 PREVIEW_PRODUCT_MESH_PIPELINE_VERSION = "single_product_mesh_v2"
 FUNCTIONAL_BAND_COLOR = "#c5ef00"
 
+MANUAL_VISUAL_VALIDATION_PENDING: dict[str, Any] = {
+    "status": "pending",
+    "validatedBy": None,
+    "validatedAt": None,
+    "notes": [],
+}
+
 
 @dataclass(frozen=True)
 class PreviewAssetBuildResult:
@@ -320,6 +327,7 @@ def build_preview_asset_from_product(
     }
     if functional_band is not None:
         manifest["functionalBand"] = functional_band
+        manifest["manualVisualValidation"] = dict(MANUAL_VISUAL_VALIDATION_PENDING)
     if preview_geometry is not None:
         manifest["previewGeometry"] = preview_geometry
 

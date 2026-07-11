@@ -461,7 +461,7 @@ Roadmap **technique**, organisée en sprints. Chaque sprint a un objectif clair,
 | Sprint | Objectif | Statut |
 |--------|----------|--------|
 | **4C** | Hero Moment + Atelier Reveal + orbit | **Clôturé** — [SPRINT_4C_HERO_MOMENT_ATELIER.md](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md) |
-| **Hero Runtime Ph.2** | Single product mesh — shader reveal, suppression clip | **Clôturé** — [PHASE-2-HERO-RUNTIME.md](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) |
+| **Hero Runtime Ph.2** | Single product mesh — shader reveal, suppression clip | **Implémenté** — validation visuelle **pending** — [PHASE-2-HERO-RUNTIME.md](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) · [REGRESSION-DIAGNOSIS.md](./docs/product/single-mesh-source-validation/REGRESSION-DIAGNOSIS.md) |
 | **4C.4** | Bloc infos produit | **Annulé** (double emploi UI) |
 | **5** *(produit)* | **Living Workshop** — Atelier live | **Planifié** — [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WORKSHOP.md) |
 | **6** *(produit)* | **Intelligence stack** — Material · Engineering · Manufacturing | **Doc clôturée** (6.1–6.3 bis) — [MIE](./docs/product/MATERIAL_INTELLIGENCE_ENGINE.md) · [EI](./docs/product/ENGINEERING_INTELLIGENCE.md) · [MI](./docs/product/MANUFACTURING_INTELLIGENCE.md) |

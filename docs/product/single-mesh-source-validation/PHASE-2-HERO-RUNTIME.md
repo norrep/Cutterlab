@@ -1,8 +1,9 @@
 # Hero Runtime Phase 2 — Single Product Mesh
 
-> **Statut : clôturé et validé visuellement** (juin 2026)  
-> **Chemin officiel** : `config.PREVIEW_PIPELINE_MODE = "single_product_mesh"`  
-> Comparaison dev : `/workshop/dev-preview-compare` (3 modes)
+> **Statut** : implémenté, **non validé visuellement** — régressions constatées en Atelier (juin 2026)  
+> **Chemin public** : `config.PREVIEW_PIPELINE_MODE = "legacy"` (stable)  
+> **Chemin dev** : `single_product_mesh` — `/workshop/dev-preview-compare` uniquement  
+> **Diagnostic** : [REGRESSION-DIAGNOSIS.md](./REGRESSION-DIAGNOSIS.md)
 
 ## Architecture
 
@@ -16,7 +17,7 @@ Manufacturing → mesh fabrication
 
 **Règle** : la géométrie de preview est toujours le mesh de fabrication. Animations et distinctions visuelles = responsabilité du renderer.
 
-## Animation — Révélation verticale
+## Animation — Révélation verticale (provisoire)
 
 Séquence (~3,26 s, timings Hero Moment conservés) :
 
@@ -27,19 +28,17 @@ Séquence (~3,26 s, timings Hero Moment conservés) :
 5. Envol / rotation / chute — inchangés
 6. Orbit libre
 
-**Compromis animation** : plus d’extrusion lame / épaississement poignée / croissance nervures séparés — le volume complet apparaît ensemble.
+**État** : animation **non validée** — régression visuelle signalée. Voir [REGRESSION-DIAGNOSIS.md](./REGRESSION-DIAGNOSIS.md) §C pour alternatives recommandées.
 
 ## Pipelines preview (`PREVIEW_PIPELINE_MODE`)
 
 | Mode | Rôle | Statut |
 |------|------|--------|
-| **`single_product_mesh`** | Chemin **officiel** Atelier — mesh fabrication unique | **Actif** |
-| `single_source_regions` | Comparaison Phase 1 — régions + clip | Conservé temporairement |
-| `legacy` | Rebuild Hero 4C | Conservé temporairement |
+| **`legacy`** | Chemin **public** Atelier — rebuild Hero 4C | **Actif (défaut)** |
+| `single_source_regions` | Comparaison Phase 1 — régions + clip | Dev / comparaison |
+| **`single_product_mesh`** | Mesh fabrication unique + shader | **Dev-only** — validation visuelle pending |
 
-**Suppression prévue** de `legacy` et `single_source_regions` après **~4 semaines de stabilité** en production (condition : aucune régression fidélité/perf signalée sur l’Atelier live).
-
-## Performances mesurées
+## Performances mesurées (géométrie / export)
 
 ### test-star 80 mm
 
@@ -49,20 +48,20 @@ Séquence (~3,26 s, timings Hero Moment conservés) :
 | single_source_regions | ~841 ms | 552 Ko | 8 358 + régions |
 | **single_product_mesh** | **~4 ms** | **151 Ko** | **8 358** |
 
-- `clip_cutting_edge_zone` : **supprimé** (−778 ms)
+- `clip_cutting_edge_zone` : **supprimé** dans single_product (−778 ms)
 - Draw calls Hero : **1** (vs 5 legacy multi-régions)
 
-### Validation multi-cas (`scripts/validate_single_product_mesh_phase2.py`)
+### Validation géométrique multi-cas (`scripts/validate_single_product_mesh_phase2.py`)
 
-| Cas | Prep+export | GLB | Fidélité |
-|-----|-------------|-----|----------|
-| simple (étoile 80 mm) | 4,2 ms | 151 Ko | ✅ |
-| courbe (cœur 70 mm) | 9,1 ms | 369 Ko | ✅ |
-| rib-visible (120 mm) | 4,4 ms | 154 Ko | ✅ |
-| petit (40 mm) | 3,7 ms | 130 Ko | ✅ |
-| complexe (monstera 90 mm) | 9,7 ms | 388 Ko | ✅ |
+| Cas | Prep+export | GLB | Fidélité bbox |
+|-----|-------------|-----|---------------|
+| simple (étoile 80 mm) | 4,2 ms | 151 Ko | ✅ automatisé |
+| courbe (cœur 70 mm) | 9,1 ms | 369 Ko | ✅ automatisé |
+| rib-visible (120 mm) | 4,4 ms | 154 Ko | ✅ automatisé |
+| petit (40 mm) | 3,7 ms | 130 Ko | ✅ automatisé |
+| complexe (monstera 90 mm) | 9,7 ms | 388 Ko | ✅ automatisé |
 
-Tous : **1 nœud `product`**, bbox identique au STL, bande fonctionnelle ancrée sur la paroi sémantique (pas la poignée).
+**Non validé** : rendu bande verte, contour, animation, mesh perçu intact — voir checklist manuelle sur `/workshop/dev-preview-compare`.
 
 ## Manifest Phase 2
 
@@ -80,9 +79,24 @@ Tous : **1 nœud `product`**, bbox identique au STL, bande fonctionnelle ancrée
     "color": "#c5ef00",
     "bandTopPreviewZ": 7.0,
     "bandBottomPreviewZ": 6.0
+  },
+  "manualVisualValidation": {
+    "status": "pending",
+    "validatedBy": null,
+    "validatedAt": null,
+    "notes": []
   }
 }
 ```
+
+## Types de validation
+
+| Type | Qui | Statut Phase 2 |
+|------|-----|----------------|
+| Géométrique automatisée | pytest / scripts | ✅ |
+| Contrat transform (bande Z → Y viewer) | pytest | ✅ partiel |
+| Visuelle manuelle Atelier | humain | ⏳ pending |
+| UX manuelle Hero / orbit | humain | ⏳ pending |
 
 ## Tests
 
@@ -91,6 +105,8 @@ python -m pytest tests/test_single_product_mesh_preview.py tests/test_single_mes
 python scripts/validate_single_product_mesh_phase2.py
 python scripts/profile_single_product_mesh_phase2.py
 ```
+
+Les tests **ne remplacent pas** le contrôle visuel Atelier.
 
 ## Fichiers clés
 
@@ -102,9 +118,11 @@ python scripts/profile_single_product_mesh_phase2.py
 | Shader | `create-hero-product-material.ts` |
 | Animation | `HeroMomentRig.tsx`, `compute-hero-moment-state.ts` |
 | Compare dev | `PreviewSourceComparePage.tsx` |
+| Diagnostic | `REGRESSION-DIAGNOSIS.md` |
 
 ## Références
 
 - [PREVIEW_ASSET_SPEC.md](../../PREVIEW_ASSET_SPEC.md) §1bis Phase 2
 - [phase-2-validation.json](./phase-2-validation.json)
 - [phase-2-report.json](./phase-2-report.json)
+- [REGRESSION-DIAGNOSIS.md](./REGRESSION-DIAGNOSIS.md)

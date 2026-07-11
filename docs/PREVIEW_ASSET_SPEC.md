@@ -73,15 +73,17 @@ La couleur sert à :
 
 **Implémenté (juillet 2026)** : nœud `cutting_zone` dans le GLB preview cutter (~1 mm au tranchant), manifest `geometryRegions.cutting_zone`, matériau `#c5ef00` côté viewer uniquement.
 
-**Phase 2 Hero Runtime (juin 2026)** — pipeline `single_product_mesh_v2` (**chemin officiel**) :
+**Phase 2 Hero Runtime (juin 2026)** — pipeline `single_product_mesh_v2` (**dev-only**, validation visuelle pending) :
 
 | Élément | Comportement |
 |---------|--------------|
-| GLB actif | **Un seul nœud** `product` = mesh fabrication (copie + translation preview) |
-| `cutting_zone` géométrique | **Supprimé** — plus de `clip_cutting_edge_zone()` |
-| Couleur fonctionnelle | Shader ProductViewer (`functionalBand` manifest + seuils Z paroi sémantique) |
-| Animation Hero | Révélation verticale GPU (`revealT`) + apparition couleur (`functionalColorT`) |
-| Modes internes | `single_product_mesh` (**officiel**) · `single_source_regions` · `legacy` (comparaison, suppression prévue) |
+| GLB dev | **Un seul nœud** `product` = mesh fabrication (copie + translation preview) |
+| Chemin public Atelier | **`legacy`** — rebuild Hero 4C (stable) |
+| `cutting_zone` géométrique | Supprimé dans single_product — plus de `clip_cutting_edge_zone()` |
+| Couleur fonctionnelle | Shader ProductViewer (`functionalBand` manifest + seuils Z paroi sémantique) — **non validé visuellement** |
+| Animation Hero | Révélation verticale GPU (`revealT`) — **non validée** ; alternatives dans [REGRESSION-DIAGNOSIS.md](./product/single-mesh-source-validation/REGRESSION-DIAGNOSIS.md) |
+| Modes internes | `legacy` (**défaut public**) · `single_source_regions` · `single_product_mesh` (dev) |
+| Validation visuelle | `manualVisualValidation.status` = `pending` jusqu'à approbation humaine Atelier |
 
 > Règle Phase 2 : **la géométrie de preview est toujours le mesh de fabrication** ; animations et distinctions visuelles = responsabilité du renderer.
 

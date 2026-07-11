@@ -106,9 +106,9 @@ Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WOR
 **Prérequis clôturés :**
 - [x] **Sprint 4C** — Hero Moment + Atelier Reveal + orbit — [SPRINT_4C](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md)
 - [x] Hero Product Renderer — mature, gelé
-- [x] **Hero Runtime Phase 2** — mesh fabrication unique (`single_product_mesh`) — [PHASE-2-HERO-RUNTIME](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md)
+- [x] **Hero Runtime Phase 2** — mesh fabrication unique (`single_product_mesh`) — **dev-only**, validation visuelle pending — [PHASE-2-HERO-RUNTIME](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) · [REGRESSION-DIAGNOSIS](./docs/product/single-mesh-source-validation/REGRESSION-DIAGNOSIS.md)
 
-**Preview pipeline actif :** `PREVIEW_PIPELINE_MODE = "single_product_mesh"` — GLB = 1 nœud `product`, shader reveal + bande fonctionnelle. Modes `legacy` / `single_source_regions` conservés pour comparaison (suppression prévue après stabilité).
+**Preview pipeline actif :** `PREVIEW_PIPELINE_MODE = "legacy"` — chemin visuellement stable. `single_product_mesh` conservé derrière comparaison dev (`/workshop/dev-preview-compare`) jusqu'à validation manuelle Atelier.
 
 ---
 

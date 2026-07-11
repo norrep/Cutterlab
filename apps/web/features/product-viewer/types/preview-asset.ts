@@ -1,5 +1,12 @@
 /** Contrat Preview Asset — aligne manifest Python et API future. */
 
+export interface ManualVisualValidation {
+  status: "pending" | "approved" | "rejected";
+  validatedBy: string | null;
+  validatedAt: string | null;
+  notes: string[];
+}
+
 export interface FunctionalBandDescriptor {
   enabled: boolean;
   heightMm?: number;
@@ -100,6 +107,8 @@ export interface PreviewAssetView {
   workshopSize?: WorkshopSizeInfo;
   /** Phase 2 — bande fonctionnelle shader (pas de nœud cutting_zone). */
   functionalBand?: FunctionalBandDescriptor;
+  /** Validation visuelle Atelier — statut pending tant qu'aucun humain n'approuve. */
+  manualVisualValidation?: ManualVisualValidation;
   /** Traçabilité pipeline preview. */
   previewGeometry?: PreviewGeometryDescriptor;
 }

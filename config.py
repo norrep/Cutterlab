@@ -300,10 +300,13 @@ BASE_PRINT_MIN_STAMP = 60
 # Fallback sécurité : mode inconnu ou erreur de rendu → "current"
 
 # Phase 1 — GLB dérivé du mesh fabrication (pas de rebuild Hero).
-PREVIEW_SINGLE_MESH_SOURCE = True
+# Désactivé tant que single_product_mesh n'est pas validé visuellement en Atelier.
+PREVIEW_SINGLE_MESH_SOURCE = False
 
 # Phase 2 — pipeline preview : "legacy" | "single_source_regions" | "single_product_mesh"
-PREVIEW_PIPELINE_MODE = "single_product_mesh"
+# Défaut public : legacy (dernier chemin visuellement stable).
+# single_product_mesh : dev-only via override explicite ou page /workshop/dev-preview-compare.
+PREVIEW_PIPELINE_MODE = "legacy"
 
 PREVIEW_RENDER_MODE = "studio"
 PREVIEW_RENDER_MODES = {
