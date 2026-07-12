@@ -1,0 +1,11 @@
+{
+  "fixtureId": "petit",
+  "label": "Petit cutter 40 mm",
+  "pipelineVersion": "production_mesh_static_v1",
+  "sourceSvg": "fixtures\\test-star.svg",
+  "widthMm": 40.0,
+  "meshGenerationMs": 356.87,
+  "glbExportMs": 3.66,
+  "glbSizeBytes": 128912,
+  "stlSizeBytes": 356284
+}

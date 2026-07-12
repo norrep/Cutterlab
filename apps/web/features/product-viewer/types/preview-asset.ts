@@ -18,9 +18,11 @@ export interface FunctionalBandDescriptor {
 export interface PreviewGeometryDescriptor {
   source: string;
   pipelineVersion: string;
-  regionStrategy?: "multi_region" | "shader";
+  regionStrategy?: "multi_region" | "shader" | "none";
   optimized?: boolean;
   faceCount?: number;
+  reconstructed?: boolean;
+  decimated?: boolean;
 }
 
 export interface PreviewAssetBounds {
@@ -102,6 +104,16 @@ export interface PreviewAssetView {
     rotateZ180?: boolean;
     /** @deprecated Ignoré — préférer rotateZ180 explicite */
     flipModelY?: boolean;
+    /** Workshop production_mesh_static — viewer statique, pas de Hero. */
+    productionMeshStatic?: boolean;
+    /** Dev-only — modes de rendu single_product sur /workshop/dev-preview-compare */
+    devSingleProductRenderMode?:
+      | "standard_material"
+      | "hero_static"
+      | "hero_no_discard"
+      | "hero_current";
+    /** Dev-only — parité matériau production_mesh_static dans /workshop */
+    devProductionMaterialMode?: "atelier_static" | "standard_raw";
   };
   /** Sprint 6.5.2 — taille max & dimensions calculées. */
   workshopSize?: WorkshopSizeInfo;

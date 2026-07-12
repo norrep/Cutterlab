@@ -1,0 +1,11 @@
+{
+  "fixtureId": "complexe",
+  "label": "Motif complexe concave 80 mm",
+  "pipelineVersion": "production_mesh_static_v1",
+  "sourceSvg": "fixtures\\baseline-b3\\test-concave.svg",
+  "widthMm": 80.0,
+  "meshGenerationMs": 73.71,
+  "glbExportMs": 0.96,
+  "glbSizeBytes": 16332,
+  "stlSizeBytes": 43584
+}

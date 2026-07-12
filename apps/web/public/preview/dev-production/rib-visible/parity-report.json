@@ -1,0 +1,289 @@
+{
+  "production": {
+    "faceCount": 8558,
+    "significantFaceCount": 8521,
+    "zeroAreaFaceCount": 37,
+    "vertexCount": 4273,
+    "bodyCount": 1,
+    "bboxMin": [
+      32.803043365478516,
+      29.831645965576172,
+      -1.9539925233402755e-14
+    ],
+    "bboxMax": [
+      167.19696044921875,
+      164.5816650390625,
+      16.999999999999996
+    ],
+    "bboxSize": [
+      134.39391708374023,
+      134.75001907348633,
+      17.000000000000014
+    ],
+    "surfaceAreaMm2": 25306.521974864907,
+    "volumeMm3": 27635.96893583426,
+    "watertight": true
+  },
+  "stl": {
+    "faceCount": 8558,
+    "significantFaceCount": 8521,
+    "zeroAreaFaceCount": 37,
+    "vertexCount": 4273,
+    "bodyCount": 1,
+    "bboxMin": [
+      32.803043365478516,
+      29.831645965576172,
+      -1.9539925233402755e-14
+    ],
+    "bboxMax": [
+      167.19696044921875,
+      164.5816650390625,
+      17.0
+    ],
+    "bboxSize": [
+      134.39391708374023,
+      134.75001907348633,
+      17.00000000000002
+    ],
+    "surfaceAreaMm2": 25306.521974864918,
+    "volumeMm3": 27635.968935834302,
+    "watertight": true
+  },
+  "glbPreviewSpace": {
+    "faceCount": 8558,
+    "significantFaceCount": 8521,
+    "zeroAreaFaceCount": 37,
+    "vertexCount": 4273,
+    "bodyCount": 1,
+    "bboxMin": [
+      -4.9964280128479,
+      -4.999999046325684,
+      -5.0
+    ],
+    "bboxMax": [
+      129.39749145507812,
+      129.75001525878906,
+      12.0
+    ],
+    "bboxSize": [
+      134.39391946792603,
+      134.75001430511475,
+      17.0
+    ],
+    "surfaceAreaMm2": 25306.52269095277,
+    "volumeMm3": 27635.96960814502,
+    "watertight": true
+  },
+  "glbPrintSpace": {
+    "faceCount": 8558,
+    "significantFaceCount": 8521,
+    "zeroAreaFaceCount": 37,
+    "vertexCount": 4273,
+    "bodyCount": 1,
+    "bboxMin": [
+      32.80304359708082,
+      29.831646154928606,
+      0.0
+    ],
+    "bboxMax": [
+      167.19696306500686,
+      164.58166046004334,
+      17.0
+    ],
+    "bboxSize": [
+      134.39391946792603,
+      134.75001430511475,
+      17.0
+    ],
+    "surfaceAreaMm2": 25306.52269095277,
+    "volumeMm3": 27635.96960814502,
+    "watertight": true
+  },
+  "comparisons": [
+    {
+      "label": "production_vs_stl",
+      "reference": {
+        "faceCount": 8558,
+        "significantFaceCount": 8521,
+        "zeroAreaFaceCount": 37,
+        "vertexCount": 4273,
+        "bodyCount": 1,
+        "bboxMin": [
+          32.803043365478516,
+          29.831645965576172,
+          -1.9539925233402755e-14
+        ],
+        "bboxMax": [
+          167.19696044921875,
+          164.5816650390625,
+          16.999999999999996
+        ],
+        "bboxSize": [
+          134.39391708374023,
+          134.75001907348633,
+          17.000000000000014
+        ],
+        "surfaceAreaMm2": 25306.521974864907,
+        "volumeMm3": 27635.96893583426,
+        "watertight": true
+      },
+      "candidate": {
+        "faceCount": 8558,
+        "significantFaceCount": 8521,
+        "zeroAreaFaceCount": 37,
+        "vertexCount": 4273,
+        "bodyCount": 1,
+        "bboxMin": [
+          32.803043365478516,
+          29.831645965576172,
+          -1.9539925233402755e-14
+        ],
+        "bboxMax": [
+          167.19696044921875,
+          164.5816650390625,
+          17.0
+        ],
+        "bboxSize": [
+          134.39391708374023,
+          134.75001907348633,
+          17.00000000000002
+        ],
+        "surfaceAreaMm2": 25306.521974864918,
+        "volumeMm3": 27635.968935834302,
+        "watertight": true
+      },
+      "identical": true,
+      "issues": []
+    },
+    {
+      "label": "production_vs_glb_restored",
+      "reference": {
+        "faceCount": 8558,
+        "significantFaceCount": 8521,
+        "zeroAreaFaceCount": 37,
+        "vertexCount": 4273,
+        "bodyCount": 1,
+        "bboxMin": [
+          32.803043365478516,
+          29.831645965576172,
+          -1.9539925233402755e-14
+        ],
+        "bboxMax": [
+          167.19696044921875,
+          164.5816650390625,
+          16.999999999999996
+        ],
+        "bboxSize": [
+          134.39391708374023,
+          134.75001907348633,
+          17.000000000000014
+        ],
+        "surfaceAreaMm2": 25306.521974864907,
+        "volumeMm3": 27635.96893583426,
+        "watertight": true
+      },
+      "candidate": {
+        "faceCount": 8558,
+        "significantFaceCount": 8521,
+        "zeroAreaFaceCount": 37,
+        "vertexCount": 4273,
+        "bodyCount": 1,
+        "bboxMin": [
+          32.80304359708082,
+          29.831646154928606,
+          0.0
+        ],
+        "bboxMax": [
+          167.19696306500686,
+          164.58166046004334,
+          17.0
+        ],
+        "bboxSize": [
+          134.39391946792603,
+          134.75001430511475,
+          17.0
+        ],
+        "surfaceAreaMm2": 25306.52269095277,
+        "volumeMm3": 27635.96960814502,
+        "watertight": true
+      },
+      "identical": true,
+      "issues": []
+    },
+    {
+      "label": "stl_vs_glb_restored",
+      "reference": {
+        "faceCount": 8558,
+        "significantFaceCount": 8521,
+        "zeroAreaFaceCount": 37,
+        "vertexCount": 4273,
+        "bodyCount": 1,
+        "bboxMin": [
+          32.803043365478516,
+          29.831645965576172,
+          -1.9539925233402755e-14
+        ],
+        "bboxMax": [
+          167.19696044921875,
+          164.5816650390625,
+          17.0
+        ],
+        "bboxSize": [
+          134.39391708374023,
+          134.75001907348633,
+          17.00000000000002
+        ],
+        "surfaceAreaMm2": 25306.521974864918,
+        "volumeMm3": 27635.968935834302,
+        "watertight": true
+      },
+      "candidate": {
+        "faceCount": 8558,
+        "significantFaceCount": 8521,
+        "zeroAreaFaceCount": 37,
+        "vertexCount": 4273,
+        "bodyCount": 1,
+        "bboxMin": [
+          32.80304359708082,
+          29.831646154928606,
+          0.0
+        ],
+        "bboxMax": [
+          167.19696306500686,
+          164.58166046004334,
+          17.0
+        ],
+        "bboxSize": [
+          134.39391946792603,
+          134.75001430511475,
+          17.0
+        ],
+        "surfaceAreaMm2": 25306.52269095277,
+        "volumeMm3": 27635.96960814502,
+        "watertight": true
+      },
+      "identical": true,
+      "issues": []
+    }
+  ],
+  "allIdentical": true,
+  "frameOrigin": [
+    37.79947160992872,
+    34.83164520125429,
+    5.0
+  ],
+  "stlCleanup": {
+    "removedReloadIslands": 0,
+    "productionZeroAreaFaces": 37,
+    "stlZeroAreaFaces": 37,
+    "note": "Le STL nettoyé retire uniquement les îlots déconnectés à surface nulle créés au reload ; summary.mesh n'est pas modifié."
+  },
+  "meshSourceProof": {
+    "singleMeshObject": true,
+    "productionFaceCount": 8558,
+    "stlFromSameMesh": true,
+    "glbFromSameMesh": true
+  },
+  "fixtureId": "rib-visible",
+  "widthMm": 120.0
+}

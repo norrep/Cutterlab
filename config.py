@@ -303,10 +303,21 @@ BASE_PRINT_MIN_STAMP = 60
 # Désactivé tant que single_product_mesh n'est pas validé visuellement en Atelier.
 PREVIEW_SINGLE_MESH_SOURCE = False
 
-# Phase 2 — pipeline preview : "legacy" | "single_source_regions" | "single_product_mesh"
+# Phase 2 — pipeline preview :
+#   "legacy" | "single_source_regions" | "single_product_mesh" | "production_mesh_static"
 # Défaut public : legacy (dernier chemin visuellement stable).
+# Override local dev uniquement : CUTTERLAB_PREVIEW_PIPELINE_MODE (voir workshop-python.ts).
+# production_mesh_static : mesh B3 fidèle — GLB product unique, viewer statique Atelier.
 # single_product_mesh : dev-only via override explicite ou page /workshop/dev-preview-compare.
-PREVIEW_PIPELINE_MODE = "legacy"
+import os as _os
+
+_PREVIEW_PIPELINE_ENV = _os.environ.get("CUTTERLAB_PREVIEW_PIPELINE_MODE", "").strip()
+PREVIEW_PIPELINE_MODE = (
+    _PREVIEW_PIPELINE_ENV
+    if _PREVIEW_PIPELINE_ENV
+    in ("legacy", "single_source_regions", "single_product_mesh", "production_mesh_static")
+    else "legacy"
+)
 
 PREVIEW_RENDER_MODE = "studio"
 PREVIEW_RENDER_MODES = {

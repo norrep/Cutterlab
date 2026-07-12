@@ -1,0 +1,11 @@
+{
+  "fixtureId": "elongated",
+  "label": "Forme allongée 90 mm",
+  "pipelineVersion": "production_mesh_static_v1",
+  "sourceSvg": "fixtures\\baseline-b3\\test-elongated.svg",
+  "widthMm": 90.0,
+  "meshGenerationMs": 218.87,
+  "glbExportMs": 3.29,
+  "glbSizeBytes": 108032,
+  "stlSizeBytes": 298284
+}

@@ -1,25 +1,62 @@
-/** Checklist validation visuelle manuelle — dev-only, jamais auto-approuvée. */
+/** Checklist validation visuelle manuelle — production_mesh_static, jamais auto-approuvée. */
 
 export interface ManualChecklistCase {
   id: string;
   label: string;
   fixtureAvailable: boolean;
+  productionGlbUrl?: string;
 }
 
 export const MANUAL_VISUAL_CHECKLIST_CASES: ManualChecklistCase[] = [
-  { id: "test-star", label: "test-star (80 mm)", fixtureAvailable: true },
-  { id: "coeur", label: "cœur (70 mm)", fixtureAvailable: true },
-  { id: "rib-visible", label: "cutter nervures (120 mm)", fixtureAvailable: true },
-  { id: "petit", label: "petit cutter (40 mm)", fixtureAvailable: false },
-  { id: "complexe", label: "dessin complexe (monstera 90 mm)", fixtureAvailable: false },
+  {
+    id: "test-star",
+    label: "étoile 80 mm",
+    fixtureAvailable: true,
+    productionGlbUrl: "/preview/dev-production/test-star/production.glb",
+  },
+  {
+    id: "coeur",
+    label: "cœur 70 mm",
+    fixtureAvailable: true,
+    productionGlbUrl: "/preview/dev-production/coeur/production.glb",
+  },
+  {
+    id: "rib-visible",
+    label: "grand cutter 2 nervures 120 mm",
+    fixtureAvailable: true,
+    productionGlbUrl: "/preview/dev-production/rib-visible/production.glb",
+  },
+  {
+    id: "petit",
+    label: "petit cutter 40 mm",
+    fixtureAvailable: true,
+    productionGlbUrl: "/preview/dev-production/petit/production.glb",
+  },
+  {
+    id: "elongated",
+    label: "forme allongée 90 mm",
+    fixtureAvailable: true,
+    productionGlbUrl: "/preview/dev-production/elongated/production.glb",
+  },
+  {
+    id: "complexe",
+    label: "motif complexe concave 80 mm",
+    fixtureAvailable: true,
+    productionGlbUrl: "/preview/dev-production/complexe/production.glb",
+  },
 ];
 
 export const MANUAL_VISUAL_CHECKS = [
-  "Bande verte sur la zone coupante réelle (pas sur la poignée)",
-  "Mesh complet sans trou ni face manquante",
-  "Contour détecté aligné sur l'empreinte lame",
-  "Animation lisible et sans artefact de clipping",
-  "Caméra et orbit corrects après révélation",
+  "Géométrie identique au STL (pas de reconstruction legacy)",
+  "Ouverture centrale correcte",
+  "Poignée correcte",
+  "Renforts complets et ancrés",
+  "Aucune face parasite",
+  "Orientation et pose sur grille correctes",
+  "Carreau grille = 10 mm (viewerUnitsPerMm)",
+  "Cote affichée = workshopSize.maxDimensionMm",
+  "Orbit et zoom fluides",
+  "Régénération taille : dernier mesh visible pendant stale, pas de Hero",
 ] as const;
 
 export const PENDING_MANUAL_VISUAL_VALIDATION = {

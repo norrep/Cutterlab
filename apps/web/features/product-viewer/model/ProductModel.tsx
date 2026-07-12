@@ -18,6 +18,7 @@ import {
   isSingleProductGlb,
   normalizeGlbGeometry,
   normalizeGlbRegionGeometries,
+  normalizeProductionMeshForWorkshop,
   normalizeSingleProductMesh,
   normalizeStlGeometry,
   type HeroMomentGlbRegion,
@@ -29,11 +30,15 @@ import {
   createPreviewPerformanceReporter,
 } from "@/features/product-viewer/perf/preview-performance";
 import {
+  isProductionMeshStaticPipeline,
   isSingleProductShaderPipeline,
+  resolveDevSingleProductRenderMode,
   usePreviewAsset,
 } from "@/features/product-viewer/state/preview-asset-context";
 import { useViewerStore } from "@/features/product-viewer/state/viewer-store";
 import { useProductMaterial } from "@/features/product-viewer/rigs/MaterialRig";
+import { createStaticProductionMaterial, createStandardRawProductionMaterial } from "@/features/product-viewer/materials/create-static-production-material";
+import { logProductionMeshDebug } from "@/features/product-viewer/model/log-production-mesh-debug";
 
 interface MeshProps {
   url: string;
@@ -139,17 +144,44 @@ function hasHeroSplitRegions(regions: NormalizedGlbRegions): boolean {
   return regions.handle != null || regions.ribs.length > 0;
 }
 
+function StaticProductionMesh({
+  geometry,
+  material,
+}: {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+}) {
+  const { extrudeGroupRef } = useViewerStore();
+
+  return (
+    <group ref={extrudeGroupRef} name="ProductModelProductionStatic">
+      <mesh
+        geometry={geometry}
+        material={material}
+        name="ProductModelProductionProduct"
+        castShadow
+        receiveShadow={false}
+      />
+    </group>
+  );
+}
+
 function SingleProductMesh({
   meshData,
   plaColor,
   functionalColor,
+  useStandardMaterial = false,
+  enableDiscard = false,
 }: {
   meshData: NormalizedSingleProductMesh;
   plaColor: string;
   functionalColor: string;
+  useStandardMaterial?: boolean;
+  enableDiscard?: boolean;
 }) {
   const { extrudeGroupRef } = useViewerStore();
-  const material = useMemo(
+  const productMaterial = useProductMaterial();
+  const heroMaterial = useMemo(
     () =>
       createHeroProductMaterial({
         plaColor,
@@ -158,6 +190,7 @@ function SingleProductMesh({
         bandBottomY: meshData.bandBottomY,
         revealMinY: meshData.revealMinY,
         revealMaxY: meshData.revealMaxY,
+        enableDiscard,
       }),
     [
       meshData.bandBottomY,
@@ -166,8 +199,10 @@ function SingleProductMesh({
       meshData.revealMinY,
       plaColor,
       functionalColor,
+      enableDiscard,
     ],
   );
+  const material = useStandardMaterial ? productMaterial : heroMaterial;
 
   return (
     <group ref={extrudeGroupRef} name="ProductModelExtrude">
@@ -184,6 +219,10 @@ function SingleProductMesh({
 
 function GlbMesh({ url, onReady }: MeshProps) {
   const preview = usePreviewAsset();
+  const productionStatic = isProductionMeshStaticPipeline(preview);
+  const useStandardRawMaterial =
+    productionStatic &&
+    preview?.workshopPreview?.devProductionMaterialMode === "standard_raw";
   const shaderPipeline = isSingleProductShaderPipeline(preview);
   const perfReporter = useMemo(
     () =>
@@ -205,22 +244,72 @@ function GlbMesh({ url, onReady }: MeshProps) {
   }, [perfReporter, url]);
 
   const gltf = useLoader(GLTFLoader, url);
-  const material = useProductMaterial();
+  const atelierMaterial = useProductMaterial();
+  const staticProductionMaterial = useMemo(
+    () => createStaticProductionMaterial(),
+    [],
+  );
+  const standardRawMaterial = useMemo(
+    () => createStandardRawProductionMaterial(),
+    [],
+  );
+  const material = productionStatic
+    ? useStandardRawMaterial
+      ? standardRawMaterial
+      : staticProductionMaterial
+    : atelierMaterial;
   const zoneMaterial = useMemo(() => createCuttingZoneMaterial(), []);
   const { extrudeGroupRef, accessoriesGroupRef, productGroupRef } = useViewerStore();
   const plaColor = "#f5f5f0";
   const functionalColor = preview?.functionalBand?.color ?? VIEWER_CUTTING_ZONE_COLOR;
 
-  const singleProductMesh = useMemo(() => {
+  const productionStaticMesh = useMemo(() => {
+    if (!productionStatic) return null;
     perfReporter?.markParseEnd();
     const raw = extractGlbRegionGeometries(gltf.scene);
-    if (!shaderPipeline && !isSingleProductGlb(raw)) return null;
+    if (!raw.product) return null;
+    const rawPositions = raw.product.getAttribute("position");
+    const rawFaceEstimate = rawPositions
+      ? Math.floor(rawPositions.count / 3)
+      : undefined;
+    const normalized = normalizeProductionMeshForWorkshop(raw.product);
+    logProductionMeshDebug(
+      useStandardRawMaterial ? "standard_raw" : "atelier_static",
+      normalized,
+      material,
+      rawFaceEstimate,
+    );
+    return normalized;
+  }, [
+    gltf.scene,
+    material,
+    perfReporter,
+    productionStatic,
+    useStandardRawMaterial,
+  ]);
+
+  const singleProductMesh = useMemo(() => {
+    if (productionStatic) return null;
+    perfReporter?.markParseEnd();
+    const raw = extractGlbRegionGeometries(gltf.scene);
+    const devMode = resolveDevSingleProductRenderMode(preview);
+    const wantsSingleProduct =
+      shaderPipeline || devMode != null || isSingleProductGlb(raw);
+    if (!wantsSingleProduct) return null;
     if (!raw.product) return null;
     return normalizeSingleProductMesh(raw.product, preview?.functionalBand);
-  }, [gltf.scene, perfReporter, preview?.functionalBand, shaderPipeline]);
+  }, [gltf.scene, perfReporter, preview, productionStatic, shaderPipeline]);
+
+  const singleProductRender = useMemo(() => {
+    const devMode = resolveDevSingleProductRenderMode(preview);
+    return {
+      useStandardMaterial: devMode === "standard_material",
+      enableDiscard: devMode === "hero_current",
+    };
+  }, [preview]);
 
   const regionGeometries = useMemo(() => {
-    if (singleProductMesh) return null;
+    if (productionStaticMesh || singleProductMesh) return null;
     perfReporter?.markParseEnd();
     const raw = extractGlbRegionGeometries(gltf.scene);
     const normalized = normalizeGlbRegionGeometries(raw);
@@ -233,11 +322,20 @@ function GlbMesh({ url, onReady }: MeshProps) {
       ribs: [],
       product: legacy,
     };
-  }, [gltf.scene, perfReporter, singleProductMesh]);
+  }, [gltf.scene, perfReporter, productionStaticMesh, singleProductMesh]);
 
   useEffect(() => {
     onReady();
-  }, [onReady, regionGeometries, singleProductMesh]);
+  }, [onReady, productionStaticMesh, regionGeometries, singleProductMesh]);
+
+  if (productionStaticMesh) {
+    return (
+      <StaticProductionMesh
+        geometry={productionStaticMesh.product}
+        material={material}
+      />
+    );
+  }
 
   if (singleProductMesh) {
     return (
@@ -245,6 +343,8 @@ function GlbMesh({ url, onReady }: MeshProps) {
         meshData={singleProductMesh}
         plaColor={plaColor}
         functionalColor={functionalColor}
+        useStandardMaterial={singleProductRender.useStandardMaterial}
+        enableDiscard={singleProductRender.enableDiscard}
       />
     );
   }

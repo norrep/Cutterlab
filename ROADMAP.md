@@ -405,6 +405,7 @@ Roadmap **technique**, organisée en sprints. Chaque sprint a un objectif clair,
 | **6.5.2 ter** | Structure Validation & Companion Sync | **Livré** — [structure-validation/](./docs/product/structure-validation/index.html) |
 | **6.5.2 mesh** | Nervures ancrées — Baseline 3 | **Clôturé** — [MESH-BASELINE-B3.md](./docs/product/MESH-BASELINE-B3.md) · Bambu + OrcaSlicer · validation dual status |
 | **6.5.2 preview** | Production Preview Baseline (dev) | **Livré** — [PRODUCTION-PREVIEW-BASELINE.md](./docs/product/PRODUCTION-PREVIEW-BASELINE.md) · parité mesh/STL/GLB |
+| **Preview V1** | Production mesh static — intégration Atelier `/workshop` | **Livré** — validation manuelle approuvée — [PRODUCTION-MESH-WORKSHOP-INTEGRATION.md](./docs/product/PRODUCTION-MESH-WORKSHOP-INTEGRATION.md) · dev : `production_mesh_static` · prod : `legacy` |
 | **6.5.3 P0** | Ergonomics Solver — architecture symbolique | **Livré** — [ERGONOMICS_SOLVER.md](./docs/product/ERGONOMICS_SOLVER.md) · `solve_ergonomics()` |
 | **6.5.3 bis** | Ergonomics Physical Mapping | **Livré** — [ERGONOMICS_PHYSICAL_MAPPING.md](./docs/product/ERGONOMICS_PHYSICAL_MAPPING.md) |
 | **6.5.3 ter** | Engineering Resolution Pipeline | **Livré** — `resolve_cutter_engineering()` · `EngineeringResolvedCutter` |
@@ -464,6 +465,7 @@ Roadmap **technique**, organisée en sprints. Chaque sprint a un objectif clair,
 |--------|----------|--------|
 | **4C** | Hero Moment + Atelier Reveal + orbit | **Clôturé** — [SPRINT_4C_HERO_MOMENT_ATELIER.md](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md) |
 | **Hero Runtime Ph.2** | Single product mesh — shader reveal, suppression clip | **Implémenté** — validation visuelle **pending** — [PHASE-2-HERO-RUNTIME.md](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) · [REGRESSION-DIAGNOSIS.md](./docs/product/single-mesh-source-validation/REGRESSION-DIAGNOSIS.md) |
+| **Preview V1** | `production_mesh_static` dans Atelier réel | **Livré** — grille + nervures B3 · sans Hero — [PRODUCTION-MESH-WORKSHOP-INTEGRATION.md](./docs/product/PRODUCTION-MESH-WORKSHOP-INTEGRATION.md) |
 | **4C.4** | Bloc infos produit | **Annulé** (double emploi UI) |
 | **5** *(produit)* | **Living Workshop** — Atelier live | **Planifié** — [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WORKSHOP.md) |
 | **6** *(produit)* | **Intelligence stack** — Material · Engineering · Manufacturing | **Doc clôturée** (6.1–6.3 bis) — [MIE](./docs/product/MATERIAL_INTELLIGENCE_ENGINE.md) · [EI](./docs/product/ENGINEERING_INTELLIGENCE.md) · [MI](./docs/product/MANUFACTURING_INTELLIGENCE.md) |

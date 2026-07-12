@@ -8,7 +8,9 @@ Sans Streamlit ni session UI.
 from __future__ import annotations
 
 import json
+import os
 import sys
+import traceback
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -42,6 +44,7 @@ from core.workshop_size import (
     workshop_size_manifest_fragment,
 )
 from cutter_engine import CutterParams
+from presets import build_cutter_preset
 from preview_asset import (
     PREVIEW_GEOMETRY_PIPELINE_VERSION,
     PREVIEW_PRODUCT_MESH_PIPELINE_VERSION,
@@ -49,6 +52,7 @@ from preview_asset import (
     build_preview_asset_from_product,
     build_preview_asset_from_regions,
     build_preview_presentation_regions,
+    build_production_mesh_static_preview_asset,
     preview_pipeline_mode,
     write_preview_asset_files,
 )
@@ -81,6 +85,131 @@ CONTOUR_FIDELITY_VALUES = ("inside", "center", "outside")
 WORKSHOP_DEFAULT_CONTOUR_FIDELITY = "inside"
 # Marge viewBox contour-detected.svg — demi-trait + ~8 % (stroke jamais rogné).
 CONTOUR_SVG_VIEW_PADDING_RATIO = 0.08
+
+WORKSHOP_IMPORT_LOG_PREFIX = "[workshop-import]"
+
+
+def _workshop_import_debug_enabled() -> bool:
+    return os.environ.get("CUTTERLAB_WORKSHOP_DEBUG", "").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _workshop_log(
+    stage: str,
+    *,
+    session_id: str | None = None,
+    detail: str | None = None,
+) -> None:
+    sid = f" [{session_id[:8]}]" if session_id else ""
+    suffix = f" — {detail}" if detail else ""
+    print(
+        f"{WORKSHOP_IMPORT_LOG_PREFIX}{sid} {stage}{suffix}",
+        file=sys.stderr,
+        flush=True,
+    )
+
+
+def _workshop_import_failure(
+    *,
+    session_id: str | None,
+    source_type: str | None,
+    stage: str,
+    error: Exception,
+    error_code: str,
+    user_message: str | None = None,
+) -> WorkshopImportResult:
+    debug_message = f"{type(error).__name__}: {error}"
+    _workshop_log(stage, session_id=session_id, detail=f"FAILED {debug_message}")
+    if _workshop_import_debug_enabled():
+        traceback.print_exc(file=sys.stderr)
+    return WorkshopImportResult(
+        ok=False,
+        session_id=session_id,
+        source_type=source_type,
+        error=user_message or str(error),
+        error_code=error_code,
+        stage=stage,
+        debug_message=debug_message,
+    )
+
+
+def _user_message_for_analyze_error(message: str) -> str:
+    lowered = message.lower()
+    contrast_markers = (
+        "contour",
+        "contrast",
+        "contrasté",
+        "aucun contour",
+        "contour vide",
+        "contour détecté",
+        "forme exploitable",
+    )
+    if any(marker in lowered for marker in contrast_markers):
+        return message
+    return message
+
+
+def _dependency_error_code(error: Exception) -> str | None:
+    if isinstance(error, ModuleNotFoundError):
+        missing = str(error).split("'")
+        module = missing[1] if len(missing) > 1 else str(error)
+        if module in {"PIL", "cv2", "trimesh", "shapely"}:
+            return "dependency_missing"
+    return None
+
+
+def _error_code_for_exception(error: Exception) -> str:
+    from core.mesh_rib_anchor_validation import RibAnchorValidationError
+
+    dep = _dependency_error_code(error)
+    if dep:
+        return dep
+    if isinstance(error, RibAnchorValidationError):
+        return "mesh_failed"
+    message = str(error).lower()
+    if "glb" in message or "manifest" in message:
+        return "preview_failed"
+    if "contour" in message or "vector" in message or "svg" in message:
+        return "analyze_failed"
+    return "preview_failed"
+
+
+def _ensure_workshop_mesh_params(
+    params: CutterParams,
+    *,
+    depth_label: str,
+    solidity_label: str,
+    fine_details: bool,
+) -> CutterParams:
+    """
+    Plancher fabrication B3 pour le mesh preview Atelier.
+
+    Le pipeline Engineering peut produire une lame Standard (1.0 mm) incompatible
+    avec l'ancrage nervures B3 (1.2 mm). Le mesh preview applique le plancher
+    Renforcée validé slicer — sans modifier le manifest Engineering.
+    """
+    from dataclasses import replace
+
+    reference = build_cutter_preset(depth_label, solidity_label, fine_details)
+    b3_floor = build_cutter_preset(depth_label, "Renforcée", fine_details)
+    updates: dict[str, Any] = {}
+
+    blade_floor = max(reference.blade_thickness, b3_floor.blade_thickness)
+    if params.blade_thickness < blade_floor - 1e-6:
+        updates["blade_thickness"] = blade_floor
+    if params.main_ribs_max < b3_floor.main_ribs_max:
+        updates["main_ribs_max"] = b3_floor.main_ribs_max
+    if params.rib_width < b3_floor.rib_width - 1e-6:
+        updates["rib_width"] = b3_floor.rib_width
+    if params.rim_height < b3_floor.rim_height - 1e-6:
+        updates["rim_height"] = b3_floor.rim_height
+    if not updates:
+        return params
+    return replace(params, **updates)
 
 
 @dataclass
@@ -151,12 +280,14 @@ class WorkshopImportResult:
     source_preview_url: str | None = None
     error: str | None = None
     error_code: str | None = None
+    stage: str | None = None
+    debug_message: str | None = None
     manifest: dict[str, Any] | None = None
     detected_svg_bytes: bytes | None = None
     warnings: list[str] = field(default_factory=list)
 
     def to_api_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "ok": self.ok,
             "sessionId": self.session_id,
             "sourceType": self.source_type,
@@ -166,6 +297,11 @@ class WorkshopImportResult:
             "preview": self.manifest,
             "warnings": list(self.warnings),
         }
+        if self.stage:
+            payload["stage"] = self.stage
+        if self.debug_message and _workshop_import_debug_enabled():
+            payload["debugMessage"] = self.debug_message
+        return payload
 
 
 def _resize_bgr_if_needed(image_bgr: np.ndarray, max_side: int) -> np.ndarray:
@@ -537,6 +673,7 @@ def build_preview_for_motif(
     size_spec = _workshop_size_from_svg_bytes(svg_bytes, product_type, width_mm)
     solidity_label = "Standard"
     if product_type == "cutter":
+        _workshop_log("engineering resolved", session_id=session_id, detail="start")
         resolution = _resolve_cutter_with_blade_solver(
             material_intent=material_intent,
             width_mm=width_mm,
@@ -544,6 +681,7 @@ def build_preview_for_motif(
             fine_details=WORKSHOP_PREVIEW_FINE_DETAILS,
             size_spec=size_spec,
         )
+        _workshop_log("engineering resolved", session_id=session_id, detail="done")
         material = resolution.material
         params = resolution.cutter_params
         engineering_fragment = resolution.engineering_intelligence
@@ -559,12 +697,22 @@ def build_preview_for_motif(
 
     depth_label = material.depth_label or "Standard"
 
+    mesh_params = params
+    if product_type == "cutter":
+        mesh_params = _ensure_workshop_mesh_params(
+            params,
+            depth_label=depth_label,
+            solidity_label=solidity_label,
+            fine_details=WORKSHOP_PREVIEW_FINE_DETAILS,
+        )
+
     if timer:
         timer.mark("mesh generation start")
+    _workshop_log("mesh generated", session_id=session_id, detail="start")
     summary = generate_preview_tool(
         product_type=product_type,
         svg_bytes=svg_bytes,
-        params=params,
+        params=mesh_params,
         width_mm=width_mm,
         fine_details=WORKSHOP_PREVIEW_FINE_DETAILS,
         source_type=source_type,
@@ -581,6 +729,11 @@ def build_preview_for_motif(
     if timer:
         timer.mark("mesh generation done")
         timer.mark("svg generated")
+    _workshop_log(
+        "mesh generated",
+        session_id=session_id,
+        detail=f"{len(summary.mesh.faces):,} faces",
+    )
 
     frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
     display_polygons, main_fidelity = _polygons_for_contour_display(
@@ -593,65 +746,74 @@ def build_preview_for_motif(
     if main_fidelity is None:
         raise ValueError("Impossible de dériver le contour avec fidélité.")
 
-    regions = build_preview_presentation_regions(
-        summary.mesh,
-        main_fidelity,
-        params,
-        frame_origin,
-        semantic_regions=getattr(summary.info, "semantic_regions", None),
-    )
-
     fixture_id = f"workshop-{session_id}"
     model_url = f"/preview/sessions/{session_id}/model.glb"
     contour_url = f"/preview/sessions/{session_id}/contour-detected.svg"
 
     pipeline_mode = preview_pipeline_mode()
-    semantic_regions = getattr(summary.info, "semantic_regions", None)
 
-    if pipeline_mode == "single_product_mesh" and product_type == "cutter":
-        product_region = regions.get("product")
-        if product_region is None:
-            raise ValueError("Région product absente — pipeline single_product_mesh.")
-        functional_band = build_functional_band_descriptor(
-            semantic_regions,
-            params,
+    if pipeline_mode == "production_mesh_static" and product_type == "cutter":
+        preview_result = build_production_mesh_static_preview_asset(
+            summary.mesh,
             frame_origin,
-        )
-        preview_geometry = {
-            "source": "production_mesh",
-            "pipelineVersion": PREVIEW_PRODUCT_MESH_PIPELINE_VERSION,
-            "regionStrategy": "shader",
-            "faceCount": int(len(product_region.faces)),
-        }
-        preview_result = build_preview_asset_from_product(
-            product_region,
-            frame_origin,
-            product_type,
             fixture_id=fixture_id,
             model_url=model_url,
-            functional_band=functional_band,
-            preview_geometry=preview_geometry,
-            enforce_face_budget=False,
+            tool_type=product_type,
         )
     else:
-        preview_geometry = None
-        if pipeline_mode == "single_source_regions" and product_type == "cutter":
+        regions = build_preview_presentation_regions(
+            summary.mesh,
+            main_fidelity,
+            params,
+            frame_origin,
+            semantic_regions=getattr(summary.info, "semantic_regions", None),
+        )
+        semantic_regions = getattr(summary.info, "semantic_regions", None)
+
+        if pipeline_mode == "single_product_mesh" and product_type == "cutter":
             product_region = regions.get("product")
+            if product_region is None:
+                raise ValueError("Région product absente — pipeline single_product_mesh.")
+            functional_band = build_functional_band_descriptor(
+                semantic_regions,
+                params,
+                frame_origin,
+            )
             preview_geometry = {
                 "source": "production_mesh",
-                "pipelineVersion": PREVIEW_GEOMETRY_PIPELINE_VERSION,
-                "optimized": False,
-                "faceCount": int(len(product_region.faces)) if product_region is not None else 0,
+                "pipelineVersion": PREVIEW_PRODUCT_MESH_PIPELINE_VERSION,
+                "regionStrategy": "shader",
+                "faceCount": int(len(product_region.faces)),
             }
-        preview_result = build_preview_asset_from_regions(
-            regions,
-            frame_origin,
-            product_type,
-            fixture_id=fixture_id,
-            model_url=model_url,
-            preview_geometry=preview_geometry,
-            enforce_face_budget=pipeline_mode != "single_source_regions",
-        )
+            preview_result = build_preview_asset_from_product(
+                product_region,
+                frame_origin,
+                product_type,
+                fixture_id=fixture_id,
+                model_url=model_url,
+                functional_band=functional_band,
+                preview_geometry=preview_geometry,
+                enforce_face_budget=False,
+            )
+        else:
+            preview_geometry = None
+            if pipeline_mode == "single_source_regions" and product_type == "cutter":
+                product_region = regions.get("product")
+                preview_geometry = {
+                    "source": "production_mesh",
+                    "pipelineVersion": PREVIEW_GEOMETRY_PIPELINE_VERSION,
+                    "optimized": False,
+                    "faceCount": int(len(product_region.faces)) if product_region is not None else 0,
+                }
+            preview_result = build_preview_asset_from_regions(
+                regions,
+                frame_origin,
+                product_type,
+                fixture_id=fixture_id,
+                model_url=model_url,
+                preview_geometry=preview_geometry,
+                enforce_face_budget=pipeline_mode != "single_source_regions",
+            )
 
     manifest = dict(preview_result.manifest)
     manifest["sourceFileName"] = file_name
@@ -661,7 +823,15 @@ def build_preview_for_motif(
         **hero_contour_descriptor_from_polygon(main_fidelity),
         "contourFidelity": contour_fidelity,
     }
-    manifest["workshopPreview"] = {"rotateY180": True, "rotateZ180": False}
+    manifest["workshopPreview"] = {
+        "rotateY180": True,
+        "rotateZ180": False,
+        **(
+            {"productionMeshStatic": True}
+            if pipeline_mode == "production_mesh_static"
+            else {}
+        ),
+    }
     manifest["materialIntelligence"] = MaterialIntelligence.manifest_fragment(material)
     if engineering_fragment is not None:
         manifest["engineeringIntelligence"] = engineering_fragment
@@ -684,9 +854,11 @@ def build_preview_for_motif(
     manifest_path = output_dir / "manifest.preview.json"
     if timer:
         timer.mark("glb generation start")
+    _workshop_log("preview asset generated", session_id=session_id, detail="start")
     write_preview_asset_files(preview_result, glb_path, manifest_path)
     if timer:
         timer.mark("glb generation done")
+    _workshop_log("preview asset generated", session_id=session_id, detail="done")
 
     manifest_path.write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
@@ -712,9 +884,14 @@ def _process_source_to_preview(
     material_intent: str | None = None,
 ) -> WorkshopImportResult:
     clean = cleaning.clamped()
+    _workshop_log("upload received", session_id=session_id, detail=file_name)
+    _workshop_log("file type detected", session_id=session_id, detail=source_type)
+
     if source_type == "svg":
+        _workshop_log("source decoded", session_id=session_id, detail="svg")
         svg_bytes, polygons, analyze_error = analyze_svg_bytes(file_bytes, clean)
     else:
+        _workshop_log("source decoded", session_id=session_id, detail="raster")
         svg_bytes, polygons, analyze_error = analyze_raster_to_svg(file_bytes, clean)
 
     from core.workshop_clean_timer import get_clean_timer
@@ -724,13 +901,27 @@ def _process_source_to_preview(
         timer.mark("contour vectorized")
 
     if analyze_error:
+        _workshop_log(
+            "contours extracted",
+            session_id=session_id,
+            detail=f"FAILED {analyze_error}",
+        )
         return WorkshopImportResult(
             ok=False,
             session_id=session_id,
             source_type=source_type,
-            error=analyze_error,
+            error=_user_message_for_analyze_error(analyze_error),
             error_code="analyze_failed",
+            stage="contour_extract",
+            debug_message=analyze_error,
         )
+
+    _workshop_log(
+        "contours extracted",
+        session_id=session_id,
+        detail=f"{len(polygons)} polygon(s)",
+    )
+    _workshop_log("motif normalized", session_id=session_id)
 
     main_polygon = polygons[0] if polygons else None
 
@@ -752,13 +943,16 @@ def _process_source_to_preview(
             material_intent=material_intent,
         )
     except Exception as error:
-        return WorkshopImportResult(
-            ok=False,
+        return _workshop_import_failure(
             session_id=session_id,
             source_type=source_type,
-            error=str(error),
-            error_code="preview_failed",
+            stage="preview_asset",
+            error=error,
+            error_code=_error_code_for_exception(error),
+            user_message=str(error),
         )
+
+    _workshop_log("manifest written", session_id=session_id)
 
     _persist_session_source(
         output_dir,
@@ -1109,12 +1303,13 @@ def _process_motif_to_preview(
             material_intent=material_intent,
         )
     except Exception as error:
-        return WorkshopImportResult(
-            ok=False,
+        return _workshop_import_failure(
             session_id=session_id,
             source_type=source_type,
-            error=str(error),
-            error_code="preview_failed",
+            stage="preview_asset",
+            error=error,
+            error_code=_error_code_for_exception(error),
+            user_message=str(error),
         )
 
     _update_session_cleaning(output_dir, clean)

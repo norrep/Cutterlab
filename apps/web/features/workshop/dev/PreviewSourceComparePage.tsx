@@ -12,8 +12,42 @@ import {
   PENDING_MANUAL_VISUAL_VALIDATION,
 } from "@/features/workshop/dev/preview-compare-manual-checklist";
 
-type CompareFixtureId = "test-star" | "coeur" | "rib-visible";
-type CompareSource = "legacy" | "single_source" | "single_product";
+type CompareFixtureId =
+  | "test-star"
+  | "coeur"
+  | "rib-visible"
+  | "petit"
+  | "elongated"
+  | "complexe";
+type CompareSource = "legacy" | "single_source" | "single_product" | "production_mesh_static";
+type DevRenderMode =
+  | "standard_material"
+  | "hero_static"
+  | "hero_no_discard"
+  | "hero_current";
+
+const DEV_RENDER_MODES: { id: DevRenderMode; label: string; note: string }[] = [
+  {
+    id: "standard_material",
+    label: "standard_material",
+    note: "MeshStandardMaterial — référence intacte, pas d'animation",
+  },
+  {
+    id: "hero_static",
+    label: "hero_static",
+    note: "Shader Hero figé (revealT=1) — isole bande / normales / DoubleSide",
+  },
+  {
+    id: "hero_no_discard",
+    label: "hero_no_discard",
+    note: "Nouveau chemin — fade + scale Y, sans discard (production cible)",
+  },
+  {
+    id: "hero_current",
+    label: "hero_current",
+    note: "Ancien reveal par discard — artefacts attendus pendant l'animation",
+  },
+];
 
 const FIXTURES: Record<
   CompareFixtureId,
@@ -23,28 +57,56 @@ const FIXTURES: Record<
     legacyGlb: string;
     singleGlb: string;
     productGlb: string;
+    productionStaticGlb: string;
   }
 > = {
   "test-star": {
     label: "test-star (80 mm)",
-    stlUrl: "/preview/dev-compare/test-star/production.stl",
+    stlUrl: "/preview/dev-production/test-star/production.stl",
     legacyGlb: "/preview/dev-compare/test-star/legacy-preview.glb",
     singleGlb: "/preview/dev-compare/test-star/single-source-preview.glb",
     productGlb: "/preview/dev-compare/test-star/single-product-preview.glb",
+    productionStaticGlb: "/preview/dev-production/test-star/production.glb",
   },
   coeur: {
     label: "coeur (70 mm)",
-    stlUrl: "/preview/dev-compare/coeur/production.stl",
+    stlUrl: "/preview/dev-production/coeur/production.stl",
     legacyGlb: "/preview/dev-compare/coeur/legacy-preview.glb",
     singleGlb: "/preview/dev-compare/coeur/single-source-preview.glb",
     productGlb: "/preview/dev-compare/coeur/single-product-preview.glb",
+    productionStaticGlb: "/preview/dev-production/coeur/production.glb",
   },
   "rib-visible": {
     label: "rib-visible (120 mm)",
-    stlUrl: "/preview/dev-compare/rib-visible/production.stl",
+    stlUrl: "/preview/dev-production/rib-visible/production.stl",
     legacyGlb: "/preview/dev-compare/rib-visible/legacy-preview.glb",
     singleGlb: "/preview/dev-compare/rib-visible/single-source-preview.glb",
     productGlb: "/preview/dev-compare/rib-visible/single-product-preview.glb",
+    productionStaticGlb: "/preview/dev-production/rib-visible/production.glb",
+  },
+  petit: {
+    label: "petit cutter (40 mm)",
+    stlUrl: "/preview/dev-production/petit/production.stl",
+    legacyGlb: "/preview/dev-compare/petit/legacy-preview.glb",
+    singleGlb: "/preview/dev-compare/petit/single-source-preview.glb",
+    productGlb: "/preview/dev-compare/petit/single-product-preview.glb",
+    productionStaticGlb: "/preview/dev-production/petit/production.glb",
+  },
+  elongated: {
+    label: "forme allongée (90 mm)",
+    stlUrl: "/preview/dev-production/elongated/production.stl",
+    legacyGlb: "/preview/dev-compare/elongated/legacy-preview.glb",
+    singleGlb: "/preview/dev-compare/elongated/single-source-preview.glb",
+    productGlb: "/preview/dev-compare/elongated/single-product-preview.glb",
+    productionStaticGlb: "/preview/dev-production/elongated/production.glb",
+  },
+  complexe: {
+    label: "motif complexe (80 mm)",
+    stlUrl: "/preview/dev-production/complexe/production.stl",
+    legacyGlb: "/preview/dev-compare/complexe/legacy-preview.glb",
+    singleGlb: "/preview/dev-compare/complexe/single-source-preview.glb",
+    productGlb: "/preview/dev-compare/complexe/single-product-preview.glb",
+    productionStaticGlb: "/preview/dev-production/complexe/production.glb",
   },
 };
 
@@ -52,6 +114,7 @@ function glbUrlForSource(fixtureId: CompareFixtureId, source: CompareSource): st
   const paths = FIXTURES[fixtureId];
   if (source === "legacy") return paths.legacyGlb;
   if (source === "single_source") return paths.singleGlb;
+  if (source === "production_mesh_static") return paths.productionStaticGlb;
   return paths.productGlb;
 }
 
@@ -59,15 +122,18 @@ function buildPreviewManifest(
   fixtureId: CompareFixtureId,
   source: CompareSource,
   revision: number,
+  devRenderMode: DevRenderMode,
 ): PreviewAssetView {
   const base = sampleManifest as unknown as PreviewAssetView;
   const modelUrl = glbUrlForSource(fixtureId, source);
   const pipelineVersion =
-    source === "single_product"
-      ? "single_product_mesh_v2"
-      : source === "single_source"
-        ? "single_mesh_source_v1"
-        : "legacy";
+    source === "production_mesh_static"
+      ? "production_mesh_static_v1"
+      : source === "single_product"
+        ? "single_product_mesh_v2"
+        : source === "single_source"
+          ? "single_mesh_source_v1"
+          : "legacy";
 
   return {
     ...base,
@@ -80,7 +146,14 @@ function buildPreviewManifest(
     previewGeometry: {
       source: source === "legacy" ? "hero_rebuild" : "production_mesh",
       pipelineVersion,
-      regionStrategy: source === "single_product" ? "shader" : "multi_region",
+      regionStrategy:
+        source === "single_product"
+          ? "shader"
+          : source === "production_mesh_static"
+            ? "none"
+            : "multi_region",
+      reconstructed: source === "production_mesh_static" ? false : undefined,
+      decimated: source === "production_mesh_static" ? false : undefined,
       optimized: false,
       faceCount: base.metrics.faceCount,
     },
@@ -96,6 +169,12 @@ function buildPreviewManifest(
         : undefined,
     manualVisualValidation:
       source === "single_product" ? { ...PENDING_MANUAL_VISUAL_VALIDATION } : undefined,
+    workshopPreview:
+      source === "single_product"
+        ? { devSingleProductRenderMode: devRenderMode }
+        : source === "production_mesh_static"
+          ? { rotateY180: true, rotateZ180: false, productionMeshStatic: true }
+          : undefined,
   };
 }
 
@@ -106,17 +185,19 @@ function buildPreviewManifest(
 export function PreviewSourceComparePage() {
   const [fixtureId, setFixtureId] = useState<CompareFixtureId>("test-star");
   const [source, setSource] = useState<CompareSource>("legacy");
+  const [devRenderMode, setDevRenderMode] = useState<DevRenderMode>("hero_no_discard");
   const [revision, setRevision] = useState(1);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(true);
 
   const preview = useMemo(
-    () => buildPreviewManifest(fixtureId, source, revision),
-    [fixtureId, source, revision],
+    () => buildPreviewManifest(fixtureId, source, revision, devRenderMode),
+    [fixtureId, source, revision, devRenderMode],
   );
 
   const paths = FIXTURES[fixtureId];
   const manualStatus = preview.manualVisualValidation?.status ?? "n/a";
+  const activeRenderNote = DEV_RENDER_MODES.find((m) => m.id === devRenderMode)?.note ?? "";
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -125,8 +206,8 @@ export function PreviewSourceComparePage() {
           Dev only — Preview Source Compare
         </p>
         <p className="mt-1 text-sm text-foreground/70">
-          Atelier public = <strong>legacy</strong>. Comparez les trois pipelines ici avant toute
-          réactivation de <code>single_product_mesh</code>.
+          Atelier public = <strong>legacy</strong>. Référence fidèle ={" "}
+          <strong>production_mesh_static</strong>. Comparez les quatre pipelines ici.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm">
@@ -147,7 +228,14 @@ export function PreviewSourceComparePage() {
             </select>
           </label>
           <div className="flex rounded border border-foreground/20 p-0.5 text-sm">
-            {(["legacy", "single_source", "single_product"] as CompareSource[]).map((mode) => (
+            {(
+              [
+                "legacy",
+                "production_mesh_static",
+                "single_source",
+                "single_product",
+              ] as CompareSource[]
+            ).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -161,6 +249,25 @@ export function PreviewSourceComparePage() {
               </button>
             ))}
           </div>
+          {source === "single_product" ? (
+            <label className="flex items-center gap-2 text-sm">
+              Rendu dev
+              <select
+                className="max-w-[14rem] rounded border border-foreground/20 bg-background px-2 py-1"
+                value={devRenderMode}
+                onChange={(e) => {
+                  setDevRenderMode(e.target.value as DevRenderMode);
+                  setRevision((r) => r + 1);
+                }}
+              >
+                {DEV_RENDER_MODES.map((mode) => (
+                  <option key={mode.id} value={mode.id}>
+                    {mode.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -178,15 +285,51 @@ export function PreviewSourceComparePage() {
           <a className="text-sm text-foreground/60 underline" href={paths.singleGlb} download>
             GLB single_source
           </a>
-          <a className="text-sm text-foreground/60 underline" href={paths.productGlb} download>
-            GLB single_product
+          <a className="text-sm text-foreground/60 underline" href={paths.productionStaticGlb} download>
+            GLB production_static
           </a>
         </div>
         <p className="mt-2 text-xs text-foreground/50">
           Console : bloc <code>[preview-performance]</code> après chargement. Validation visuelle :{" "}
           <code>{manualStatus}</code> — seul un humain peut approuver.
+          {source === "single_product" ? (
+            <>
+              {" "}
+              Mode rendu : <code>{devRenderMode}</code> — {activeRenderNote}
+            </>
+          ) : null}
         </p>
       </header>
+
+      {source === "single_product" ? (
+        <section className="border-b border-foreground/10 bg-sky-50/60 px-4 py-3 dark:bg-sky-950/20">
+          <p className="text-sm font-semibold text-sky-900 dark:text-sky-200">
+            Isolation artefacts rendu — même GLB, même caméra
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-foreground/80">
+            <li>
+              <strong>standard_material</strong> — intact → le GLB est sain ; la cause est dans le
+              shader Hero ou l&apos;animation.
+            </li>
+            <li>
+              <strong>hero_static</strong> — intact → le discard / scale animation est en cause, pas
+              la bande ni les normales de base.
+            </li>
+            <li>
+              <strong>hero_no_discard</strong> — intact → chemin production validé (fade + scale).
+            </li>
+            <li>
+              <strong>hero_current</strong> — artefacts pendant l&apos;animation → confirme le discard
+              fragment sur mesh monobloc.
+            </li>
+          </ol>
+          <p className="mt-2 text-xs text-foreground/50">
+            Hypothèse confirmée par code : le discard apparaît pour la première fois en{" "}
+            <code>hero_current</code>. Production et <code>hero_no_discard</code> n&apos;injectent plus
+            de discard.
+          </p>
+        </section>
+      ) : null}
 
       {checklistOpen ? (
         <section className="border-b border-foreground/10 bg-amber-50/50 px-4 py-3 dark:bg-amber-950/20">
@@ -302,11 +445,16 @@ export function PreviewSourceComparePage() {
           }
         >
           <ProductViewer
-            key={`${fixtureId}-${source}-${revision}`}
+            key={`${fixtureId}-${source}-${devRenderMode}-${revision}`}
             preview={preview}
             modelRevision={revision}
-            heroMoment
+            heroMoment={source !== "production_mesh_static"}
             heroReplayKey={revision}
+            workshopOrientation={
+              source === "production_mesh_static"
+                ? { rotateY180: true, rotateZ180: false }
+                : undefined
+            }
             className="h-full min-h-[70vh]"
           />
         </ViewerErrorBoundary>

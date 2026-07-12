@@ -1,0 +1,11 @@
+{
+  "fixtureId": "scale-40",
+  "label": "scale-40",
+  "pipelineVersion": "production_mesh_static_v1",
+  "sourceSvg": "fixtures\\test-star.svg",
+  "widthMm": 40.0,
+  "meshGenerationMs": 357.58,
+  "glbExportMs": 4.19,
+  "glbSizeBytes": 128912,
+  "stlSizeBytes": 356284
+}

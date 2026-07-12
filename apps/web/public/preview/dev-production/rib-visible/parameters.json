@@ -1,0 +1,11 @@
+{
+  "fixtureId": "rib-visible",
+  "label": "Grand cutter 2 nervures 120 mm",
+  "pipelineVersion": "production_mesh_static_v1",
+  "sourceSvg": "fixtures\\test-star.svg",
+  "widthMm": 120.0,
+  "meshGenerationMs": 383.79,
+  "glbExportMs": 4.3,
+  "glbSizeBytes": 154724,
+  "stlSizeBytes": 427984
+}

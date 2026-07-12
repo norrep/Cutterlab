@@ -1,0 +1,11 @@
+{
+  "fixtureId": "coeur",
+  "label": "Cœur 70 mm",
+  "pipelineVersion": "production_mesh_static_v1",
+  "sourceSvg": "fixtures\\baseline-b3\\test-heart.svg",
+  "widthMm": 70.0,
+  "meshGenerationMs": 507.89,
+  "glbExportMs": 9.58,
+  "glbSizeBytes": 358448,
+  "stlSizeBytes": 993884
+}

@@ -24,6 +24,7 @@ MAX_PREVIEW_FACES_HARD = 45000
 PREVIEW_GEOMETRY_PIPELINE_VERSION = "single_mesh_source_v1"
 PREVIEW_PRODUCT_MESH_PIPELINE_VERSION = "single_product_mesh_v2"
 PREVIEW_PRODUCTION_BASELINE_VERSION = "production_preview_baseline_v1"
+PREVIEW_PRODUCTION_MESH_STATIC_VERSION = "production_mesh_static_v1"
 FUNCTIONAL_BAND_COLOR = "#c5ef00"
 
 MANUAL_VISUAL_VALIDATION_PENDING: dict[str, Any] = {
@@ -151,11 +152,16 @@ def build_single_mesh_source_regions(
 
 
 def preview_pipeline_mode() -> str:
-    """Mode pipeline preview — legacy, single_source_regions, single_product_mesh."""
+    """Mode pipeline preview — legacy, single_source_regions, single_product_mesh, production_mesh_static."""
     import config
 
     mode = getattr(config, "PREVIEW_PIPELINE_MODE", "legacy")
-    if mode in ("legacy", "single_source_regions", "single_product_mesh"):
+    if mode in (
+        "legacy",
+        "single_source_regions",
+        "single_product_mesh",
+        "production_mesh_static",
+    ):
         return mode
     if config.PREVIEW_SINGLE_MESH_SOURCE:
         return "single_source_regions"
@@ -171,8 +177,10 @@ def build_preview_presentation_regions(
     semantic_regions=None,
     prepare_for_preview: Callable[..., trimesh.Trimesh] = prepare_mesh_for_preview,
 ) -> dict[str, trimesh.Trimesh | None]:
-    """Dispatch legacy / single_source_regions / single_product_mesh."""
+    """Dispatch legacy / single_source_regions / single_product_mesh / production_mesh_static."""
     mode = preview_pipeline_mode()
+    if mode == "production_mesh_static":
+        return {"product": _translate_to_preview_space(production_mesh, frame_origin)}
     if mode == "single_product_mesh":
         return build_single_product_mesh_regions(production_mesh, frame_origin)
     if mode == "single_source_regions" and semantic_regions is not None:
@@ -352,6 +360,30 @@ def build_production_preview_asset(
 
     Aucun shader, clip, split, rebuild, decimation ni functionalBand.
     """
+    return build_production_mesh_static_preview_asset(
+        production_mesh,
+        frame_origin,
+        fixture_id=fixture_id,
+        model_url=model_url,
+        tool_type=tool_type,
+        pipeline_version=PREVIEW_PRODUCTION_BASELINE_VERSION,
+    )
+
+
+def build_production_mesh_static_preview_asset(
+    production_mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    *,
+    fixture_id: str,
+    model_url: str,
+    tool_type: str = "cutter",
+    pipeline_version: str = PREVIEW_PRODUCTION_MESH_STATIC_VERSION,
+) -> PreviewAssetBuildResult:
+    """
+    Workshop production_mesh_static — mesh B3 fidèle, nœud product unique.
+
+    Aucun shader, clip, split, rebuild, decimation ni functionalBand.
+    """
     product_preview = _translate_to_preview_space(production_mesh, frame_origin)
     return build_preview_asset_from_product(
         product_preview,
@@ -362,9 +394,11 @@ def build_production_preview_asset(
         functional_band=None,
         preview_geometry={
             "source": "production_mesh",
-            "pipelineVersion": PREVIEW_PRODUCTION_BASELINE_VERSION,
+            "pipelineVersion": pipeline_version,
             "regionStrategy": "none",
             "faceCount": int(len(production_mesh.faces)),
+            "reconstructed": False,
+            "decimated": False,
         },
         enforce_face_budget=False,
     )

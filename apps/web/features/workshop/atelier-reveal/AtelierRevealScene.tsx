@@ -30,6 +30,8 @@ interface AtelierRevealSceneProps {
   preview?: PreviewAssetView;
   modelVersion: number;
   layoutGeneration?: number;
+  /** false quand Hero est désactivé (production_mesh_static). */
+  heroRevealEnabled?: boolean;
 }
 
 const _center = new THREE.Vector3();
@@ -40,6 +42,7 @@ export function AtelierRevealScene({
   preview,
   modelVersion,
   layoutGeneration = 0,
+  heroRevealEnabled = true,
 }: AtelierRevealSceneProps) {
   const { modelGroupRef } = useViewerStore();
   const { state: momentState } = useHeroMoment();
@@ -59,10 +62,10 @@ export function AtelierRevealScene({
     () =>
       computeAtelierRevealState(
         momentState.elapsedMs,
-        true,
+        heroRevealEnabled,
         momentState.interactionEnabled,
       ),
-    [momentState.elapsedMs, momentState.interactionEnabled],
+    [heroRevealEnabled, momentState.elapsedMs, momentState.interactionEnabled],
   );
 
   const layout = useMemo(() => {

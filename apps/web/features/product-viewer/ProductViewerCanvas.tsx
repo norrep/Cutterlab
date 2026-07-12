@@ -31,6 +31,10 @@ import {
   workshopOrientationEuler,
   type WorkshopViewerOrientation,
 } from "@/features/workshop/workshop-viewer-orientation";
+import {
+  isProductionMeshStaticPipeline,
+  usePreviewAsset,
+} from "@/features/product-viewer/state/preview-asset-context";
 import { PreviewPerformanceSampler } from "@/features/product-viewer/perf/PreviewPerformanceSampler";
 
 interface ProductViewerCanvasProps {
@@ -59,10 +63,16 @@ export function ProductViewerCanvas({
   const [modelReady, setModelReady] = useState(false);
   const [layoutGeneration, setLayoutGeneration] = useState(0);
   const { state: momentState } = useHeroMoment();
+  const previewContext = usePreviewAsset();
+  const productionMeshStatic = isProductionMeshStaticPipeline(
+    preview ?? previewContext,
+  );
   const previewActivity = usePreviewActivity();
   const refiningPreview = isRefiningPreviewActivity(previewActivity);
-  const showHeroPresentation = heroMoment && !momentState.interactionEnabled;
-  const showContourLine = showHeroPresentation || refiningPreview;
+  const showHeroPresentation =
+    heroMoment && !momentState.interactionEnabled && !productionMeshStatic;
+  const showContourLine =
+    !productionMeshStatic && (showHeroPresentation || refiningPreview);
   const detected = preview?.detectedContour;
   const preset = useRenderPreset();
   const tier = useHeroQualityTier();
@@ -150,7 +160,7 @@ export function ProductViewerCanvas({
         ) : (
           modelTree
         )}
-        {heroMoment ? (
+        {heroMoment && !productionMeshStatic ? (
           <>
             <HeroInteractionHandoff />
             <HeroMomentRig />
@@ -163,7 +173,7 @@ export function ProductViewerCanvas({
               />
             ) : null}
           </>
-        ) : refiningPreview ? (
+        ) : refiningPreview && !productionMeshStatic ? (
           <HeroMomentContourLine
             modelReady={modelReady}
             contourPoints={detected?.points}
@@ -176,6 +186,7 @@ export function ProductViewerCanvas({
             preview={preview}
             modelVersion={modelVersion}
             layoutGeneration={layoutGeneration}
+            heroRevealEnabled={heroMoment && !productionMeshStatic}
           />
         ) : null}
         {interactive ? <ModelRotation /> : null}

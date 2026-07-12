@@ -20,8 +20,8 @@
       94.7500114440918,
       17.00000000000001
     ],
-    "surfaceAreaMm2": 16953.535729881303,
-    "volumeMm3": 18664.23012346873,
+    "surfaceAreaMm2": 16953.5357298813,
+    "volumeMm3": 18664.230123468715,
     "watertight": true
   },
   "stl": {
@@ -46,7 +46,7 @@
       17.000000000000018
     ],
     "surfaceAreaMm2": 16953.53572988131,
-    "volumeMm3": 18664.23012346876,
+    "volumeMm3": 18664.23012346875,
     "watertight": true
   },
   "glbPreviewSpace": {
@@ -70,8 +70,8 @@
       94.7500147819519,
       17.0
     ],
-    "surfaceAreaMm2": 16953.535932938423,
-    "volumeMm3": 18664.230282113043,
+    "surfaceAreaMm2": 16953.53593293842,
+    "volumeMm3": 18664.230282113047,
     "watertight": true
   },
   "glbPrintSpace": {
@@ -96,7 +96,7 @@
       17.0
     ],
     "surfaceAreaMm2": 16953.53593293842,
-    "volumeMm3": 18664.23028211304,
+    "volumeMm3": 18664.230282113043,
     "watertight": true
   },
   "comparisons": [
@@ -123,8 +123,8 @@
           94.7500114440918,
           17.00000000000001
         ],
-        "surfaceAreaMm2": 16953.535729881303,
-        "volumeMm3": 18664.23012346873,
+        "surfaceAreaMm2": 16953.5357298813,
+        "volumeMm3": 18664.230123468715,
         "watertight": true
       },
       "candidate": {
@@ -149,7 +149,7 @@
           17.000000000000018
         ],
         "surfaceAreaMm2": 16953.53572988131,
-        "volumeMm3": 18664.23012346876,
+        "volumeMm3": 18664.23012346875,
         "watertight": true
       },
       "identical": true,
@@ -178,8 +178,8 @@
           94.7500114440918,
           17.00000000000001
         ],
-        "surfaceAreaMm2": 16953.535729881303,
-        "volumeMm3": 18664.23012346873,
+        "surfaceAreaMm2": 16953.5357298813,
+        "volumeMm3": 18664.230123468715,
         "watertight": true
       },
       "candidate": {
@@ -204,7 +204,7 @@
           17.0
         ],
         "surfaceAreaMm2": 16953.53593293842,
-        "volumeMm3": 18664.23028211304,
+        "volumeMm3": 18664.230282113043,
         "watertight": true
       },
       "identical": true,
@@ -234,7 +234,7 @@
           17.000000000000018
         ],
         "surfaceAreaMm2": 16953.53572988131,
-        "volumeMm3": 18664.23012346876,
+        "volumeMm3": 18664.23012346875,
         "watertight": true
       },
       "candidate": {
@@ -259,7 +259,7 @@
           17.0
         ],
         "surfaceAreaMm2": 16953.53593293842,
-        "volumeMm3": 18664.23028211304,
+        "volumeMm3": 18664.230282113043,
         "watertight": true
       },
       "identical": true,
@@ -285,7 +285,5 @@
     "glbFromSameMesh": true
   },
   "fixtureId": "test-star",
-  "pipelineVersion": "production_preview_baseline_v1",
-  "sourceSvg": "fixtures\\test-star.svg",
   "widthMm": 80.0
 }

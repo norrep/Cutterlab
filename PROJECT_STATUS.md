@@ -108,7 +108,16 @@ Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WOR
 - [x] Hero Product Renderer — mature, gelé
 - [x] **Hero Runtime Phase 2** — mesh fabrication unique (`single_product_mesh`) — **dev-only**, validation visuelle pending — [PHASE-2-HERO-RUNTIME](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) · [REGRESSION-DIAGNOSIS](./docs/product/single-mesh-source-validation/REGRESSION-DIAGNOSIS.md)
 
-**Preview pipeline actif :** `PREVIEW_PIPELINE_MODE = "legacy"` — chemin visuellement stable. `single_product_mesh` conservé derrière comparaison dev (`/workshop/dev-preview-compare`) jusqu'à validation manuelle Atelier.
+**Preview pipeline actif :**
+
+| Environnement | Mode |
+|---------------|------|
+| Production / CI | `legacy` — chemin visuellement stable (Hero multi-régions) |
+| Dev local (`npm run dev`) | `production_mesh_static` — mesh B3 fidèle dans `/workshop` |
+
+`single_product_mesh` et comparaison multi-pipelines : `/workshop/dev-preview-compare`.
+
+**Sprint Preview V1 — Production Mesh Workshop Integration :** livré · validation manuelle Atelier approuvée — [PRODUCTION-MESH-WORKSHOP-INTEGRATION.md](./docs/product/PRODUCTION-MESH-WORKSHOP-INTEGRATION.md)
 
 ---
 

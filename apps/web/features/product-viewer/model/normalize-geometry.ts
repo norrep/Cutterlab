@@ -310,6 +310,68 @@ export function normalizeSingleProductMesh(
   };
 }
 
+export interface NormalizedProductionWorkshopMesh {
+  product: THREE.BufferGeometry;
+  /** Facteur viewer-units / mm source — cohérence grille 10 mm. */
+  unitsPerMm: number;
+  /**
+   * Chaîne de transformation appliquée (Z-up mm → Y-up viewer) :
+   * 1. toNonIndexed (si indexé — topologie préservée)
+   * 2. rotateX(-π/2) : (x,y,z)_zup → (x,z,-y)_yup
+   * 3. scale uniforme s = targetMaxSize / max(bbox)
+   * 4. translate : centre X/Z, min Y → groundOffset
+   */
+  transformSteps: string[];
+}
+
+/**
+ * Mesh production B3 → espace viewer Atelier (Y-up, échelle métrique conservée).
+ * Ne modifie pas la topologie ; pas de mergeVertices, split, clip ni bande fonctionnelle.
+ */
+export function normalizeProductionMeshForWorkshop(
+  rawProduct: THREE.BufferGeometry,
+  targetMaxSize = VIEWER_MODEL.targetMaxSize,
+): NormalizedProductionWorkshopMesh {
+  const geometry = prepareGlbSourceGeometry(rawProduct);
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  if (!box) {
+    throw new Error("BBox product vide après préparation GLB production.");
+  }
+
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const scale = targetMaxSize / maxDim;
+  geometry.scale(scale, scale, scale);
+
+  geometry.computeBoundingBox();
+  const scaledBox = geometry.boundingBox!;
+  const center = new THREE.Vector3();
+  scaledBox.getCenter(center);
+  const translate = new THREE.Vector3(
+    -center.x,
+    -scaledBox.min.y + VIEWER_MODEL.groundOffset,
+    -center.z,
+  );
+  geometry.translate(translate.x, translate.y, translate.z);
+  stampViewerUnitsPerMm(geometry, scale);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  return {
+    product: geometry,
+    unitsPerMm: scale,
+    transformSteps: [
+      "toNonIndexed_if_indexed",
+      "rotateX(-PI/2)",
+      `uniformScale(${scale.toFixed(6)})`,
+      `translate(${translate.x.toFixed(4)}, ${translate.y.toFixed(4)}, ${translate.z.toFixed(4)})`,
+    ],
+  };
+}
+
 export function isSingleProductGlb(
   raw: Partial<NormalizedGlbRegions>,
 ): boolean {

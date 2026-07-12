@@ -58,10 +58,10 @@
   },
   "previewGeometry": {
     "source": "production_mesh",
-    "pipelineVersion": "production_preview_baseline_v1",
+    "pipelineVersion": "production_mesh_static_v1",
     "regionStrategy": "none",
-    "faceCount": 8378
-  },
-  "productionStlUrl": "/preview/dev-production/test-star/production.stl",
-  "parityReportUrl": "/preview/dev-production/test-star/parity-report.json"
+    "faceCount": 8378,
+    "reconstructed": false,
+    "decimated": false
+  }
 }

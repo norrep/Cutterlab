@@ -18,7 +18,10 @@ export function computeAtelierRevealState(
     gridLevel: 0,
   };
 
-  if (!heroEnabled) return off;
+  /** Hero désactivé (ex. production_mesh_static) — plateau + grille immédiats. */
+  if (!heroEnabled) {
+    return { showTable: true, gridLevel: 1 };
+  }
 
   const { gridPresenceMs, gridBoostStartMs, gridBoostMs, gridBaselineLevel } =
     ATELIER_REVEAL_CONFIG;

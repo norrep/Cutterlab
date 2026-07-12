@@ -1,0 +1,67 @@
+{
+  "fixtureId": "elongated",
+  "schemaVersion": 1,
+  "toolType": "cutter",
+  "modelUrl": "/preview/dev-production/elongated/production.glb",
+  "bounds": {
+    "min": [
+      -5.000000382692377,
+      -4.999999581500601,
+      -5.000000000000005
+    ],
+    "max": [
+      97.60000572082325,
+      26.547460974529674,
+      12.0
+    ],
+    "center": [
+      46.300002669065435,
+      10.773730696514537,
+      3.4999999999999973
+    ],
+    "size": [
+      102.60000610351562,
+      31.547460556030273,
+      17.000000000000007
+    ],
+    "volume": 55025.08397518514
+  },
+  "orientation": {
+    "upAxis": "Z",
+    "groundPlane": "xy",
+    "frameOrigin": [
+      53.699997330934565,
+      19.22627025715978,
+      5.0
+    ]
+  },
+  "geometryRegions": {
+    "product": {
+      "nodeName": "product",
+      "faceCount": 5964
+    }
+  },
+  "metrics": {
+    "faceCount": 5964,
+    "fileSizeBytes": 108032,
+    "engineVersion": "cutterlab-preview-asset-1"
+  },
+  "cameraHints": {
+    "azimuthDeg": 36,
+    "elevationDeg": 38,
+    "opticalCenterNdcY": 0.22,
+    "widthFill": 0.82,
+    "heightFill": 0.66,
+    "silhouetteRatio": 0.92,
+    "targetAnchor": "cutting_edge",
+    "priority": "width"
+  },
+  "previewGeometry": {
+    "source": "production_mesh",
+    "pipelineVersion": "production_mesh_static_v1",
+    "regionStrategy": "none",
+    "faceCount": 5964,
+    "reconstructed": false,
+    "decimated": false
+  }
+}

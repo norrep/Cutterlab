@@ -209,14 +209,13 @@ def test_production_preview_export_deterministic(star_summary) -> None:
 
 
 def test_production_baseline_independent_of_pipeline_mode(star_summary) -> None:
-    """La baseline production n'utilise pas PREVIEW_PIPELINE_MODE."""
+    """La baseline production conserve sa version même si PREVIEW_PIPELINE_MODE ≠ legacy."""
     import config
-    from preview_asset import preview_pipeline_mode
 
     summary = star_summary
     frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
 
-    with patch.object(config, "PREVIEW_PIPELINE_MODE", "legacy"):
+    with patch.object(config, "PREVIEW_PIPELINE_MODE", "production_mesh_static"):
         result = build_production_preview_asset(
             summary.mesh,
             frame_origin,
@@ -224,5 +223,4 @@ def test_production_baseline_independent_of_pipeline_mode(star_summary) -> None:
             model_url="/preview/mode.glb",
         )
 
-    assert preview_pipeline_mode() == "legacy"
     assert result.manifest["previewGeometry"]["pipelineVersion"] == PREVIEW_PRODUCTION_BASELINE_VERSION

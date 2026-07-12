@@ -12,6 +12,8 @@ const CUTTING_MESH_NAMES = [
   "ProductModelCuttingEdge",
   "ProductModelMesh",
   "ProductModelProduct",
+  "ProductModelProductionProduct",
+  "ProductModelHeroProduct",
 ] as const;
 
 export interface AtelierLayout {
