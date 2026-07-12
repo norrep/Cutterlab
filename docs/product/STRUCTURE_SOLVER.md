@@ -156,3 +156,24 @@ Validation visuelle paliers (motif `test-star`, argile) :
 - Tailles : 40 / 90 / 120 / 150 / 220 mm — previews SVG + `report.json`
 
 Tests : `tests/test_companion_structure_sync.py`
+
+---
+
+## Géométrie mesh — Baseline 3 (juillet 2026)
+
+Le Structure Solver reste **symbolique** ; la traduction physique des nervures est dans `cutter_engine.py` :
+
+| Paramètre symbolique → physique | Source mesh B3 |
+|--------------------------------|----------------|
+| `main_ribs_max` | nombre de traverses |
+| `rib_orientation_mode` | angle principal / perpendiculaire |
+| `rim_thickness` | **section nervure** (`rib_effective_width`) |
+| `rim_height` | **hauteur utile nervure** |
+
+**Ancrage V1 (hypothèse) :** `RIB_ANCHOR_OVERLAP_MM = 1.2` — chaque extrémité pénètre la lame d'au moins 1,2 mm. Extension de construction : `rib_penetration + RIB_ANCHOR_OVERLAP_MM`.
+
+**Assemblage :** union volumétrique stricte Baseline 2 (`wall → ribs → handle`) — pas de concaténation silencieuse.
+
+Documentation : [MESH-BASELINE-B3.md](./MESH-BASELINE-B3.md) · Field Note [2026-07-12](../field_notes/2026-07-12_mesh-baseline-b3-rib-anchor.md)
+
+Tests mesh : `tests/test_mesh_baseline_b2.py` (union stricte) · `tests/test_mesh_baseline_b3.py` (ancrage)

@@ -13,6 +13,7 @@ from shapely.ops import nearest_points, unary_union
 from svg_utils import load_all_closed_polygons
 
 from brand_badge import attach_cutter_handle_badge
+from core.mesh_boolean_union import union_meshes_strict, union_two_meshes_strict
 
 
 # ---------------------------------------------------------------------------
@@ -49,8 +50,13 @@ SOLIDITY_PRESETS = {
 SAMPLES_FINE = 1200
 SAMPLES_DEFAULT = 150
 
-# Poignée : jonction lame/poignée au même plan Z (pas de chevauchement — évite z-fighting).
-HANDLE_Z_OVERLAP_MM = 0.0
+# Poignée : chevauche la paroi en Z pour une jonction solide (union volumique).
+HANDLE_Z_OVERLAP_MM = 0.3
+
+# B3 — pénétration minimale dans chaque paroi de lame (hypothèse V1, voir Field Notes).
+# Construction : rib_penetration + RIB_ANCHOR_OVERLAP_MM le long de la portée.
+# Validation : chaque extrémité ≥ RIB_ANCHOR_OVERLAP_MM dans la lame (tolérance 0,15 mm).
+RIB_ANCHOR_OVERLAP_MM = 1.2
 
 
 @dataclass
@@ -72,18 +78,6 @@ class CutterParams:
     # Structure Solver (Sprint 6.5.2 bis) — contrôle des nervures sans décision métier ici.
     main_ribs_max: int = 2
     rib_orientation_mode: str = "geometry_driven"
-    # Ergonomics confort poignée (Sprint 6.5.5) — 0 = comportement legacy.
-    handle_top_chamfer_mm: float = 0.0
-    handle_transition_chamfer_mm: float = 0.0
-
-
-@dataclass
-class CutterSemanticRegions:
-    """Provenance géométrique avant union — même orientation que le mesh fabrication."""
-
-    wall: trimesh.Trimesh
-    handle: trimesh.Trimesh
-    ribs: list[trimesh.Trimesh] = field(default_factory=list)
 
 
 @dataclass
@@ -106,7 +100,6 @@ class GenerationInfo:
     bridge_ribs_count: int = 0
     scale_factor: float = 1.0
     messages: list = field(default_factory=list)
-    semantic_regions: CutterSemanticRegions | None = None
 
 
 def build_params_from_simple(
@@ -342,256 +335,6 @@ def extrude_shape(geometry, height, z_offset=0.0):
     return combined
 
 
-def _profile_inset(profile, inset_mm: float):
-    """Réduit le profil 2D — chanfrein paramétrique (anneau poignée)."""
-    if inset_mm <= 1e-9:
-        return profile
-    shrunk = profile.buffer(-inset_mm)
-    if shrunk.is_empty:
-        return profile
-    return shrunk
-
-
-def _bounded_handle_chamfers(
-    total_height: float,
-    rim_thickness: float,
-    top_chamfer: float,
-    transition_chamfer: float,
-) -> tuple[float, float]:
-    """Borne les chanfreins pour rester imprimables et éviter les escaliers grossiers."""
-    max_inset = rim_thickness * HANDLE_COMFORT_MAX_INSET_FRACTION
-    max_zone = total_height * HANDLE_COMFORT_MAX_HEIGHT_FRACTION
-    top = max(0.0, min(top_chamfer, max_inset, max_zone))
-    trans = max(0.0, min(transition_chamfer, max_inset, max_zone))
-    if top + trans > total_height * 0.72:
-        scale = (total_height * 0.72) / max(top + trans, 1e-6)
-        top *= scale
-        trans *= scale
-    return top, trans
-
-
-def _resample_ring_coords(
-    coords,
-    count: int,
-    *,
-    centroid: tuple[float, float] | None = None,
-) -> list[tuple[float, float]]:
-    """Rééchantillonne un anneau — par angle si centroïde fourni (correspondance loft)."""
-    ring_pts = np.asarray(list(coords)[:-1], dtype=float)
-    if len(ring_pts) < 3:
-        return list(coords)[:-1]
-
-    if centroid is not None:
-        cx, cy = centroid
-        angles = np.arctan2(ring_pts[:, 1] - cy, ring_pts[:, 0] - cx)
-        order = np.argsort(angles)
-        ring_pts = ring_pts[order]
-        angles = angles[order]
-        angles = np.unwrap(angles)
-        span = angles[-1] - angles[0]
-        if span <= 1e-6:
-            span = 2 * np.pi
-        targets = angles[0] + (np.arange(count) / count) * span
-        xs = np.interp(targets, angles, ring_pts[:, 0])
-        ys = np.interp(targets, angles, ring_pts[:, 1])
-        return [(float(x), float(y)) for x, y in zip(xs, ys)]
-
-    ring = LineString(list(coords))
-    if ring.length < 1e-6:
-        return list(coords)[:-1]
-    return [
-        ring.interpolate((i / count) * ring.length).coords[0] for i in range(count)
-    ]
-
-
-def _profile_at_handle_transition(
-    outer,
-    params: CutterParams,
-    blade: float,
-    t: float,
-):
-    """Morphose 2D lame (t=0) → poignée pleine (t=1) — continuité de section."""
-    t = max(0.0, min(1.0, t))
-    inner = outer.buffer(-blade)
-    if inner.is_empty:
-        return handle_profile(outer, params, blade)
-    outer_limit = outer.buffer(params.rim_thickness * t)
-    profile = outer_limit.difference(inner)
-    if profile.is_empty:
-        return make_ring(outer, blade)
-    if profile.geom_type == "MultiPolygon":
-        profile = max(profile.geoms, key=lambda part: part.area)
-    return profile
-
-
-def _loft_polygon_pair(
-    bottom,
-    top,
-    height: float,
-    z_offset: float,
-    *,
-    correspondence_origin: tuple[float, float] | None = None,
-) -> trimesh.Trimesh:
-    """Surface réglée unique entre deux profils 2D — une pente, pas de marches."""
-    if height <= 1e-6:
-        return extrude_shape(bottom, 1e-6, z_offset=z_offset)
-    if bottom.is_empty or top.is_empty:
-        raise ValueError("Profil loft vide.")
-
-    if bottom.geom_type == "MultiPolygon":
-        bottom = max(bottom.geoms, key=lambda part: part.area)
-    if top.geom_type == "MultiPolygon":
-        top = max(top.geoms, key=lambda part: part.area)
-
-    sample_count = max(
-        48,
-        min(192, int(max(bottom.exterior.length, top.exterior.length) * 1.5)),
-    )
-    if correspondence_origin is not None:
-        cx, cy = correspondence_origin
-
-        def _ring_resample(coords):
-            return _resample_ring_coords(
-                coords, sample_count, centroid=(cx, cy)
-            )
-    else:
-
-        def _ring_resample(coords):
-            return _resample_ring_coords(coords, sample_count)
-
-    b_ext = _ring_resample(bottom.exterior.coords)
-    t_ext = _ring_resample(top.exterior.coords)
-    has_hole = bool(bottom.interiors) and bool(top.interiors)
-
-    z0 = float(z_offset)
-    z1 = float(z_offset + height)
-    vertices: list[list[float]] = []
-    faces: list[list[int]] = []
-
-    def _add_quad(a: int, b: int, c: int, d: int) -> None:
-        faces.append([a, b, c])
-        faces.append([a, c, d])
-
-    for pt in b_ext:
-        vertices.append([pt[0], pt[1], z0])
-    for pt in t_ext:
-        vertices.append([pt[0], pt[1], z1])
-
-    ext_base = 0
-    ext_top = sample_count
-
-    if has_hole:
-        b_int = _ring_resample(bottom.interiors[0].coords)
-        t_int = _ring_resample(top.interiors[0].coords)
-        int_base = len(vertices)
-        for pt in b_int:
-            vertices.append([pt[0], pt[1], z0])
-        int_top = len(vertices)
-        for pt in t_int:
-            vertices.append([pt[0], pt[1], z1])
-
-        for i in range(sample_count):
-            j = (i + 1) % sample_count
-            _add_quad(
-                ext_base + i,
-                ext_base + j,
-                ext_top + j,
-                ext_top + i,
-            )
-            _add_quad(
-                int_top + i,
-                int_top + j,
-                int_base + j,
-                int_base + i,
-            )
-            _add_quad(
-                ext_base + i,
-                ext_base + j,
-                int_base + j,
-                int_base + i,
-            )
-            _add_quad(
-                ext_top + i,
-                ext_top + j,
-                int_top + j,
-                int_top + i,
-            )
-    else:
-        centroid_b = np.mean(np.asarray(b_ext), axis=0)
-        centroid_t = np.mean(np.asarray(t_ext), axis=0)
-        cb = len(vertices)
-        vertices.append([float(centroid_b[0]), float(centroid_b[1]), z0])
-        ct = len(vertices)
-        vertices.append([float(centroid_t[0]), float(centroid_t[1]), z1])
-        for i in range(sample_count):
-            j = (i + 1) % sample_count
-            _add_quad(ext_base + i, ext_base + j, ext_top + j, ext_top + i)
-            faces.append([cb, ext_base + j, ext_base + i])
-            faces.append([ct, ext_top + i, ext_top + j])
-
-    mesh = trimesh.Trimesh(vertices=np.asarray(vertices), faces=np.asarray(faces))
-    mesh.merge_vertices()
-    mesh.fix_normals()
-    return mesh
-
-
-def _extrude_handle_with_comfort(
-    profile,
-    total_height: float,
-    z_offset: float,
-    *,
-    top_chamfer: float,
-    transition_chamfer: float,
-    rim_thickness: float,
-    outer,
-    params: CutterParams,
-    blade: float,
-) -> trimesh.Trimesh:
-    """Poignée confort — transition bas + corps + chanfrein haut en lofts continus."""
-    top, trans = _bounded_handle_chamfers(
-        total_height,
-        rim_thickness,
-        top_chamfer,
-        transition_chamfer,
-    )
-    if top <= 1e-6 and trans <= 1e-6:
-        return extrude_shape(profile, total_height, z_offset=z_offset)
-
-    top_inset = min(
-        top * HANDLE_COMFORT_TOP_INSET_SCALE,
-        rim_thickness * HANDLE_COMFORT_MAX_INSET_FRACTION,
-    )
-    origin = (float(outer.centroid.x), float(outer.centroid.y))
-    meshes: list[trimesh.Trimesh] = []
-    z = z_offset
-
-    if trans > 1e-6:
-        ring_profile = _profile_at_handle_transition(outer, params, blade, 0.0)
-        meshes.append(
-            _loft_polygon_pair(
-                ring_profile,
-                profile,
-                trans,
-                z,
-                correspondence_origin=origin,
-            )
-        )
-        z += trans
-
-    body_h = total_height - trans - top
-    if body_h > 1e-6:
-        meshes.append(extrude_shape(profile, body_h, z_offset=z))
-        z += body_h
-
-    if top > 1e-6 and top_inset > 1e-6:
-        top_profile = _profile_inset(profile, top_inset)
-        meshes.append(_loft_polygon_pair(profile, top_profile, top, z))
-
-    if len(meshes) == 1:
-        return meshes[0]
-    return concatenate_meshes(meshes)
-
-
 def handle_profile(
     outer,
     params: CutterParams,
@@ -659,46 +402,6 @@ def chord_through_center(polygon, angle_deg):
     return None
 
 
-def _rib_anchor_overlap(params: CutterParams) -> float:
-    return params.rib_penetration + RIB_ANCHOR_OVERLAP_MM
-
-
-def rib_effective_width(params: CutterParams) -> float:
-    """Section nervure = section poignée (Sprint 6.5.5 bis)."""
-    return params.rim_thickness
-
-
-def _rib_half_width(params: CutterParams) -> float:
-    return params.rim_thickness / 2.0
-
-
-def rib_blade_material_zone(outer, params: CutterParams):
-    """Zone 2D matérielle lame (anneau de coupe) — ancrage des nervures."""
-    inner = inner_cavity(outer, params)
-    if inner.is_empty:
-        return make_ring(outer, params.blade_thickness)
-    return outer.difference(inner)
-
-
-def rib_span_allowed_zone(outer, params: CutterParams, islands=None):
-    """Corridor nervure : lame + cavité + profil poignée (section pleine)."""
-    islands = islands or []
-    ring = rib_blade_material_zone(outer, params)
-    cavity = effective_cavity(outer, islands, params)
-    handle = handle_profile(outer, params)
-    return ring.union(cavity).union(handle)
-
-
-def rib_span_through_blade(outer, params: CutterParams, angle_deg, islands=None):
-    """Corde intérieure traversant la cavité — ancrée dans les parois de lame."""
-    islands = islands or []
-    cavity = effective_cavity(outer, islands, params)
-    chord = chord_through_center(cavity, angle_deg)
-    if chord is None or chord.length < params.min_cavity_width:
-        return None
-    return chord
-
-
 # ---------------------------------------------------------------------------
 # Construction des pieces
 # ---------------------------------------------------------------------------
@@ -706,17 +409,10 @@ def rib_span_through_blade(outer, params: CutterParams, angle_deg, islands=None)
 # Hauteur du bandeau de coupe (vert) en mm — région GLB séparée pour le Hero Moment.
 CUTTING_ZONE_HEIGHT_MM = 1.0
 
-# Poignée confort (Sprint 6.5.5) — lofts réglés, pas de tranches.
-HANDLE_COMFORT_MAX_HEIGHT_FRACTION = 0.42
-HANDLE_COMFORT_MAX_INSET_FRACTION = 0.48
-HANDLE_COMFORT_TOP_INSET_SCALE = 0.95
-
-# Ancrage nervures dans la lame — Sprint 6.5.5 bis.
-RIB_ANCHOR_OVERLAP_MM = 1.2
-
 
 def _wall_total_height(params: CutterParams) -> float:
-    return rim_z_start(params)
+    overlap_z = HANDLE_Z_OVERLAP_MM
+    return max(rim_z_start(params) - overlap_z, params.base_height)
 
 
 def build_wall(outer, params: CutterParams, blade_thickness: float | None = None):
@@ -843,29 +539,19 @@ def build_handle(
     blade_thickness: float | None = None,
 ):
     profile = handle_profile(outer, params, blade_thickness)
-    blade = blade_thickness if blade_thickness is not None else params.blade_thickness
-    return _extrude_handle_with_comfort(
+    overlap_z = HANDLE_Z_OVERLAP_MM
+    return extrude_shape(
         profile,
-        params.rim_height,
-        rim_z_start(params),
-        top_chamfer=params.handle_top_chamfer_mm,
-        transition_chamfer=params.handle_transition_chamfer_mm,
-        rim_thickness=params.rim_thickness,
-        outer=outer,
-        params=params,
-        blade=blade,
+        params.rim_height + overlap_z,
+        z_offset=rim_z_start(params) - overlap_z,
     )
 
 
-def build_wall_and_handle(
-    outer,
-    params: CutterParams,
-    blade_thickness: float | None = None,
-) -> tuple[trimesh.Trimesh, trimesh.Trimesh]:
+def _build_wall_and_handle(outer, params: CutterParams, blade_thickness: float | None = None):
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
     wall = build_wall(outer, params, blade)
     handle = build_handle(outer, params, blade)
-    handle_z_bottom = rim_z_start(params)
+    handle_z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
     handle_z_top = rim_z_start(params) + params.rim_height
     handle = attach_cutter_handle_badge(
         handle,
@@ -878,7 +564,37 @@ def build_wall_and_handle(
 
 
 def build_cutter_parts(outer, params: CutterParams, blade_thickness: float | None = None):
-    return list(build_wall_and_handle(outer, params, blade_thickness))
+    wall, handle = _build_wall_and_handle(outer, params, blade_thickness)
+    return [
+        union_meshes_strict(
+            [wall, handle],
+            operation="island_wall_plus_handle",
+        )
+    ]
+
+
+# Baseline 2 — ordre retenu : union séquentielle wall → chaque nervure → poignée.
+# Plus stable que union N-aire : chaque nervure ne fusionne qu'avec le shell courant,
+# le moteur manifold gère mieux les paires que les grands ensembles hétérogènes.
+def _assemble_baseline2_shell(wall, ribs, handle, *, export_dir=None):
+    shell = wall
+    for index, rib in enumerate(ribs):
+        shell = union_two_meshes_strict(
+            shell,
+            rib,
+            operation=f"wall_plus_rib_{index}",
+            left_label="wall_or_shell",
+            right_label=f"rib_{index}",
+            export_dir=export_dir,
+        )
+    return union_two_meshes_strict(
+        shell,
+        handle,
+        operation="shell_plus_handle",
+        left_label="wall_plus_ribs",
+        right_label="handle",
+        export_dir=export_dir,
+    )
 
 
 def build_solid_island_cutter(outer, params: CutterParams):
@@ -897,23 +613,54 @@ def build_island_parts(island, params: CutterParams):
     return []
 
 
-def rib_arm_allowed_zone(outer, params: CutterParams):
-    """Zone autorisée pour les bras de nervure — tolère les petits îlots."""
+def _rib_anchor_overlap(params: CutterParams) -> float:
+    """Extension de construction — pénétration nominale + ancrage V1."""
+    return params.rib_penetration + RIB_ANCHOR_OVERLAP_MM
+
+
+def rib_effective_width(params: CutterParams) -> float:
+    """Section nervure = épaisseur poignée (rim_thickness)."""
+    return params.rim_thickness
+
+
+def _rib_half_width(params: CutterParams) -> float:
+    return params.rim_thickness / 2.0
+
+
+def rib_blade_material_zone(outer, params: CutterParams):
+    """Zone 2D matérielle lame — ancrage des nervures."""
+    inner = inner_cavity(outer, params)
+    if inner.is_empty:
+        return make_ring(outer, params.blade_thickness)
+    return outer.difference(inner)
+
+
+def rib_span_allowed_zone(outer, params: CutterParams, islands=None):
+    """Corridor nervure : lame + cavité + profil poignée."""
+    islands = islands or []
+    ring = rib_blade_material_zone(outer, params)
+    cavity = effective_cavity(outer, islands, params)
     handle = handle_profile(outer, params)
-    try:
-        ring = make_ring(outer, params.blade_thickness)
-    except ValueError:
-        return handle
-    return handle.union(ring)
+    return ring.union(cavity).union(handle)
 
 
-def rib_outer_limit(outer, params: CutterParams):
-    return outer.buffer(params.rim_thickness)
+def rib_span_through_blade(outer, params: CutterParams, angle_deg, islands=None):
+    """Corde traversant la cavité — direction et portée de référence."""
+    islands = islands or []
+    cavity = effective_cavity(outer, islands, params)
+    chord = chord_through_center(cavity, angle_deg)
+    if chord is None or chord.length < params.min_cavity_width:
+        return None
+    return chord
 
 
 def rib_clip_envelope(outer, params: CutterParams):
-    """Silhouette externe max — nervure ne dépasse pas de la poignée/lame."""
-    return rib_outer_limit(outer, params)
+    """Silhouette externe max — nervure contenu dans le cutter."""
+    return outer.buffer(params.rim_thickness)
+
+
+def rib_outer_limit(outer, params: CutterParams):
+    return rib_clip_envelope(outer, params)
 
 
 def extend_segment(segment, overlap_start, overlap_end):
@@ -941,7 +688,12 @@ def build_rib_from_segment(
     overlap_end=0.0,
     *,
     clip_envelope=None,
+    span_for_validation=None,
+    rib_index: int | None = None,
+    outer_for_validation=None,
 ):
+    from core.mesh_rib_anchor_validation import validate_rib_2d_anchors
+
     extended = extend_segment(segment, overlap_start, overlap_end)
     rib_2d = extended.buffer(_rib_half_width(params), cap_style=1, join_style=2)
     rib_2d = rib_2d.intersection(allowed_zone)
@@ -949,6 +701,24 @@ def build_rib_from_segment(
         rib_2d = rib_2d.intersection(clip_envelope)
     if rib_2d.is_empty:
         return None
+
+    if (
+        span_for_validation is not None
+        and rib_index is not None
+        and outer_for_validation is not None
+        and clip_envelope is not None
+    ):
+        blade_zone = rib_blade_material_zone(outer_for_validation, params)
+        validate_rib_2d_anchors(
+            span_for_validation,
+            rib_2d,
+            blade_zone,
+            clip_envelope,
+            rib_index=rib_index,
+            required_anchor_mm=RIB_ANCHOR_OVERLAP_MM,
+            width_mm=rib_effective_width(params),
+            height_mm=params.rim_height,
+        )
 
     height = z_top - z_bottom
     meshes = []
@@ -996,15 +766,8 @@ def connector_to_wall(inner_hole, inner_blade, end_point):
 
 
 def union_meshes(parts):
-    parts = [p for p in parts if p is not None]
-    if not parts:
-        raise ValueError("Aucune piece a assembler.")
-    if len(parts) == 1:
-        return parts[0]
-    try:
-        return trimesh.boolean.union(parts, engine="manifold")
-    except Exception:
-        return trimesh.util.concatenate(parts)
+    """Union volumique stricte — aucun fallback concat."""
+    return union_meshes_strict(parts, operation="union_meshes")
 
 
 def concatenate_meshes(parts):
@@ -1017,7 +780,16 @@ def concatenate_meshes(parts):
     return trimesh.util.concatenate(parts)
 
 
-def build_connected_rib(outer, angle_deg, z_bottom, z_top, params, islands=None):
+def build_connected_rib(
+    outer,
+    angle_deg,
+    z_bottom,
+    z_top,
+    params,
+    islands=None,
+    *,
+    rib_index: int = 0,
+):
     islands = islands or []
     span = rib_span_through_blade(outer, params, angle_deg, islands)
     if span is None:
@@ -1035,17 +807,20 @@ def build_connected_rib(outer, angle_deg, z_bottom, z_top, params, islands=None)
         overlap_start=anchor,
         overlap_end=anchor,
         clip_envelope=envelope,
+        span_for_validation=span,
+        rib_index=rib_index,
+        outer_for_validation=outer,
     )
 
 
 def rib_height_bounds(params: CutterParams):
-    """Hauteur nervure = hauteur poignée (Sprint 6.5.5 bis)."""
-    z_bottom = rim_z_start(params)
+    """Hauteur utile = rim_height ; z_bottom chevauche la paroi de HANDLE_Z_OVERLAP_MM."""
+    z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
     z_top = rim_z_start(params) + params.rim_height
     return z_bottom, z_top
 
 
-def build_bridge_rib(main, island, z_bottom, z_top, params):
+def build_bridge_rib(main, island, z_bottom, z_top, params, *, rib_index: int = 0):
     main_cavity = inner_cavity(main, params)
     point_main, point_island = nearest_points(
         main_cavity.boundary, island.boundary
@@ -1065,6 +840,9 @@ def build_bridge_rib(main, island, z_bottom, z_top, params):
         overlap_start=_rib_anchor_overlap(params),
         overlap_end=_rib_anchor_overlap(params),
         clip_envelope=envelope,
+        span_for_validation=segment,
+        rib_index=rib_index,
+        outer_for_validation=main,
     )
 
 
@@ -1100,9 +878,15 @@ def build_ribs(outer, params: CutterParams, islands=None):
             ):
                 angles.append(angle_perp)
 
-        for angle_deg in angles[: params.main_ribs_max]:
+        for index, angle_deg in enumerate(angles[: params.main_ribs_max]):
             rib = build_connected_rib(
-                outer, angle_deg, z_bottom, z_top, params, islands
+                outer,
+                angle_deg,
+                z_bottom,
+                z_top,
+                params,
+                islands,
+                rib_index=index,
             )
             if rib is not None:
                 cavity_ribs.append(rib)
@@ -1113,12 +897,19 @@ def build_ribs(outer, params: CutterParams, islands=None):
         )
 
     bridge_ribs = []
+    bridge_index = len(cavity_ribs)
     for island in islands:
         bridge = build_bridge_rib(
-            outer, island, z_bottom, z_top, params
+            outer,
+            island,
+            z_bottom,
+            z_top,
+            params,
+            rib_index=bridge_index,
         )
         if bridge is not None:
             bridge_ribs.append(bridge)
+            bridge_index += 1
 
     if bridge_ribs:
         messages.append(
@@ -1126,6 +917,73 @@ def build_ribs(outer, params: CutterParams, islands=None):
         )
 
     return cavity_ribs + bridge_ribs, len(cavity_ribs), len(bridge_ribs), messages
+
+
+def evaluate_rib_anchor_reports(outer, params: CutterParams, islands=None) -> list[dict]:
+    """Rapport d'ancrage 2D — une entrée par nervure effective."""
+    from core.mesh_rib_anchor_validation import validate_rib_2d_anchors
+
+    islands = islands or []
+    z_bottom, z_top = rib_height_bounds(params)
+    anchor = _rib_anchor_overlap(params)
+    reports: list[dict] = []
+
+    def _append_span(span, rib_index: int) -> None:
+        zone = rib_span_allowed_zone(outer, params, islands)
+        envelope = rib_clip_envelope(outer, params)
+        extended = extend_segment(span, anchor, anchor)
+        rib_2d = extended.buffer(_rib_half_width(params), cap_style=1, join_style=2)
+        rib_2d = rib_2d.intersection(zone).intersection(envelope)
+        blade_zone = rib_blade_material_zone(outer, params)
+        report = validate_rib_2d_anchors(
+            span,
+            rib_2d,
+            blade_zone,
+            envelope,
+            rib_index=rib_index,
+            required_anchor_mm=RIB_ANCHOR_OVERLAP_MM,
+            width_mm=rib_effective_width(params),
+            height_mm=params.rim_height,
+        )
+        reports.append(report.to_dict())
+
+    cavity = effective_cavity(outer, islands, params)
+    if not cavity.is_empty and cavity.area >= params.min_cavity_area:
+        min_side, max_side = cavity_size(cavity)
+        angle_long, angle_perp = principal_angles(cavity)
+        mode = params.rib_orientation_mode
+        if mode == "horizontal":
+            angles = [angle_long]
+        elif mode == "vertical":
+            angles = [angle_perp]
+        elif mode in {"both", "grid"}:
+            angles = [angle_long, angle_perp]
+        else:
+            angles = [angle_long]
+            if (
+                params.main_ribs_max >= 2
+                and min_side >= params.min_cavity_width
+                and max_side >= params.min_cavity_width * 1.4
+            ):
+                angles.append(angle_perp)
+
+        for index, angle_deg in enumerate(angles[: params.main_ribs_max]):
+            span = rib_span_through_blade(outer, params, angle_deg, islands)
+            if span is not None:
+                _append_span(span, index)
+
+    bridge_index = len(reports)
+    for island in islands:
+        main_cavity = inner_cavity(outer, params)
+        point_main, point_island = nearest_points(
+            main_cavity.boundary, island.boundary
+        )
+        segment = LineString([point_main, point_island])
+        if segment.length >= 0.5:
+            _append_span(segment, bridge_index)
+            bridge_index += 1
+
+    return reports
 
 
 def make_watertight(mesh):
@@ -1157,46 +1015,17 @@ def flip_for_printing(mesh, params: CutterParams):
     return mesh
 
 
-def _build_semantic_regions(
-    wall: trimesh.Trimesh,
-    handle: trimesh.Trimesh,
-    ribs: list[trimesh.Trimesh],
-    params: CutterParams,
-) -> CutterSemanticRegions:
-    """Copies orientées impression — géométrie source avant fusion booléenne."""
-    return CutterSemanticRegions(
-        wall=flip_for_printing(wall.copy(), params),
-        handle=flip_for_printing(handle.copy(), params),
-        ribs=[flip_for_printing(rib.copy(), params) for rib in ribs],
-    )
-
-
-def _assemble_main_shell(
-    wall: trimesh.Trimesh,
-    handle: trimesh.Trimesh,
-    ribs: list[trimesh.Trimesh],
-) -> trimesh.Trimesh:
-    """Fusion monobloc : booléen lame+nervures puis +poignée."""
-    try:
-        if ribs:
-            blade_core = union_meshes([wall, *ribs])
-            return union_meshes([blade_core, handle])
-        return union_meshes([wall, handle])
-    except Exception:
-        return concatenate_meshes([wall, handle, *ribs])
-
-
 def assemble_cutter(main, islands, params: CutterParams):
-    wall, handle = build_wall_and_handle(main, params)
+    wall, handle = _build_wall_and_handle(main, params)
 
-    island_parts: list[trimesh.Trimesh] = []
     used_islands = []
     solid_count = 0
+    island_parts = []
     for island in islands:
-        parts_for_island = build_island_parts(island, params)
-        if not parts_for_island:
+        parts = build_island_parts(island, params)
+        if not parts:
             continue
-        island_parts.extend(parts_for_island)
+        island_parts.extend(parts)
         used_islands.append(island)
         if not is_viable_cutter_shape(island, params):
             solid_count += 1
@@ -1209,14 +1038,12 @@ def assemble_cutter(main, islands, params: CutterParams):
             f"Poinçons pleins (formes trop petites pour paroi creuse) : {solid_count}."
         )
 
-    semantic_regions = _build_semantic_regions(wall, handle, ribs, params)
-    main_shell = _assemble_main_shell(wall, handle, ribs)
-    parts: list[trimesh.Trimesh] = [main_shell, *island_parts]
-
-    model = concatenate_meshes(parts)
+    main_shell = _assemble_baseline2_shell(wall, ribs, handle)
+    parts = [main_shell, *island_parts]
+    model = concatenate_meshes(parts) if len(parts) > 1 else main_shell
     model = make_watertight(model)
     model = flip_for_printing(model, params)
-    return model, main_count, bridge_count, rib_messages, semantic_regions
+    return model, main_count, bridge_count, rib_messages
 
 
 def generate_cutter(
@@ -1268,7 +1095,7 @@ def generate_cutter(
             "Réduisez l'épaisseur de lame ou choisissez « Extérieur »."
         )
 
-    mesh, main_ribs, bridge_ribs, rib_messages, semantic_regions = assemble_cutter(
+    mesh, main_ribs, bridge_ribs, rib_messages = assemble_cutter(
         main, islands, params
     )
 
@@ -1288,7 +1115,6 @@ def generate_cutter(
         bridge_ribs_count=bridge_ribs,
         scale_factor=scale_factor,
         messages=rib_messages + [f"Formes SVG : 1 principale + {len(islands)} ilot(s)."],
-        semantic_regions=semantic_regions,
     )
     return mesh, info
 

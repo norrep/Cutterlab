@@ -136,6 +136,7 @@ Documentation : [MATERIAL_INTELLIGENCE_ENGINE.md](./docs/product/MATERIAL_INTELL
 | **6.5.2 P0** | Structure Solver — architecture symbolique | **Livré** — [STRUCTURE_SOLVER.md](./docs/product/STRUCTURE_SOLVER.md) |
 | **6.5.2 bis** | Structure Solver — intégration Atelier | **Livré** |
 | **6.5.2 ter** | Structure Validation & Companion Sync | **Livré** — [structure-validation/](./docs/product/structure-validation/index.html) |
+| **6.5.2 mesh** | Nervures ancrées Baseline 3 | **Livré slicer** — [MESH-BASELINE-B3.md](./docs/product/MESH-BASELINE-B3.md) · Bambu validé |
 | **6.5.3 P0** | Ergonomics Solver — architecture symbolique | **Livré** — [ERGONOMICS_SOLVER.md](./docs/product/ERGONOMICS_SOLVER.md) |
 | **6.5.3 bis** | Ergonomics Physical Mapping | **Livré** — [ERGONOMICS_PHYSICAL_MAPPING.md](./docs/product/ERGONOMICS_PHYSICAL_MAPPING.md) |
 | **6.5.3 ter** | Engineering Resolution Pipeline | **Livré** — `resolve_cutter_engineering()` · `EngineeringResolvedCutter` |
@@ -207,7 +208,7 @@ Documentation : [MATERIAL_INTELLIGENCE_ENGINE.md](./docs/product/MATERIAL_INTELL
 
 ## Dernière mise à jour
 
-**Juillet 2026** — … **ADR-023** (Material Intelligence™) … Sprint 6.2 Material Policies **livré**. **Engineering Handbook** (6.2 bis) — 20 règles R-001→R-020.
+**Juillet 2026** — … **Baseline 3 mesh** : nervures ancrées (`RIB_ANCHOR_OVERLAP_MM = 1.2`, section = `rim_thickness`) validées Bambu Studio — [MESH-BASELINE-B3.md](./docs/product/MESH-BASELINE-B3.md). **ADR-023** (Material Intelligence™) … Sprint 6.2 Material Policies **livré**. **Engineering Handbook** (6.2 bis) — 20 règles R-001→R-020.
 
 ---
 

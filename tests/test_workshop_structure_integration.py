@@ -193,30 +193,28 @@ def test_build_ribs_respects_main_ribs_max_zero() -> None:
 
 
 def test_horizontal_orientation_uses_long_span_angle() -> None:
-    from shapely.geometry import box
+    from dataclasses import replace
 
-    from cutter_engine import CutterParams, build_ribs, principal_angles
+    from cutter_engine import build_ribs, load_polygons, principal_angles, scale_shapes_to_max_dimension
 
-    outer = box(0, 0, 120, 40)
-    cavity = outer.buffer(-2)
+    from presets import build_cutter_preset
+
+    fixture = ROOT / "fixtures" / "test-star.svg"
+    params = build_cutter_preset("Standard", "Renforcée", fine_details=True)
+    main, islands = load_polygons(str(fixture), params)
+    main, islands, _ = scale_shapes_to_max_dimension(main, islands, 120.0)
+
+    from cutter_engine import effective_cavity
+
+    cavity = effective_cavity(main, islands, params)
     angle_long, angle_perp = principal_angles(cavity)
 
-    params = CutterParams(
-        main_ribs_max=1,
-        rib_orientation_mode="horizontal",
-        min_cavity_area=10.0,
-        min_cavity_width=2.0,
-    )
-    _, main_count, _, _ = build_ribs(outer, params)
+    params_h = replace(params, main_ribs_max=1, rib_orientation_mode="horizontal")
+    _, main_count, _, _ = build_ribs(main, params_h, islands)
     assert main_count == 1
 
-    params_vertical = CutterParams(
-        main_ribs_max=1,
-        rib_orientation_mode="vertical",
-        min_cavity_area=10.0,
-        min_cavity_width=2.0,
-    )
-    _, main_count_v, _, _ = build_ribs(outer, params_vertical)
+    params_v = replace(params, main_ribs_max=1, rib_orientation_mode="vertical")
+    _, main_count_v, _, _ = build_ribs(main, params_v, islands)
     assert main_count_v == 1
     assert angle_long != angle_perp
 
