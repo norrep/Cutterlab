@@ -23,6 +23,7 @@ MAX_PREVIEW_FACES_HARD = 45000
 
 PREVIEW_GEOMETRY_PIPELINE_VERSION = "single_mesh_source_v1"
 PREVIEW_PRODUCT_MESH_PIPELINE_VERSION = "single_product_mesh_v2"
+PREVIEW_PRODUCTION_BASELINE_VERSION = "production_preview_baseline_v1"
 FUNCTIONAL_BAND_COLOR = "#c5ef00"
 
 MANUAL_VISUAL_VALIDATION_PENDING: dict[str, Any] = {
@@ -335,6 +336,37 @@ def build_preview_asset_from_product(
         glb_bytes=glb_bytes,
         manifest=manifest,
         preview_mesh=prepared,
+    )
+
+
+def build_production_preview_asset(
+    production_mesh: trimesh.Trimesh,
+    frame_origin: tuple[float, float, float],
+    *,
+    fixture_id: str,
+    model_url: str,
+    tool_type: str = "cutter",
+) -> PreviewAssetBuildResult:
+    """
+    Baseline Preview production — copie B3, translation preview, export GLB minimal.
+
+    Aucun shader, clip, split, rebuild, decimation ni functionalBand.
+    """
+    product_preview = _translate_to_preview_space(production_mesh, frame_origin)
+    return build_preview_asset_from_product(
+        product_preview,
+        frame_origin,
+        tool_type,
+        fixture_id=fixture_id,
+        model_url=model_url,
+        functional_band=None,
+        preview_geometry={
+            "source": "production_mesh",
+            "pipelineVersion": PREVIEW_PRODUCTION_BASELINE_VERSION,
+            "regionStrategy": "none",
+            "faceCount": int(len(production_mesh.faces)),
+        },
+        enforce_face_budget=False,
     )
 
 
