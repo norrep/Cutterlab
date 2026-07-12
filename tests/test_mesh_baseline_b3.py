@@ -139,6 +139,7 @@ def test_external_validator_no_non_manifold():
     report = analyze_external_mesh(mesh)
     assert report["external"]["nonManifoldEdges"] == 0, report["issues"]
     assert report["external"]["duplicateFaces"] == 0, report["issues"]
+    assert report["manufacturingValidation"]["status"] == "approved"
 
 
 def test_same_input_same_mesh():

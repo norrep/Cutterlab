@@ -987,7 +987,11 @@ def evaluate_rib_anchor_reports(outer, params: CutterParams, islands=None) -> li
 
 
 def make_watertight(mesh):
+    from core.mesh_union_cleanup import clean_boolean_union_mesh, zero_area_face_count
+
     mesh.fix_normals()
+    if zero_area_face_count(mesh) > 0:
+        mesh = clean_boolean_union_mesh(mesh)
     if mesh.is_watertight:
         return mesh
     mesh.merge_vertices()

@@ -1,6 +1,6 @@
 # Mesh Baseline 3 — Nervures ancrées
 
-**Statut :** validé slicer (Bambu Studio, juillet 2026) · impression physique en attente
+**Statut :** clôturé — fabrication approuvée (juillet 2026) · impression physique en attente
 
 ## Objectif
 
@@ -30,20 +30,78 @@ corde cavité (rib_span_through_blade)
 ## Assemblage (Baseline 2 — inchangé)
 
 ```
-shell = union(wall, rib[0], rib[1], …)   # séquentiel
+shell = union(wall, rib[0], rib[1], …)   # séquentiel, engine=manifold
 final = union(shell, handle)
 ```
 
 Aucun fallback `concatenate` sur les booléens wall / nervures / poignée.
 
-## Validation
+## Validation fabrication vs qualité numérique
+
+Deux statuts **distincts** — ne pas bloquer la fabrication sur les seules faces colinéaires :
+
+```json
+{
+  "manufacturingValidation": {
+    "status": "approved",
+    "bambuSlicingOk": true,
+    "secondSlicerOk": true,
+    "watertight": true,
+    "nonManifoldEdges": 0,
+    "boundaryEdges": 0,
+    "componentCount": 1
+  },
+  "numericalQuality": {
+    "status": "warning",
+    "zeroAreaFaces": 19,
+    "source": "manifold_boolean_seams",
+    "impact": "none_observed_in_slicers"
+  }
+}
+```
+
+### Slicers validés (test-star, 80 mm)
+
+| Slicer | Fichier | Résultat |
+|--------|---------|----------|
+| Bambu Studio | `final_production.stl` | OK |
+| OrcaSlicer | `final_production.stl` | OK |
+
+Contrôles : ouverture centrale, couches sans parasites, nervures continues, jonctions cohérentes, un shell utile, volume et périmètres cohérents.
+
+### Triangles colinéaires acceptés (19 faces)
+
+**Origine :** moteur booléen **Manifold natif**, dès `wall + rib_0` (12), puis +2 à `rib_1`, +8 à `shell + handle` → 22 avant cleanup → **19** après `clean_boolean_union_mesh`.
+
+**Non issus de :** adaptateur Trimesh (Δ=0), quantification float32 finale (`becameZeroOnlyInFloat32=0`), extrusion seule.
+
+| Seam | Nombre | Rôle |
+|------|--------|------|
+| `base_z0` | 11 | Slivers verticaux de seam lame/nervure — redondants géométriquement |
+| `top_cap` | 6 | Slivers de cap nervure |
+| jonction z≈5.3 mm | 2 | Slivers de jonction nervure/paroi |
+
+**Rôle topologique :** faces redondantes mais **connectées** au corps principal ; suppression aveugle ouvre 42–50 arêtes frontière.
+
+**Décision :** accepter comme **warning numérique** — pas de retriangulation des seams, pas de suppression aveugle.
+
+**Risques des correctifs :**
+- Adaptateur Trimesh seul : masque un artefact réel du booléen, gain nul (Δ=0).
+- Réparation seams : risque élevé sur mesh watertight actuellement stable.
+
+Audit : `scripts/audit_manifold_trimesh_origin.py` · rapport local `tmp/manifold-trimesh-audit/` (non versionné).
+
+## Artefacts
 
 | Artefact | Chemin |
 |----------|--------|
 | Export 7 cas | `scripts/export_mesh_baseline_b3.py` → `tmp/mesh-baseline-b3/` |
 | Rapport ancrage | `rib-anchor-report.json` |
 | Tests | `tests/test_mesh_baseline_b3.py` |
-| Field Note | [2026-07-12_mesh-baseline-b3-rib-anchor.md](../field_notes/2026-07-12_mesh-baseline-b3-rib-anchor.md) |
+| Validation externe | `core/mesh_external_validation.py` |
+| Cleanup post-union | `core/mesh_union_cleanup.py` |
+| Field Note ancrage | [2026-07-12_mesh-baseline-b3-rib-anchor.md](../field_notes/2026-07-12_mesh-baseline-b3-rib-anchor.md) |
+| Field Note clôture | [2026-07-12_mesh-baseline-b3-closure.md](../field_notes/2026-07-12_mesh-baseline-b3-closure.md) |
 
 ### Cas exportés
 
@@ -63,7 +121,8 @@ Aucun fallback `concatenate` sur les booléens wall / nervures / poignée.
 |----------|---------|--------|
 | B1 | `3cc70d4` — concat nervures | ✅ Bambu |
 | B2 | Union stricte wall → ribs → handle | ✅ Bambu |
-| **B3** | Nervures ancrées section/hauteur poignée | ✅ Bambu slicer |
+| **B3** | Nervures ancrées section/hauteur poignée | ✅ Bambu + OrcaSlicer |
 | B4+ | Overlap poignée 0, confort, etc. | Planifié |
 
-→ Détail restauration : [MESH-BASELINE-RESTORATION.md](./single-mesh-source-validation/MESH-BASELINE-RESTORATION.md)
+→ Détail restauration : [MESH-BASELINE-RESTORATION.md](./single-mesh-source-validation/MESH-BASELINE-RESTORATION.md)  
+→ Preview production : [PRODUCTION-PREVIEW-BASELINE.md](./PRODUCTION-PREVIEW-BASELINE.md)

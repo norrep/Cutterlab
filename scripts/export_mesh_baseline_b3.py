@@ -168,12 +168,13 @@ def export_case(case: dict, out_root: Path) -> dict:
     validation = {
         "external": external,
         "opening": opening,
-        "slicerReady": (
-            external["external"]["nonManifoldEdges"] == 0
-            and external["external"]["duplicateFaces"] == 0
-            and opening["openingOk"]
-        ),
-        "manualChecksRequired": ["Bambu Studio — ancrage visible, 0 non-manifold, slicing cohérent"],
+        "manufacturingValidation": external["manufacturingValidation"],
+        "numericalQuality": external["numericalQuality"],
+        "slicerReady": external["slicerReady"],
+        "manualChecksRequired": [
+            "Bambu Studio — ancrage visible, 0 non-manifold, slicing cohérent",
+            "Second slicer (OrcaSlicer ou PrusaSlicer) — couches, périmètres, jonctions",
+        ],
     }
 
     case_dir.mkdir(parents=True, exist_ok=True)

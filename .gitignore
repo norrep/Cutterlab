@@ -11,6 +11,14 @@ __pycache__/
 .streamlit/secrets.toml
 venv/
 
+# Diagnostics / exports locaux — ne pas committer
+tmp/
+tmp_*.stl
+result.json
+
+# CBG OpenAI — ne jamais committer les clés
+benchmark/.env
+
 # Node / Next.js (apps/web)
 node_modules/
 .next/

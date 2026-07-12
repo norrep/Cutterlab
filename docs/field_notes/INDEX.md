@@ -25,6 +25,7 @@
 
 | Date | Commande | Matière | Tool | RuleRefs | Décision | Confiance | Note |
 |------|----------|---------|------|----------|----------|-----------|------|
+| 2026-07-12 | mesh-baseline-b3-closure | — | cutter | R-007, R-008 | 19 slivers Manifold acceptés warning numérique ; fabrication OK Bambu+Orca | 🟢 | [2026-07-12_mesh-baseline-b3-closure.md](./2026-07-12_mesh-baseline-b3-closure.md) |
 | 2026-07-12 | mesh-baseline-b3 | — | cutter | R-007, R-008 | Hypothèse 1,2 mm ancrage retenue V1 (slicer OK) | 🟡 | [2026-07-12_mesh-baseline-b3-rib-anchor.md](./2026-07-12_mesh-baseline-b3-rib-anchor.md) |
 
 ---
