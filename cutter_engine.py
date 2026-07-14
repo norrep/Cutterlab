@@ -851,6 +851,8 @@ def build_ribs(outer, params: CutterParams, islands=None):
     if params.main_ribs_max <= 0:
         return [], 0, 0, ["Nervures principales : désactivées (stratégie structure)."]
 
+    from core.mesh_rib_anchor_validation import RibAnchorValidationError
+
     cavity = effective_cavity(outer, islands, params)
     z_bottom, z_top = rib_height_bounds(params)
     cavity_ribs = []
@@ -897,23 +899,46 @@ def build_ribs(outer, params: CutterParams, islands=None):
         )
 
     bridge_ribs = []
+    bridge_ribs_skipped = 0
     bridge_index = len(cavity_ribs)
     for island in islands:
-        bridge = build_bridge_rib(
-            outer,
-            island,
-            z_bottom,
-            z_top,
-            params,
-            rib_index=bridge_index,
-        )
+        try:
+            bridge = build_bridge_rib(
+                outer,
+                island,
+                z_bottom,
+                z_top,
+                params,
+                rib_index=bridge_index,
+            )
+        except RibAnchorValidationError as exc:
+            bridge_ribs_skipped += 1
+            report = exc.report
+            if report is not None:
+                detail = (
+                    f"gauche={report.left_anchor_overlap_mm:.2f} mm, "
+                    f"droite={report.right_anchor_overlap_mm:.2f} mm"
+                )
+            else:
+                detail = str(exc)
+            messages.append(
+                f"Pont secondaire ignoré (nervure {bridge_index}) : "
+                f"ancrage insuffisant ({detail})."
+            )
+            bridge_index += 1
+            continue
         if bridge is not None:
             bridge_ribs.append(bridge)
-            bridge_index += 1
+        bridge_index += 1
 
     if bridge_ribs:
         messages.append(
             f"Ponts secondaires : {len(bridge_ribs)} piece(s) reliee(s)."
+        )
+    if bridge_ribs_skipped:
+        messages.append(
+            f"Ponts secondaires ignorés : {bridge_ribs_skipped} "
+            f"(ancrage insuffisant)."
         )
 
     return cavity_ribs + bridge_ribs, len(cavity_ribs), len(bridge_ribs), messages
