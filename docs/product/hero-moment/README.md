@@ -49,4 +49,4 @@ cd apps/web && npm run capture:hero-moment-storyboard
 
 Journal technique legacy : [`PREVIEW_HERO_JOURNAL.md`](PREVIEW_HERO_JOURNAL.md) — ne pas utiliser pour `production_mesh_static`.
 
-Storyboard : [`SPRINT_4B_HERO_MOMENT.md`](../SPRINT_4B_HERO_MOMENT.md)
+Storyboard : [`SPRINT_4B_HERO_MOMENT.md`](../../archive/sprint-reports/SPRINT_4B_HERO_MOMENT.md)

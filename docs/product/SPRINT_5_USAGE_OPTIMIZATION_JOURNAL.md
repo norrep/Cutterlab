@@ -113,7 +113,7 @@ Le journal ne décrit **pas l’objet** — il raconte ce qui a été **transfor
 | Document | Rôle |
 |----------|------|
 | [SPRINT_5_LIVING_WORKSHOP.md](./SPRINT_5_LIVING_WORKSHOP.md) | Sprint parent — 5.4 Usage intelligent |
-| [SPRINT_4C_HERO_MOMENT_ATELIER.md](./SPRINT_4C_HERO_MOMENT_ATELIER.md) | Sprint preview clôturé ; 4C.4 annulé |
+| [SPRINT_4C_HERO_MOMENT_ATELIER.md](../archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md) | Sprint preview clôturé ; 4C.4 annulé |
 | [PREVIEW_ASSET_SPEC.md](../PREVIEW_ASSET_SPEC.md) §1quater | Schéma manifest `usageOptimizations` |
 | [HERO_PRODUCT_RENDERER.md](../HERO_PRODUCT_RENDERER.md) | Renderer gelé — journal hors moteur de rendu |
 | [VISION.md](../../VISION.md) | Promesse « Cutterlab s’occupe du reste » |

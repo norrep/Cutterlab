@@ -20,7 +20,7 @@ La preview est le **héros** de l’Atelier. L’utilisateur doit ressentir :
 
 ### 1bis. Couche couleur fonctionnelle (*Functional Color Layer*)
 
-> **Décision DA actée — juillet 2026** · Charte : [VISION.md](../VISION.md) · Sprint Hero : [SPRINT_4C_HERO_MOMENT_ATELIER.md](./product/SPRINT_4C_HERO_MOMENT_ATELIER.md)
+> **Décision DA actée — juillet 2026** · Charte : [VISION.md](../VISION.md) · Sprint Hero : [SPRINT_4C_HERO_MOMENT_ATELIER.md](./archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md)
 
 #### Règle fondamentale
 
@@ -690,7 +690,7 @@ Le Preview Asset ne sert pas seulement à afficher un mesh : il porte une **inte
 
 | Document | Lien |
 |----------|------|
-| Couche couleur fonctionnelle (DA) | §1bis · [VISION.md](../VISION.md) · [SPRINT_4C](./product/SPRINT_4C_HERO_MOMENT_ATELIER.md) · [PREVIEW_HERO_JOURNAL](./product/hero-moment/PREVIEW_HERO_JOURNAL.md) |
+| Couche couleur fonctionnelle (DA) | §1bis · [VISION.md](../VISION.md) · [SPRINT_4C](./archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md) · [PREVIEW_HERO_JOURNAL](./product/hero-moment/PREVIEW_HERO_JOURNAL.md) |
 | Living Workshop (Sprint 5) | §1ter · [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md) |
 | Journal d’optimisation (5.4) | §1quater · [SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md](./product/SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md) |
 | ADR-017 | [017-preview-asset-glb-web.md](./adr/017-preview-asset-glb-web.md) |

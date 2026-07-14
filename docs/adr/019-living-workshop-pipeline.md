@@ -93,7 +93,7 @@ Panneau correction dessin
 **Durée mesurée (audit Sprint 5.2) : ~4,5 s à chaud, 10–20 s à froid.**  
 **Répartition : ~60 % du temps = régénération Preview Asset / régions Hero**, pas la vectorisation.
 
-Voir [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../product/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md).
+Voir [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../archive/sprint-reports/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md).
 
 ---
 
@@ -780,7 +780,7 @@ Exception : garde-fou temporaire 1 job/session si monolithe encore en prod.
 
 | Document | Lien |
 |----------|------|
-| [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../product/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md) | Mesures, symptômes |
+| [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../archive/sprint-reports/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md) | Mesures, symptômes |
 | [SPRINT_5_LIVING_WORKSHOP.md](../product/SPRINT_5_LIVING_WORKSHOP.md) | Vision produit |
 | [PREVIEW_ASSET_SPEC.md](../PREVIEW_ASSET_SPEC.md) | Contrat Preview Asset (N3) |
 | [ADR-017](./017-preview-asset-glb-web.md) | Dual asset fabrication / preview |

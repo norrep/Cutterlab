@@ -287,8 +287,8 @@ Une implémentation conforme à cet ADR devra permettre :
 - [ADR-019 — Living Workshop Pipeline](./019-living-workshop-pipeline.md)
 - [ADR-020 — ToolDesign Entity](./020-tool-design-entity.md)
 - [ADR-021 — Drawing Interpretation Engine](./021-drawing-interpretation-engine.md)
-- [SPRINT_5_2_LATEST_WINS_REPORT.md](../product/SPRINT_5_2_LATEST_WINS_REPORT.md) — debug pipeline N1/N3
-- [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../product/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md) — audit monolithe initial
+- [SPRINT_5_2_LATEST_WINS_REPORT.md](../archive/sprint-reports/SPRINT_5_2_LATEST_WINS_REPORT.md) — debug pipeline N1/N3
+- [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../archive/sprint-reports/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md) — audit monolithe initial
 
 ---
 

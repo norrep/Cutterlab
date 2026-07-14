@@ -119,7 +119,7 @@ assemble_cutter → build_hero_presentation_regions()
 
 ### 6. Couche couleur fonctionnelle (*Functional Color Layer*) — décision DA majeure
 
-> **Actée juillet 2026** — charte produit : [`VISION.md`](../../VISION.md) · spec : [`PREVIEW_ASSET_SPEC.md`](../../PREVIEW_ASSET_SPEC.md) §1bis · sprint : [`SPRINT_4C_HERO_MOMENT_ATELIER.md`](../SPRINT_4C_HERO_MOMENT_ATELIER.md).
+> **Actée juillet 2026** — charte produit : [`VISION.md`](../../VISION.md) · spec : [`PREVIEW_ASSET_SPEC.md`](../../PREVIEW_ASSET_SPEC.md) §1bis · sprint : [`SPRINT_4C_HERO_MOMENT_ATELIER.md`](../../archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md).
 
 **Décision** : la couleur Cutterlab **n’est pas décorative**. Elle identifie la **partie fonctionnelle issue du dessin détecté** — contour simplifié et optimisé par le moteur — pour que l’utilisateur reconnaisse immédiatement *« c’est mon dessin »*.
 
@@ -221,7 +221,7 @@ Voir aussi : `PREVIEW_ASSET_SPEC.md` §2.1–2.5, ADR-017.
 
 | Piste | Statut |
 |-------|--------|
-| **4C.4 bloc infos produit** | **Annulé** — double emploi panneau droit ; voir [SPRINT_4C](../SPRINT_4C_HERO_MOMENT_ATELIER.md) |
+| **4C.4 bloc infos produit** | **Annulé** — double emploi panneau droit ; voir [SPRINT_4C](../../archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md) |
 | **Living Workshop 5.4 — Journal d’optimisation** | **Planifié** — [SPRINT_5_LIVING_WORKSHOP.md](../SPRINT_5_LIVING_WORKSHOP.md) · [SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md](../SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md) |
 | Orbit utilisateur post-`endPause` | **Implémenté** (4C.3) |
 | Variante rotation « vitrine 3/4 » | Option A/B test |
@@ -236,4 +236,4 @@ Voir aussi : `PREVIEW_ASSET_SPEC.md` §2.1–2.5, ADR-017.
 
 ---
 
-*Storyboard narratif* : [`storyboard-12-frames.html`](storyboard-12-frames.html) · Spec sprint : [`SPRINT_4C_HERO_MOMENT_ATELIER.md`](../SPRINT_4C_HERO_MOMENT_ATELIER.md)
+*Storyboard narratif* : [`storyboard-12-frames.html`](storyboard-12-frames.html) · Spec sprint : [`SPRINT_4C_HERO_MOMENT_ATELIER.md`](../../archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md)

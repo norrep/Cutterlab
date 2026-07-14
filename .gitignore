@@ -25,3 +25,14 @@ node_modules/
 out/
 *.tsbuildinfo
 next-env.d.ts
+
+# Workshop dev sessions (generated at runtime — keep .gitkeep)
+apps/web/public/preview/sessions/*
+!apps/web/public/preview/sessions/.gitkeep
+
+# Benchmark regenerable outputs
+benchmark/results/engine_v0/
+benchmark/reports/*.html
+
+# External artifacts dir marker (optional local override)
+.cutterlab-artifacts-local

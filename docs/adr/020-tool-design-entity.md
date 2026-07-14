@@ -724,7 +724,7 @@ interface WorkshopSession {
 | [ADR-018](./018-preview-asset-entity-camerahints.md) | PreviewAsset entité |
 | [ARCHITECTURE.md](../ARCHITECTURE.md) | Modèle données § ToolDesign |
 | [SPRINT_5_LIVING_WORKSHOP.md](../product/SPRINT_5_LIVING_WORKSHOP.md) | Vision Atelier |
-| [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../product/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md) | Contexte bug preview |
+| [AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md](../archive/sprint-reports/AUDIT_PIPELINE_CLEAN_SPRINT_5_2.md) | Contexte bug preview |
 
 ---
 

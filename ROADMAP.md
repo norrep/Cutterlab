@@ -463,7 +463,7 @@ Roadmap **technique**, organisée en sprints. Chaque sprint a un objectif clair,
 
 | Sprint | Objectif | Statut |
 |--------|----------|--------|
-| **4C** | Hero Moment + Atelier Reveal + orbit | **Clôturé** — [SPRINT_4C_HERO_MOMENT_ATELIER.md](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md) |
+| **4C** | Hero Moment + Atelier Reveal + orbit | **Clôturé** — [SPRINT_4C_HERO_MOMENT_ATELIER.md](./docs/archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md) |
 | **Hero Runtime Ph.2** | Single product mesh — shader reveal, suppression clip | **Implémenté** — validation visuelle **pending** — [PHASE-2-HERO-RUNTIME.md](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) · [REGRESSION-DIAGNOSIS.md](./docs/product/single-mesh-source-validation/REGRESSION-DIAGNOSIS.md) |
 | **Preview V1** | `production_mesh_static` dans Atelier réel | **Livré** — grille + nervures B3 · sans Hero — [PRODUCTION-MESH-WORKSHOP-INTEGRATION.md](./docs/product/PRODUCTION-MESH-WORKSHOP-INTEGRATION.md) |
 | **4C.4** | Bloc infos produit | **Annulé** (double emploi UI) |

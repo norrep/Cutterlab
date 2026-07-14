@@ -1,0 +1,57 @@
+﻿# Cutterlab — Cursor index exclusions
+# .cursorignore shrinks AI context; .gitignore controls git. Keep test fixtures indexable.
+
+# ── Dependencies & build ─────────────────────────────────────────────────────
+**/node_modules/
+**/.next/
+**/out/
+**/dist/
+**/.turbo/
+**/venv/
+**/__pycache__/
+**/.pytest_cache/
+**/*.tsbuildinfo
+
+# ── Runtime / local data (not source) ────────────────────────────────────────
+/data/orders/
+/data/previews/
+/data/generated_stl/
+/data/temp/
+/tmp/
+tmp_*.stl
+result.json
+
+# ── Large dev 3D & preview artifacts ─────────────────────────────────────────
+apps/web/public/preview/sessions/
+apps/web/public/preview/dev-compare/**/*.stl
+apps/web/public/preview/dev-compare/**/*.glb
+apps/web/public/preview/dev-production/**/*.stl
+apps/web/public/preview/dev-production/**/*.glb
+apps/web/public/hdri/
+
+docs/product/handle-comfort-validation/
+
+# ── Benchmark corpus (metadata-heavy; keep README + scripts) ─────────────────
+benchmark/fixtures/synthetic/
+benchmark/fixtures/boss/
+benchmark/fixtures/failure_cases/
+benchmark/fixtures/real_world/
+benchmark/results/
+benchmark/reports/
+
+# ── Historical platform snapshots (not active code) ──────────────────────────
+tests/v01-plateform/
+tests/v02-plateform/
+tests/v03-plateform/
+tests/v04-plateform/
+tests/v05-plateform/
+tests/v06-plateform/
+tests/v07-plateform/
+tests/v01-cuttergen/
+
+# ── Root-level HTML debug dumps ──────────────────────────────────────────────
+_cutter_preview_test.html
+_preview_test.html
+output_tampon.stl
+
+cutterlab_cropper/frontend/node_modules/

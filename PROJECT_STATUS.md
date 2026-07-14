@@ -104,7 +104,7 @@ Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./docs/product/SPRINT_5_LIVING_WOR
 | **5.6** | Architecture Tampons | Planifié |
 
 **Prérequis clôturés :**
-- [x] **Sprint 4C** — Hero Moment + Atelier Reveal + orbit — [SPRINT_4C](./docs/product/SPRINT_4C_HERO_MOMENT_ATELIER.md)
+- [x] **Sprint 4C** — Hero Moment + Atelier Reveal + orbit — [SPRINT_4C](./docs/archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md)
 - [x] Hero Product Renderer — mature, gelé
 - [x] **Hero Runtime Phase 2** — mesh fabrication unique (`single_product_mesh`) — **dev-only**, validation visuelle pending — [PHASE-2-HERO-RUNTIME](./docs/product/single-mesh-source-validation/PHASE-2-HERO-RUNTIME.md) · [REGRESSION-DIAGNOSIS](./docs/product/single-mesh-source-validation/REGRESSION-DIAGNOSIS.md)
 

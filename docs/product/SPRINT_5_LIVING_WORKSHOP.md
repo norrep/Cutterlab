@@ -5,7 +5,7 @@
 **Décision produit — juillet 2026** : le Living Workshop devient le **cœur de Cutterlab**. Gallery, Shop et le bloc infos produit sont **volontairement repoussés**.
 
 **Prérequis clôturés :**
-- Sprint **4C** — Hero Moment, Atelier Reveal, orbit — [SPRINT_4C_HERO_MOMENT_ATELIER.md](./SPRINT_4C_HERO_MOMENT_ATELIER.md)
+- Sprint **4C** — Hero Moment, Atelier Reveal, orbit — [SPRINT_4C_HERO_MOMENT_ATELIER.md](../archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md)
 - **Hero Product Renderer** — considéré **suffisamment mature** ; gelé sauf demande explicite
 
 ---
@@ -404,7 +404,7 @@ Le Living Workshop **chevauche** les Phases 2 et 3. La roadmap infra reste valid
 | Architecture | [ARCHITECTURE.md](../ARCHITECTURE.md) |
 | Preview Asset | [PREVIEW_ASSET_SPEC.md](../PREVIEW_ASSET_SPEC.md) |
 | Hero Renderer | [HERO_PRODUCT_RENDERER.md](../HERO_PRODUCT_RENDERER.md) |
-| Sprint 4C (clôturé) | [SPRINT_4C_HERO_MOMENT_ATELIER.md](./SPRINT_4C_HERO_MOMENT_ATELIER.md) |
+| Sprint 4C (clôturé) | [SPRINT_4C_HERO_MOMENT_ATELIER.md](../archive/sprint-reports/SPRINT_4C_HERO_MOMENT_ATELIER.md) |
 | Journal d'optimisation (5.4) | [SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md](./SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md) |
 
 ---
