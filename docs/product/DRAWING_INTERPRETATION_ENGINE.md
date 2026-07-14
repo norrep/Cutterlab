@@ -14,6 +14,8 @@
 | Document | Rôle |
 |----------|------|
 | **[ADR-021](../adr/021-drawing-interpretation-engine.md)** | Décision d'architecture — vision, philosophie, principes produit |
+| **[ADR-025](../adr/025-inner-contour-default-policy.md)** | Contours intérieurs — inactifs par défaut (cutter MVP) |
+| **[INNER_CONTOUR_POLICY.md](./INNER_CONTOUR_POLICY.md)** | Spécification produit + architecture — innerContours, UX, moteur |
 | **Ce document** | Spécification technique — algorithmes, heuristiques, migration, implémentation |
 
 L'ADR pose le *pourquoi* et le *quoi* ; ce document pose le *comment*.
@@ -98,7 +100,10 @@ validate_uploaded_file
 | **Traits fins / ouverts** | Raster = régions remplies ; SVG = `isclosed()` obligatoire ; pas de skeleton |
 | **toolType stamp** | UI « tampon » ; backend rejette `product_type != "cutter"` |
 | **Interprétation sémantique** | Aucune couche outline / internalLines / decoration |
+| **Contours intérieurs** | Tout path séparé devient îlot moteur — **non conforme** à [ADR-025 / INNER_CONTOUR_POLICY](../adr/025-inner-contour-default-policy.md) (cible : inactifs par défaut) |
 | **Crop** | Une seule bbox ; pas de candidats multiples ni confiance API |
+
+> **Décision produit juillet 2026 :** les contours intérieurs sont **conservés** mais **désactivés par défaut** pour le cutter MVP. Voir [INNER_CONTOUR_POLICY.md](./INNER_CONTOUR_POLICY.md).
 
 ### 1.4 Hypothèse de maturité
 

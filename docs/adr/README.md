@@ -32,10 +32,11 @@ Index des décisions d'architecture Cutterlab. Le contenu complet de chaque ADR 
 | ADR-022 | Live Preview Layer — feedback immédiat Atelier | Proposé — [022-live-preview-layer.md](./022-live-preview-layer.md) |
 | ADR-023 | Material Intelligence — matière, pas métier | Accepté — [023-material-intelligence-engine.md](./023-material-intelligence-engine.md) |
 | ADR-024 | Unified CutterParams Resolution — patches vs bridges | Proposé — [024-unified-cutterparams-resolution.md](./024-unified-cutterparams-resolution.md) |
+| ADR-025 | Contours intérieurs — politique MVP cutter (inactifs par défaut) | Accepté — [025-inner-contour-default-policy.md](./025-inner-contour-default-policy.md) |
 
 Pour matérialiser un ADR : créer `docs/adr/NNN-titre-court.md` selon le format défini dans [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-Numéro suivant pour une nouvelle décision : **ADR-025**
+Numéro suivant pour une nouvelle décision : **ADR-026**
 
 ---
 

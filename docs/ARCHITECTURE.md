@@ -204,6 +204,7 @@ Utilisateur → Configurateur → API → Worker → Moteur Python
 | Règle | Description |
 |-------|-------------|
 | Contour source de vérité | Hero affiche le dessin **détecté** par Cutterlab, jamais le fichier importé brut |
+| Contours intérieurs (cutter MVP) | **Conservés** en source, **inactifs** par défaut — seul le contour extérieur pilote la lame ; voir [INNER_CONTOUR_POLICY.md](./product/INNER_CONTOUR_POLICY.md) |
 | Single pipeline | Import, nettoyage, taille, usage, prix partagent le même état `ToolDesign` |
 | ToolDefinition | Cutter et tampon = même boucle, definitions différentes (5.6) |
 | Renderer gelé | Pas de logique métier dans `apps/web/features/rendering` |
@@ -229,5 +230,6 @@ Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP
 | [ROADMAP.md](../ROADMAP.md) | Sprints de développement |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Règles de contribution |
 | [docs/adr/](./adr/) | Architecture Decision Records |
+| [INNER_CONTOUR_POLICY.md](./product/INNER_CONTOUR_POLICY.md) | Contours intérieurs — politique MVP cutter |
 | [PROJECT_STATUS.md](../PROJECT_STATUS.md) | Tableau de bord |
 | [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md) | Atelier live — cœur produit |

@@ -115,6 +115,20 @@ def _svg_bytes_to_temp_path(svg_bytes: bytes) -> str:
         return tmp.name
 
 
+def load_polygons_from_svg_bytes(
+    svg_bytes: bytes,
+    samples: int = 150,
+    min_area: float = 0.01,
+) -> list:
+    """Polygones fermés depuis bytes SVG — sans préparation produit."""
+    path = _svg_bytes_to_temp_path(svg_bytes)
+    try:
+        return load_all_closed_polygons(path, samples, min_area=min_area)
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+
+
 def count_shapes_in_svg_bytes(svg_bytes: bytes, samples: int = 150) -> int:
     """Compte les formes fermées dans un SVG (depuis bytes uploadés)."""
     path = _svg_bytes_to_temp_path(svg_bytes)

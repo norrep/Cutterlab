@@ -64,6 +64,16 @@ Il contient :
 - **D'où vient la forme** — référence vers le dessin source importé
 - **Comment il veut corriger la forme** — lissage, bruit, recadrage (compréhension du motif)
 - **Comment le contour devient un outil** — fidélité du contour, dimensions, usage (transformation en objet fabriqué)
+- **Contours intérieurs** — détectés, conservés, intention différée (`ignore` / `cut` / `mark`) — voir [INNER_CONTOUR_POLICY.md](./INNER_CONTOUR_POLICY.md)
+
+### Contours intérieurs (cutter MVP)
+
+Le Tool Design distingue conceptuellement :
+
+- **contour extérieur actif** — seule source de la lame de découpe par défaut ;
+- **contours intérieurs stockés** — visibles dans la source, **inactifs** tant qu'aucune intention explicite n'est choisie (section avancée future « Détails intérieurs »).
+
+Cette séparation évite qu'un détail graphique (yeux, plis) devienne automatiquement un poinçon ou un pont de fabrication. Décision : [ADR-025](../adr/025-inner-contour-default-policy.md).
 
 ### Ce que le document n'est pas
 

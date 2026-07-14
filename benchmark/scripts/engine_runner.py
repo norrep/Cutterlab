@@ -135,11 +135,15 @@ def run_fixture(
     suffix = source.suffix.lower()
 
     if suffix == ".svg":
-        svg_bytes, polygons, error = analyze_svg_bytes(file_bytes, clean)
+        analyze = analyze_svg_bytes(file_bytes, clean)
         source_type = "svg"
     else:
-        svg_bytes, polygons, error = analyze_raster_to_svg(file_bytes, clean)
+        analyze = analyze_raster_to_svg(file_bytes, clean)
         source_type = "raster"
+
+    svg_bytes = analyze.motif_svg_bytes
+    polygons = analyze.prepared_polygons
+    error = analyze.error
 
     out_dir = BENCHMARK_RESULTS_DIR / engine_version / fixture_id
     out_dir.mkdir(parents=True, exist_ok=True)

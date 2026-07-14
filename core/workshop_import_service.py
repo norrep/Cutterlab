@@ -19,14 +19,19 @@ from typing import Any
 import numpy as np
 import config
 from core.validation_service import resolve_upload_format, validate_uploaded_file
+from core.drawing_contours import (
+    AnalyzeContourResult,
+    persist_drawing_contours,
+    source_svg_path,
+    build_contour_artifacts_from_polygons,
+)
 from image_vectorizer import (
     VectorizeSettings,
     detect_crop_box_with_fallback,
     load_image,
-    polygons_to_svg,
-    prepare_polygons_for_product,
     vectorize_cropped_image,
 )
+from svg_utils import load_all_closed_polygons
 from order_system import generate_preview_tool
 from core.material_intent import MaterialIntelligence, MaterialUserOverrides
 from core.companion import companion_intro
@@ -347,7 +352,8 @@ def _crop_from_normalized(image_bgr: np.ndarray, norm: dict[str, float]) -> np.n
 
 
 def _resolve_raster_crop(image_bgr: np.ndarray, clean: WorkshopCleaningSettings) -> np.ndarray:
-    if clean.use_manual_crop and clean.manual_crop:
+    """Recadrage raster — bbox Atelier (frontend) prioritaire, pas de double détection."""
+    if clean.manual_crop:
         return _crop_from_normalized(image_bgr, clean.manual_crop)
     if clean.auto_crop:
         crop_result = detect_crop_box_with_fallback(image_bgr)
@@ -611,20 +617,27 @@ def hero_contour_points_from_polygon(polygon, *, view_size: int = HERO_CONTOUR_V
     return str(hero_contour_descriptor_from_polygon(polygon, view_size=view_size)["points"])
 
 
+def _load_raw_polygons_from_svg_bytes(file_bytes: bytes, samples: int = 150) -> list:
+    """Polygones SVG bruts — sans préparation produit ni mise à l'échelle."""
+    from svg_utils import load_polygons_from_svg_bytes
+
+    return load_polygons_from_svg_bytes(file_bytes, samples=samples)
+
+
 def analyze_raster_to_svg(
     file_bytes: bytes,
     cleaning: WorkshopCleaningSettings | None = None,
-) -> tuple[bytes, list, str | None]:
+    product_type: str = "cutter",
+) -> AnalyzeContourResult:
     """
-    Photo / raster → contour détecté (SVG bytes) + polygones préparés cutter.
-    Retourne (svg_bytes, polygons, error_message).
+    Photo / raster → source structurée + motif de fabrication (outer actif seul pour cutter).
     """
     clean = (cleaning or WorkshopCleaningSettings()).clamped()
 
     try:
         image_bgr = load_image(file_bytes)
     except ValueError as error:
-        return b"", [], str(error)
+        return AnalyzeContourResult(b"", [], b"", _empty_drawing_contours(), str(error))
 
     image_bgr = _resize_bgr_if_needed(image_bgr, VECTORIZE_MAX_SIDE)
     cropped = _resolve_raster_crop(image_bgr, clean)
@@ -635,38 +648,56 @@ def analyze_raster_to_svg(
     try:
         result = vectorize_cropped_image(cropped, settings)
     except Exception as error:
-        return b"", [], f"Impossible de détecter un contour dans cette image : {error}"
+        return AnalyzeContourResult(
+            b"", [], b"", _empty_drawing_contours(),
+            f"Impossible de détecter un contour dans cette image : {error}",
+        )
 
     if not result.polygons:
-        return b"", [], "Aucun contour détecté. Essayez un dessin plus contrasté ou un fichier SVG."
+        return AnalyzeContourResult(
+            b"", [], b"", _empty_drawing_contours(),
+            "Aucun contour détecté. Essayez un dessin plus contrasté ou un fichier SVG.",
+        )
 
-    prepared = prepare_polygons_for_product(
-        result.polygons, "cutter", clean.smooth
+    return build_contour_artifacts_from_polygons(
+        result.polygons,
+        product_type=product_type,
+        cleanup=clean.smooth,
     )
-    if not prepared:
-        return b"", [], "Le contour détecté est invalide pour la fabrication."
-
-    svg_text = polygons_to_svg(prepared)
-    return svg_text.encode("utf-8"), prepared, None
 
 
 def analyze_svg_bytes(
     file_bytes: bytes,
     cleaning: WorkshopCleaningSettings | None = None,
-) -> tuple[bytes, list, str | None]:
-    """SVG uploadé → motif validé avec lissage optionnel."""
+    product_type: str = "cutter",
+) -> AnalyzeContourResult:
+    """SVG uploadé → source structurée + motif de fabrication."""
     clean = (cleaning or WorkshopCleaningSettings()).clamped()
     try:
-        polygons = load_scaled_polygons_from_bytes(file_bytes, 80.0, "cutter")
+        polygons = _load_raw_polygons_from_svg_bytes(file_bytes)
     except Exception as error:
-        return b"", [], f"SVG illisible ou sans forme utilisable : {error}"
+        return AnalyzeContourResult(
+            b"", [], b"", _empty_drawing_contours(),
+            f"SVG illisible ou sans forme utilisable : {error}",
+        )
 
     if not polygons:
-        return b"", [], "Le SVG ne contient aucune forme exploitable."
+        return AnalyzeContourResult(
+            b"", [], b"", _empty_drawing_contours(),
+            "Le SVG ne contient aucune forme exploitable.",
+        )
 
-    prepared = prepare_polygons_for_product(polygons, "cutter", clean.smooth)
-    svg_text = polygons_to_svg(prepared)
-    return svg_text.encode("utf-8"), prepared, None
+    return build_contour_artifacts_from_polygons(
+        polygons,
+        product_type=product_type,
+        cleanup=clean.smooth,
+    )
+
+
+def _empty_drawing_contours():
+    from core.drawing_contours import DrawingContours
+
+    return DrawingContours(contours=[], outer_id="")
 
 
 def build_preview_for_motif(
@@ -761,6 +792,7 @@ def build_preview_for_motif(
         product_type,
         contour_fidelity,
         material_intent=material_intent,
+        output_dir=output_dir,
     )
     if main_fidelity is None:
         raise ValueError("Impossible de dériver le contour avec fidélité.")
@@ -922,44 +954,59 @@ def _process_source_to_preview(
 
     if source_type == "svg":
         _workshop_log("source decoded", session_id=session_id, detail="svg")
-        svg_bytes, polygons, analyze_error = analyze_svg_bytes(file_bytes, clean)
+        analyze_result = analyze_svg_bytes(file_bytes, clean, product_type)
     else:
         _workshop_log("source decoded", session_id=session_id, detail="raster")
-        svg_bytes, polygons, analyze_error = analyze_raster_to_svg(file_bytes, clean)
+        analyze_result = analyze_raster_to_svg(file_bytes, clean, product_type)
 
     from core.workshop_clean_timer import get_clean_timer
 
     timer = get_clean_timer()
-    if timer and not analyze_error:
+    if timer and analyze_result.ok:
         timer.mark("contour vectorized")
 
-    if analyze_error:
+    if not analyze_result.ok:
         _workshop_log(
             "contours extracted",
             session_id=session_id,
-            detail=f"FAILED {analyze_error}",
+            detail=f"FAILED {analyze_result.error}",
         )
         return WorkshopImportResult(
             ok=False,
             session_id=session_id,
             source_type=source_type,
-            error=_user_message_for_analyze_error(analyze_error),
+            error=_user_message_for_analyze_error(analyze_result.error or ""),
             error_code="analyze_failed",
             stage="contour_extract",
-            debug_message=analyze_error,
+            debug_message=analyze_result.error,
         )
+
+    svg_bytes = analyze_result.motif_svg_bytes
+    polygons = analyze_result.prepared_polygons
+    drawing = analyze_result.drawing
 
     _workshop_log(
         "contours extracted",
         session_id=session_id,
-        detail=f"{len(polygons)} polygon(s)",
+        detail=(
+            f"{len(drawing.contours)} classified, "
+            f"{len(polygons)} fab polygon(s), "
+            f"{len(drawing.by_role('secondary'))} secondary"
+        ),
     )
+    if drawing.diagnostics:
+        _workshop_log(
+            "contour diagnostics",
+            session_id=session_id,
+            detail="; ".join(drawing.diagnostics),
+        )
     _workshop_log("motif normalized", session_id=session_id)
 
     main_polygon = polygons[0] if polygons else None
 
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "motif.svg").write_bytes(svg_bytes)
+    persist_drawing_contours(output_dir, drawing, analyze_result.source_svg_bytes)
 
     try:
         manifest, _ = build_preview_for_motif(
@@ -1041,10 +1088,11 @@ def _analyze_session_source(
     file_bytes: bytes,
     source_type: str,
     cleaning: WorkshopCleaningSettings,
-) -> tuple[bytes, list, str | None]:
+    product_type: str = "cutter",
+) -> AnalyzeContourResult:
     if source_type == "svg":
-        return analyze_svg_bytes(file_bytes, cleaning)
-    return analyze_raster_to_svg(file_bytes, cleaning)
+        return analyze_svg_bytes(file_bytes, cleaning, product_type)
+    return analyze_raster_to_svg(file_bytes, cleaning, product_type)
 
 
 def _vectorization_inputs_changed(
@@ -1075,21 +1123,43 @@ def _polygons_for_contour_display(
     product_type: str,
     contour_fidelity: str,
     material_intent: str | None = None,
+    output_dir: Path | None = None,
 ) -> tuple[list, Any]:
     """
     Polygones échelonnés + offset fidélité (N1 preview 2D).
 
-    Le motif source (motif.svg) reste sans offset — la fidélité s'applique
-    uniquement à l'affichage Atelier et à la fabrication (generate_cutter).
+    Overlay hybride volontaire (MVP cutter) :
+    - outer actif → ``motif.svg`` (préparé produit : lissage, centerline cutter)
+    - secondaries inactifs → ``drawing-source.svg`` (géométrie source, paths [1:])
+    Un seul outer est rendu (pas de double trace) ; les secondaries ne reçoivent
+    pas l'offset fidélité lame — affichage informatif uniquement.
     """
     from cutter_engine import SAMPLES_FINE, apply_contour_fidelity_to_shapes
 
     sample_count = SAMPLES_FINE if WORKSHOP_PREVIEW_FINE_DETAILS else 150
-    polygons = load_scaled_polygons_from_bytes(
+    motif_polygons = load_scaled_polygons_from_bytes(
         svg_bytes, width_mm, product_type, samples=sample_count
     )
-    if not polygons:
+    if not motif_polygons:
         return [], None
+
+    secondary_polygons: list = []
+    if output_dir is not None:
+        source_path = source_svg_path(output_dir)
+        if source_path.is_file():
+            source_polygons = load_scaled_polygons_from_bytes(
+                source_path.read_bytes(),
+                width_mm,
+                product_type,
+                samples=sample_count,
+            )
+            if len(source_polygons) > 1:
+                secondary_polygons = source_polygons[1:]
+
+    if not secondary_polygons and len(motif_polygons) > 1:
+        secondary_polygons = motif_polygons[1:]
+
+    main_prepared = motif_polygons[0]
 
     resolution = _resolve_cutter_with_blade_solver(
         material_intent=material_intent,
@@ -1098,12 +1168,10 @@ def _polygons_for_contour_display(
         fine_details=WORKSHOP_PREVIEW_FINE_DETAILS,
     )
     params = resolution.cutter_params
-    main = polygons[0]
-    islands = polygons[1:]
-    main_out, islands_out = apply_contour_fidelity_to_shapes(
-        main, islands, params, contour_fidelity
+    main_out, _ = apply_contour_fidelity_to_shapes(
+        main_prepared, [], params, contour_fidelity
     )
-    display = [main_out, *islands_out]
+    display = [main_out, *secondary_polygons]
     return display, main_out
 
 
@@ -1159,6 +1227,7 @@ def _reapply_contour_from_motif(
             product_type,
             clean.contour_fidelity,
             material_intent=material_intent,
+            output_dir=output_dir,
         )
     except ValueError as error:
         return WorkshopImportResult(
@@ -1209,29 +1278,34 @@ def _process_source_to_contour(
 ) -> WorkshopImportResult:
     """Niveau 1 — vectorisation + preview fidélité, sans GLB."""
     clean = cleaning.clamped()
-    svg_bytes, polygons, analyze_error = _analyze_session_source(
+    analyze_result = _analyze_session_source(
         file_bytes=file_bytes,
         source_type=source_type,
         cleaning=clean,
+        product_type=product_type,
     )
 
     from core.workshop_clean_timer import get_clean_timer
 
     timer = get_clean_timer()
-    if timer and not analyze_error:
+    if timer and analyze_result.ok:
         timer.mark("contour vectorized")
 
-    if analyze_error:
+    if not analyze_result.ok:
         return WorkshopImportResult(
             ok=False,
             session_id=session_id,
             source_type=source_type,
-            error=analyze_error,
+            error=analyze_result.error or "Analyse impossible.",
             error_code="analyze_failed",
         )
 
+    svg_bytes = analyze_result.motif_svg_bytes
     output_dir.mkdir(parents=True, exist_ok=True)
     _motif_svg_path(output_dir).write_bytes(svg_bytes)
+    persist_drawing_contours(
+        output_dir, analyze_result.drawing, analyze_result.source_svg_bytes
+    )
 
     try:
         display_polygons, main_polygon = _polygons_for_contour_display(
@@ -1240,6 +1314,7 @@ def _process_source_to_contour(
             product_type,
             clean.contour_fidelity,
             material_intent=material_intent,
+            output_dir=output_dir,
         )
     except ValueError as error:
         return WorkshopImportResult(
