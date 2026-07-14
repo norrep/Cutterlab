@@ -4,7 +4,11 @@ import {
   type HeroPlaMaterialConfig,
 } from "@/features/rendering/hero-renderer/materials/pla-material-config";
 
-const SHADER_CACHE_KEY = "hero-product-mesh-v1";
+const SHADER_CACHE_KEY = "hero-product-mesh-v2";
+
+/** Contrat testable — le chemin production n'active jamais le discard fragment. */
+export const HERO_PRODUCT_DEFAULT_ENABLE_DISCARD = false;
+export const HERO_PRODUCT_DEFAULT_SIDE = THREE.FrontSide;
 
 export interface HeroProductMaterialOptions {
   plaColor: string;
@@ -14,6 +18,9 @@ export interface HeroProductMaterialOptions {
   revealMinY: number;
   revealMaxY: number;
   config?: HeroPlaMaterialConfig;
+  /** Dev-only — comparaison hero_current. Production : toujours false. */
+  enableDiscard?: boolean;
+  side?: THREE.Side;
 }
 
 export interface HeroProductMaterialUniforms {
@@ -22,13 +29,16 @@ export interface HeroProductMaterialUniforms {
 }
 
 /**
- * Matériau produit unique — révélation verticale + bande fonctionnelle shader.
- * Ne modifie jamais la géométrie.
+ * Matériau produit unique — bande fonctionnelle shader.
+ * Animation Hero = scale groupe + fade court (pas de discard fragment).
  */
 export function createHeroProductMaterial(
   options: HeroProductMaterialOptions,
 ): THREE.MeshStandardMaterial {
   const config = options.config ?? HERO_PLA_MATERIAL_CONFIG;
+  const enableDiscard = options.enableDiscard ?? HERO_PRODUCT_DEFAULT_ENABLE_DISCARD;
+  const side = options.side ?? HERO_PRODUCT_DEFAULT_SIDE;
+
   const material = new THREE.MeshStandardMaterial({
     color: options.plaColor,
     roughness: config.roughness,
@@ -37,13 +47,14 @@ export function createHeroProductMaterial(
     emissiveIntensity: config.emissiveIntensity,
     envMapIntensity: config.envMapIntensity,
     flatShading: false,
-    side: THREE.DoubleSide,
+    side,
+    transparent: false,
+    opacity: 1,
+    depthWrite: true,
+    depthTest: true,
   });
 
-  const uniforms = {
-    uRevealT: { value: 1 },
-    uRevealMinY: { value: options.revealMinY },
-    uRevealMaxY: { value: options.revealMaxY },
+  const uniforms: Record<string, { value: unknown }> = {
     uFunctionalColorT: { value: 1 },
     uFunctionalColor: { value: new THREE.Color(options.functionalColor) },
     uBandTopY: { value: options.bandTopY },
@@ -52,19 +63,26 @@ export function createHeroProductMaterial(
     uMicroDiffuse: { value: config.microDiffuse },
   };
 
+  if (enableDiscard) {
+    uniforms.uRevealT = { value: 1 };
+    uniforms.uRevealMinY = { value: options.revealMinY };
+    uniforms.uRevealMaxY = { value: options.revealMaxY };
+  }
+
   material.onBeforeCompile = (shader) => {
     material.userData.shader = shader;
+    material.userData.enableDiscard = enableDiscard;
     Object.assign(shader.uniforms, uniforms);
 
     shader.vertexShader = `
       varying vec3 vPlaWorldPos;
-      varying vec3 vLocalPos;
+      varying vec3 vGeometryPos;
       ${shader.vertexShader}
     `
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        vLocalPos = transformed;`,
+        vGeometryPos = position;`,
       )
       .replace(
         "#include <worldpos_vertex>",
@@ -72,18 +90,33 @@ export function createHeroProductMaterial(
         vPlaWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
 
-    shader.fragmentShader = `
+    const discardUniforms = enableDiscard
+      ? `
       uniform float uRevealT;
       uniform float uRevealMinY;
       uniform float uRevealMaxY;
+    `
+      : "";
+
+    const discardBlock = enableDiscard
+      ? `
+        float revealPlane = mix(uRevealMinY, uRevealMaxY, clamp(uRevealT, 0.0, 1.0));
+        if (vGeometryPos.y > revealPlane + 0.00015) {
+          discard;
+        }
+      `
+      : "";
+
+    shader.fragmentShader = `
       uniform float uFunctionalColorT;
       uniform vec3 uFunctionalColor;
       uniform float uBandTopY;
       uniform float uBandBottomY;
       uniform float uMicroRoughness;
       uniform float uMicroDiffuse;
+      ${discardUniforms}
       varying vec3 vPlaWorldPos;
-      varying vec3 vLocalPos;
+      varying vec3 vGeometryPos;
 
       float plaHash(vec3 p) {
         return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
@@ -107,19 +140,17 @@ export function createHeroProductMaterial(
         float _plaMixD = _plaFineD * 0.62 + _plaCoarseD * 0.38;
         diffuseColor.rgb *= 1.0 + (_plaMixD - 0.5) * uMicroDiffuse;
 
-        float revealPlane = mix(uRevealMinY, uRevealMaxY, clamp(uRevealT, 0.0, 1.0));
-        if (vLocalPos.y > revealPlane + 0.00015) {
-          discard;
-        }
+        ${discardBlock}
 
-        float bandT = smoothstep(uBandBottomY, uBandBottomY + 0.0008, vLocalPos.y)
-          * (1.0 - smoothstep(uBandTopY - 0.0008, uBandTopY, vLocalPos.y));
+        float bandT = smoothstep(uBandBottomY, uBandBottomY + 0.0008, vGeometryPos.y)
+          * (1.0 - smoothstep(uBandTopY - 0.0008, uBandTopY, vGeometryPos.y));
         vec3 functional = mix(diffuseColor.rgb, uFunctionalColor, bandT * clamp(uFunctionalColorT, 0.0, 1.0));
         diffuseColor.rgb = mix(diffuseColor.rgb, functional, step(0.001, bandT * uFunctionalColorT));`,
       );
   };
 
-  material.customProgramCacheKey = () => SHADER_CACHE_KEY;
+  material.customProgramCacheKey = () =>
+    `${SHADER_CACHE_KEY}:${enableDiscard ? "discard" : "solid"}:${side}`;
   return material;
 }
 

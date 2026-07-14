@@ -26,10 +26,16 @@ Index des décisions d'architecture Cutterlab. Le contenu complet de chaque ADR 
 | ADR-016 | ToolDefinition comme couche déclarative du Registry | Accepté |
 | ADR-017 | Preview Asset GLB pour le web, STL pour la fabrication | Accepté — [017-preview-asset-glb-web.md](./017-preview-asset-glb-web.md) |
 | ADR-018 | PreviewAsset entité domaine et cameraHints moteur | Accepté — [018-preview-asset-entity-camerahints.md](./018-preview-asset-entity-camerahints.md) |
+| ADR-019 | Living Workshop Pipeline — architecture 3 niveaux | Proposé — [019-living-workshop-pipeline.md](./019-living-workshop-pipeline.md) |
+| ADR-020 | ToolDesign Entity — source de vérité Atelier | Proposé — [020-tool-design-entity.md](./020-tool-design-entity.md) |
+| ADR-021 | Drawing Interpretation Engine — compréhension du dessin | Accepté — [021-drawing-interpretation-engine.md](./021-drawing-interpretation-engine.md) |
+| ADR-022 | Live Preview Layer — feedback immédiat Atelier | Proposé — [022-live-preview-layer.md](./022-live-preview-layer.md) |
+| ADR-023 | Material Intelligence — matière, pas métier | Accepté — [023-material-intelligence-engine.md](./023-material-intelligence-engine.md) |
+| ADR-024 | Unified CutterParams Resolution — patches vs bridges | Proposé — [024-unified-cutterparams-resolution.md](./024-unified-cutterparams-resolution.md) |
 
 Pour matérialiser un ADR : créer `docs/adr/NNN-titre-court.md` selon le format défini dans [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-Numéro suivant pour une nouvelle décision : **ADR-019**
+Numéro suivant pour une nouvelle décision : **ADR-025**
 
 ---
 

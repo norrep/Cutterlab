@@ -1,6 +1,6 @@
 # Spécification produit — Preview Asset & ProductViewer
 
-> **Statut** : Validé — prêt pour implémentation  
+> **Statut** : Validé — base V2.2 documentée dans [docs/product/PREVIEW-README.md](./product/PREVIEW-README.md)  
 > **Contexte** : audit rendu 3D (juin 2026) + arbitrages produit (juin 2026)  
 > **ADR** : [ADR-017](./adr/017-preview-asset-glb-web.md)  
 > **Principe directeur** : STL = fabrication ; Preview Asset GLB = affichage web  

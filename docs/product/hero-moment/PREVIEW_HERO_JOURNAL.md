@@ -5,7 +5,7 @@
 
 ## Contexte
 
-Objectif : faire vivre le **Hero Moment** (« La ligne se dresse ») dans l’atelier web, avec un cutter 3D crédible — lame blanche, **bandeau vert 1 mm** au tranchant, extrusion, envol, chute — **sans modifier le Hero Renderer global** (matériau, lumière, shaders, caméra figée).
+Objectif : faire vivre le **Hero Moment** (« La ligne se dresse ») dans l’atelier web, avec un cutter 3D crédible — structure neutre, **partie issue du dessin mise en évidence** (région `cutting_zone`, couleur fonctionnelle `#c5ef00` en MVP), extrusion, envol, chute — **sans modifier le Hero Renderer global** (matériau, lumière, shaders, caméra figée).
 
 Base de départ utile : commit `3ca133a` (`feat(workshop): ship Hero Moment cinematic reveal at /workshop`).
 
@@ -17,8 +17,8 @@ Base de départ utile : commit `3ca133a` (`feat(workshop): ship Hero Moment cine
 /workshop
 └── PreviewViewport (heroMoment)
     ├── ProductViewer (GLB sample-cutter.glb)
-    │   ├── cutting_edge  → mesh blanc
-    │   ├── cutting_zone  → mesh vert #c5ef00 (~1 mm)
+    │   ├── cutting_edge  → mesh neutre (structure)
+    │   ├── cutting_zone  → couche couleur fonctionnelle (~1 mm, #c5ef00 MVP)
     │   ├── handle, rib_* → accessoires animés
     │   └── ProductModelRoot ← liftY + rotation (HeroMomentRig)
     └── HeroMomentOverlay
@@ -50,7 +50,7 @@ assemble_cutter → build_hero_presentation_regions()
 
 ---
 
-### 2. Bandeau vert 1 mm — région GLB, pas split runtime
+### 2. Région `cutting_zone` (~1 mm) — géométrie GLB, pas split runtime
 
 **Problème rencontré** : plusieurs tentatives de **découpe runtime** du mesh lame (`cutting-zone-geometry.ts`) — clip triangles, extrusion du cap plat, classification par hauteur Y. Résultats : maillage « éclaté », vert seulement sur la face de coupe, ou bandeau au **pied** de la pièce.
 
@@ -117,6 +117,36 @@ assemble_cutter → build_hero_presentation_regions()
 
 ---
 
+### 6. Couche couleur fonctionnelle (*Functional Color Layer*) — décision DA majeure
+
+> **Actée juillet 2026** — charte produit : [`VISION.md`](../../VISION.md) · spec : [`PREVIEW_ASSET_SPEC.md`](../../PREVIEW_ASSET_SPEC.md) §1bis · sprint : [`SPRINT_4C_HERO_MOMENT_ATELIER.md`](../SPRINT_4C_HERO_MOMENT_ATELIER.md).
+
+**Décision** : la couleur Cutterlab **n’est pas décorative**. Elle identifie la **partie fonctionnelle issue du dessin détecté** — contour simplifié et optimisé par le moteur — pour que l’utilisateur reconnaisse immédiatement *« c’est mon dessin »*.
+
+**Formulation** :
+
+- ❌ « La lame est verte »
+- ✅ « La partie issue du dessin utilisateur est mise en évidence »
+
+**Principe produit** : tout ce qui provient **directement** du dessin importé reçoit la couleur métier ; le reste (poignée, renforts, structure) reste **neutre**.
+
+**Cutter MVP** : la couleur s’applique à la région GLB **`cutting_zone`** (~1 mm au tranchant), correspondant au contour de coupe issu du dessin. Le nœud existe déjà dans `sample-cutter.glb` ; le matériau fonctionnel est appliqué côté ProductViewer (`createCuttingZoneMaterial`), pas embarqué dans le GLB.
+
+**Évolution couleur** : `#c5ef00` est la teinte **MVP** ; à terme elle sera liée à l’**usage** choisi (céramique, pâtisserie, pâte polymère, autre, futurs usages).
+
+**Autres outils (cible)** :
+
+| Outil | Zone fonctionnelle colorée |
+|-------|----------------------------|
+| Cutter | `cutting_zone` — contour de coupe |
+| Tampon | relief qui imprime |
+| Rouleau | motif de surface |
+| Autres | zone fonctionnelle issue du dessin |
+
+**Preview vs fabrication** : la couche couleur fonctionnelle est portée par le **Preview Asset** (séparation géométrique + rendu web). Le **Manufacturable Asset** (STL MVP) ne contient pas encore cette information — voir section suivante ; cible fabrication probable : **3MF multi-couleur / multi-matériau**.
+
+---
+
 ## Fichiers clés
 
 | Zone | Fichiers |
@@ -156,11 +186,53 @@ Manifest attendu : `geometryRegions.cutting_zone` présent, ~1312 faces par moit
 
 ---
 
-## Suite possible (4C.2+)
+## Preview vs Manufacturable — couche couleur fonctionnelle
 
-- Atelier Reveal : grille, cotes, infos matière.
-- Orbit utilisateur post-`endPause` (déjà câblé via `interactionEnabled`).
-- Variante rotation « vitrine 3/4 » (yaw seul) si A/B test souhaité.
+**Réponse courte** : la **Couche couleur fonctionnelle** est implémentée en **Preview Asset** (région `cutting_zone` + matériau viewer). Le fichier d’impression (STL) ne porte **aucune** instruction couleur ou multi-matériau — traitement fabrication **séparé**, décision future probablement via 3MF.
+
+| Critère | Preview Asset (`preview.glb`) | Manufacturable Asset (`*.stl`) |
+|--------|-------------------------------|--------------------------------|
+| Rôle | Rendu web / Hero Moment | Commande, admin, fab |
+| Format | GLB multi-régions | STL binaire monolithique |
+| `cutting_edge` / `cutting_zone` | ✅ deux nœuds nommés (~1 mm bandeau) | ❌ mesh unifié (`assemble_cutter`) |
+| Couleur `#c5ef00` | ✅ côté viewer (`createCuttingZoneMaterial`) | ❌ STL sans métadonnée couleur |
+| Matériau embarqué GLB | Non requis (MVP) — pas de PBR vert dans le fichier | N/A |
+| 3MF multi-couleur | Non implémenté | **Non implémenté** (cible future) |
+
+**Vérification sample (`sample-cutter.glb` / `sample-cutter.stl`)** :
+
+- GLB : nœuds `cutting_edge`, `cutting_zone`, `handle`, `rib_*`, `product` ; épaisseur `cutting_zone` = **1,0 mm** (z max − 1 mm).
+- STL fab : **2 092 faces**, watertight, **une seule** géométrie — pas de régions, pas de couleurs.
+
+**Pipeline** (ne pas confondre) :
+
+```
+generate_cutter → assemble_cutter → summary.stl_bytes     → ManufacturableAsset
+                 └→ build_hero_presentation_regions()     → Preview Asset GLB
+```
+
+La couche couleur fonctionnelle exprime une **intention produit** en preview (reconnaissance du dessin + zone fonctionnelle). En fabrication MVP, le STL reste monolithique ; pour une impression bicolore automatisée alignée sur cette intention, le format cible serait un **3MF multi-material / multi-color** (deux volumes ou deux objets + mapping filament), produit **en parallèle** du STL — **hors scope actuel**.
+
+Voir aussi : `PREVIEW_ASSET_SPEC.md` §2.1–2.5, ADR-017.
+
+---
+
+## Suite — après 4C (clôturé juillet 2026)
+
+| Piste | Statut |
+|-------|--------|
+| **4C.4 bloc infos produit** | **Annulé** — double emploi panneau droit ; voir [SPRINT_4C](../SPRINT_4C_HERO_MOMENT_ATELIER.md) |
+| **Living Workshop 5.4 — Journal d’optimisation** | **Planifié** — [SPRINT_5_LIVING_WORKSHOP.md](../SPRINT_5_LIVING_WORKSHOP.md) · [SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md](../SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md) |
+| Orbit utilisateur post-`endPause` | **Implémenté** (4C.3) |
+| Variante rotation « vitrine 3/4 » | Option A/B test |
+
+### 4C.2 — Atelier Reveal (dimensions éditoriales)
+
+**Implémenté** — photo Apple annotée, pas CAO.
+
+- Plateau table 3D (~2,8 % opacité max), présent avant les labels
+- 2 hairlines + 2 labels (`primaryMm mm` / `secondaryMm mm`)
+- Hiérarchie : vert → volume → grille → texte
 
 ---
 

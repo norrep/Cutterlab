@@ -358,4 +358,6 @@ Quality tier `auto` dans `rendering/hero-renderer/quality/`.
 
 **Planifié après étapes 1–5 validées :** **Sprint 4.6 — Focal produit / `cutting_edge`** (MVP-DA-1). Documenté §5bis — **non implémenté** tant que la phase A n'est pas close.
 
+**Hors scope Hero Renderer :** overlays UI Atelier (journal d’optimisation Living Workshop 5.4, dimensions 4C.2) — le renderer ne porte pas de copy produit ni de fiche technique. Voir [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md) · [SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md](./product/SPRINT_5_USAGE_OPTIMIZATION_JOURNAL.md).
+
 **Ne pas mélanger** focal produit et briques renderer en cours dans la même PR.

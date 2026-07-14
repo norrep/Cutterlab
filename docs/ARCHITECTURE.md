@@ -113,14 +113,19 @@ Upload fichier
   → Asset (motif SVG) + statut « dessin analysé »
 ```
 
-### 2. Configuration Atelier (autosave)
+### 2. Configuration Atelier (autosave) — cible Living Workshop
 
 ```
 WorkshopSession
-  → PATCH ToolDesign (productType, sizeCm, useCase)
-  → use_case → presets techniques (caché)
-  → debounce autosave
+  → PATCH ToolDesign (productType, sizeCm, useCase, nettoyage…)
+  → debounce → Job generate / analyze (async)
+  → Preview Asset + métadonnées (dimensions, pricing)
+  → Hero ProductViewer (retour visuel immédiat)
 ```
+
+**Principe (Sprint 5 Living Workshop)** : aucune action configurateur sans conséquence visible dans le Hero. Le panneau modifie l'état ; le Hero affiche le résultat moteur. Voir [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md).
+
+*État actuel (juillet 2026)* : configurateur et Hero en place ; preview Atelier encore sur fixture — connexion moteur live = objectif 5.1+.
 
 ### 3. Preview 3D
 
@@ -187,6 +192,26 @@ Endpoints centrés entités (pas de mega-`Project`) — voir ADR-005.
 
 ---
 
+## Living Workshop (Sprint 5 — architecture produit)
+
+Boucle cible de l'Atelier — le Hero n'est plus une animation isolée mais la **représentation live** du moteur :
+
+```
+Utilisateur → Configurateur → API → Worker → Moteur Python
+    → Preview Asset (GLB) → Hero → feedback immédiat
+```
+
+| Règle | Description |
+|-------|-------------|
+| Contour source de vérité | Hero affiche le dessin **détecté** par Cutterlab, jamais le fichier importé brut |
+| Single pipeline | Import, nettoyage, taille, usage, prix partagent le même état `ToolDesign` |
+| ToolDefinition | Cutter et tampon = même boucle, definitions différentes (5.6) |
+| Renderer gelé | Pas de logique métier dans `apps/web/features/rendering` |
+
+Documentation : [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md)
+
+---
+
 ## Philosophie de l'architecture
 
 - **Ambitieuse dans le domaine**, pragmatique dans l'infra (Postgres + Redis + BlobStore au MVP).
@@ -205,3 +230,4 @@ Endpoints centrés entités (pas de mega-`Project`) — voir ADR-005.
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Règles de contribution |
 | [docs/adr/](./adr/) | Architecture Decision Records |
 | [PROJECT_STATUS.md](../PROJECT_STATUS.md) | Tableau de bord |
+| [SPRINT_5_LIVING_WORKSHOP.md](./product/SPRINT_5_LIVING_WORKSHOP.md) | Atelier live — cœur produit |

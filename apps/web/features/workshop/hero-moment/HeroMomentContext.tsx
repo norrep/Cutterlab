@@ -12,6 +12,8 @@ import {
 } from "react";
 import { computeHeroMomentState } from "@/features/workshop/hero-moment/compute-hero-moment-state";
 import { HERO_MOMENT_TIMING } from "@/features/workshop/hero-moment/hero-moment-config";
+import { PRODUCTION_STATIC_LEVITATION } from "@/features/workshop/hero-moment/production-static-levitation-config";
+import type { DevRevealControl } from "@/features/workshop/hero-moment/preview-v2-reveal-dev-control";
 import type { HeroAnimationMode, HeroMomentState } from "@/features/workshop/hero-moment/hero-moment-types";
 
 interface HeroMomentContextValue {
@@ -21,9 +23,11 @@ interface HeroMomentContextValue {
   contourPoints: string | null;
   contourViewBoxWidth: number;
   contourViewBoxHeight: number;
-  /** Atelier — base Y180 + inversion du geste de rotation envol. */
   workshopModelRotateY180: boolean;
   animationMode: HeroAnimationMode;
+  armed: boolean;
+  devRevealControl?: DevRevealControl;
+  reducedMotion: boolean;
 }
 
 const idleState = computeHeroMomentState(-1, false, false);
@@ -33,17 +37,19 @@ const HeroMomentContext = createContext<HeroMomentContextValue | null>(null);
 interface HeroMomentProviderProps {
   children: ReactNode;
   enabled: boolean;
-  /** Déclenchement quand la caméra est cadrée */
   armed: boolean;
-  /** Sprint 5.1 — contour détecté (points SVG normalisés). */
   contourPoints?: string | null;
   contourViewBoxWidth?: number;
   contourViewBoxHeight?: number;
-  /** Atelier — lame vers l'utilisateur (inverse le pitch envol). */
   workshopModelRotateY180?: boolean;
-  /** Phase 2 — animation shader mesh unique vs multi-régions. */
   animationMode?: HeroAnimationMode;
+  devRevealControl?: DevRevealControl;
   onComplete?: () => void;
+}
+
+function resolveReducedMotionPreference(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function HeroMomentProvider({
@@ -55,13 +61,26 @@ export function HeroMomentProvider({
   contourViewBoxHeight = 200,
   workshopModelRotateY180 = false,
   animationMode = "multi_region",
+  devRevealControl,
   onComplete,
 }: HeroMomentProviderProps) {
   const [elapsedMs, setElapsedMs] = useState(-1);
   const [running, setRunning] = useState(false);
+  const [reducedMotion] = useState(resolveReducedMotionPreference);
   const rafRef = useRef<number | null>(null);
   const startAtRef = useRef(0);
   const completedRef = useRef(false);
+  const lastReplayNonceRef = useRef(0);
+
+  const playbackSpeed = devRevealControl?.playbackSpeed ?? 1;
+  const manualElapsedMs = devRevealControl?.manualElapsedMs ?? null;
+  const devPaused = devRevealControl?.paused ?? false;
+
+  const durationMs = useMemo(() => {
+    if (animationMode !== "production_static") return HERO_MOMENT_TIMING.endPause;
+    if (reducedMotion) return PRODUCTION_STATIC_LEVITATION.reducedMotionMs;
+    return PRODUCTION_STATIC_LEVITATION.complete;
+  }, [animationMode, reducedMotion]);
 
   const reset = useCallback(() => {
     if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
@@ -73,31 +92,81 @@ export function HeroMomentProvider({
   }, []);
 
   const start = useCallback(() => {
-    if (!enabled || running) return;
+    if (!enabled || running || devPaused || manualElapsedMs != null) return;
     completedRef.current = false;
     setRunning(true);
     startAtRef.current = performance.now();
     setElapsedMs(0);
-  }, [enabled, running]);
+  }, [devPaused, enabled, manualElapsedMs, running]);
 
   useEffect(() => {
     if (!enabled) {
       reset();
       return;
     }
-    if (armed && !running && elapsedMs < 0) {
-      start();
+    if (manualElapsedMs != null) {
+      if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      setRunning(false);
+      setElapsedMs(manualElapsedMs);
+      return;
     }
-  }, [armed, enabled, elapsedMs, reset, running, start]);
+    if (armed && !running && elapsedMs < 0 && !devPaused) {
+      const delay =
+        animationMode === "production_static"
+          ? PRODUCTION_STATIC_LEVITATION.startDelayMs
+          : 0;
+      const timer = window.setTimeout(() => start(), delay);
+      return () => window.clearTimeout(timer);
+    }
+  }, [
+    animationMode,
+    armed,
+    devPaused,
+    elapsedMs,
+    enabled,
+    manualElapsedMs,
+    reset,
+    running,
+    start,
+  ]);
 
   useEffect(() => {
-    if (!running) return;
+    const replayNonce = devRevealControl?.replayNonce ?? 0;
+    if (replayNonce <= 0 || replayNonce === lastReplayNonceRef.current) return;
+    lastReplayNonceRef.current = replayNonce;
+    reset();
+    if (manualElapsedMs != null) {
+      setElapsedMs(manualElapsedMs);
+      return;
+    }
+    if (armed && !devPaused) {
+      const delay =
+        animationMode === "production_static"
+          ? PRODUCTION_STATIC_LEVITATION.startDelayMs
+          : 0;
+      const timer = window.setTimeout(() => start(), delay);
+      return () => window.clearTimeout(timer);
+    }
+  }, [
+    animationMode,
+    armed,
+    devPaused,
+    devRevealControl?.replayNonce,
+    manualElapsedMs,
+    reset,
+    start,
+  ]);
+
+  useEffect(() => {
+    if (!running || manualElapsedMs != null || devPaused) return;
 
     const tick = (now: number) => {
-      const elapsed = now - startAtRef.current;
+      const elapsed = (now - startAtRef.current) * playbackSpeed;
       setElapsedMs(elapsed);
 
-      if (elapsed >= HERO_MOMENT_TIMING.endPause) {
+      if (elapsed >= durationMs) {
+        setElapsedMs(durationMs);
         setRunning(false);
         if (!completedRef.current) {
           completedRef.current = true;
@@ -113,17 +182,31 @@ export function HeroMomentProvider({
     return () => {
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     };
-  }, [running, onComplete]);
+  }, [devPaused, durationMs, manualElapsedMs, onComplete, playbackSpeed, running]);
+
+  const effectiveElapsedMs = manualElapsedMs ?? elapsedMs;
+  const effectiveActive = enabled && effectiveElapsedMs >= 0;
 
   const state = useMemo(
     () =>
       computeHeroMomentState(
-        elapsedMs,
+        effectiveElapsedMs,
         enabled,
-        enabled && elapsedMs >= 0,
+        effectiveActive,
         animationMode,
+        {
+          reducedMotion: animationMode === "production_static" ? reducedMotion : false,
+          workshopRotateY180: workshopModelRotateY180,
+        },
       ),
-    [animationMode, elapsedMs, enabled],
+    [
+      animationMode,
+      effectiveActive,
+      effectiveElapsedMs,
+      enabled,
+      reducedMotion,
+      workshopModelRotateY180,
+    ],
   );
 
   const value = useMemo<HeroMomentContextValue>(
@@ -136,13 +219,19 @@ export function HeroMomentProvider({
       contourViewBoxHeight,
       workshopModelRotateY180,
       animationMode,
+      armed,
+      devRevealControl,
+      reducedMotion,
     }),
     [
       animationMode,
+      armed,
       contourPoints,
       contourViewBoxWidth,
       contourViewBoxHeight,
+      devRevealControl,
       enabled,
+      reducedMotion,
       reset,
       start,
       state,
@@ -167,6 +256,8 @@ export function useHeroMoment(): HeroMomentContextValue {
       contourViewBoxHeight: 200,
       workshopModelRotateY180: false,
       animationMode: "multi_region",
+      armed: false,
+      reducedMotion: false,
     };
   }
   return ctx;

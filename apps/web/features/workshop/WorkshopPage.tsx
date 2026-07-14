@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { ImportCropStep } from "@/features/import/ImportCropStep";
+import {
+  isImportAnalyzing,
+  shouldShowImportCropStep,
+} from "@/features/import/resolve-import-pipeline";
 import { DialogueSpace } from "@/features/workshop/DialogueSpace";
 import { DrawingPanel } from "@/features/workshop/DrawingPanel";
 import { PreviewViewport } from "@/features/workshop/PreviewViewport";
@@ -25,11 +30,25 @@ export function WorkshopPage() {
     updateCleaningSettings,
     retryCleaning,
     revertCleaning,
+    isContourBusy,
     applyManualCrop,
+    openCropAdjustFromCorrection,
+    closeCropAdjust,
     acknowledgePreviewRefined,
   } = workshop;
 
   const correctionActive = draft.correctionOpen && draft.analysisReady;
+  const importCropActive = shouldShowImportCropStep(draft);
+  const cropAdjustActive = draft.cropAdjustOpen && draft.sourceType === "image";
+  const cropStepActive = importCropActive || cropAdjustActive;
+  const analyzing = isImportAnalyzing(draft.importStatus);
+  const awaitingImportValidation = importCropActive;
+  const processingWithoutPreview =
+    draft.hasDrawing &&
+    !displayPreview &&
+    (draft.pipelineStatus === "cleaning" ||
+      draft.pipelineStatus === "waitingForPreview" ||
+      draft.pipelineStatus === "generatingPreview");
   const [heroReplayKey, setHeroReplayKey] = useState(0);
 
   const contourRefining = useMemo(
@@ -48,6 +67,15 @@ export function WorkshopPage() {
   return (
     <ContextualMeasureProvider>
     <ContextualMeasureSizeSync sizeCm={draft.sizeCm} />
+    {cropStepActive && resolvedSourcePreviewUrl ? (
+      <ImportCropStep
+        imageUrl={resolvedSourcePreviewUrl}
+        initialCrop={draft.cleaning.manualCrop}
+        applying={isContourBusy}
+        onValidate={applyManualCrop}
+        onCancel={cropAdjustActive ? closeCropAdjust : undefined}
+      />
+    ) : null}
     <WorkshopLayout
       correctionOpen={correctionActive}
       drawing={
@@ -57,6 +85,8 @@ export function WorkshopPage() {
           importError={draft.importError}
           detectedContourUrl={displayContourUrl}
           correctionOpen={draft.correctionOpen}
+          importStep={draft.importStep}
+          importDetection={draft.importDetection}
           sourceType={draft.sourceType}
           sourcePreviewUrl={resolvedSourcePreviewUrl}
           cleaning={draft.cleaning}
@@ -64,14 +94,33 @@ export function WorkshopPage() {
           contourRefining={contourRefining}
           onOpenCorrection={() => setCorrectionOpen(true)}
           onCloseCorrection={handleCloseCorrection}
+          onOpenCropAdjust={openCropAdjustFromCorrection}
           onReplaceDrawing={replaceDrawing}
           onCleaningChange={updateCleaningSettings}
-          onApplyManualCrop={applyManualCrop}
           onRetryCleaning={retryCleaning}
           onRevertCleaning={revertCleaning}
         />
       }
       preview={
+        awaitingImportValidation || analyzing ? (
+          <div
+            data-component="preview-awaiting-validation"
+            className="flex min-h-[min(52vh,520px)] flex-1 flex-col items-center justify-center gap-3 rounded-card border border-border bg-gradient-to-br from-cream to-clay px-8 text-center md:min-h-[min(56vh,560px)]"
+          >
+            <div
+              className={`h-10 w-10 rounded-full border border-accent-lime/30 bg-accent-lime/10 ${analyzing ? "animate-pulse" : ""}`}
+              aria-hidden
+            />
+            <p className="text-sm font-medium text-foreground/75">
+              {analyzing ? "Analyse du dessin…" : "Vérifiez le dessin détecté"}
+            </p>
+            {!analyzing ? (
+              <p className="max-w-sm text-xs text-foreground/50">
+                Ajustez le cadrage si besoin, puis continuez — la preview 3D apparaîtra ensuite.
+              </p>
+            ) : null}
+          </div>
+        ) : (
         <PreviewViewport
           hasDrawing={draft.hasDrawing}
           importStatus={draft.importStatus}
@@ -90,7 +139,9 @@ export function WorkshopPage() {
           sourceType={draft.sourceType}
           contourRefining={contourRefining}
           heroReplayKey={heroReplayKey}
+          processingWithoutPreview={processingWithoutPreview}
         />
+        )
       }
       assistant={<DialogueSpace workshop={workshop} />}
     />

@@ -247,6 +247,25 @@ class WorkshopCleaningSettings:
         )
 
 
+def cleaning_settings_from_session_dict(
+    raw: dict[str, Any] | None,
+) -> WorkshopCleaningSettings | None:
+    """Charge cleaning depuis session.json — camelCase (Next) ou snake_case (Python)."""
+    if not isinstance(raw, dict):
+        return None
+    manual = raw.get("manual_crop", raw.get("manualCrop"))
+    fidelity = raw.get("contour_fidelity", raw.get("contourFidelity"))
+    return WorkshopCleaningSettings(
+        denoise=int(raw.get("denoise", 0)),
+        smooth=int(raw.get("smooth", WORKSHOP_DEFAULT_SMOOTH)),
+        invert=bool(raw.get("invert")),
+        auto_crop=raw.get("auto_crop", raw.get("autoCrop", True)) is not False,
+        use_manual_crop=bool(raw.get("use_manual_crop", raw.get("useManualCrop", False))),
+        manual_crop=manual if isinstance(manual, dict) else None,
+        contour_fidelity=str(fidelity or WORKSHOP_DEFAULT_CONTOUR_FIDELITY),
+    ).clamped()
+
+
 @dataclass
 class WorkshopCleanRequest:
     session_id: str
@@ -760,7 +779,14 @@ def build_preview_for_motif(
             model_url=model_url,
             tool_type=product_type,
         )
+        semantic_regions = getattr(summary.info, "semantic_regions", None)
+        production_functional_band = build_functional_band_descriptor(
+            semantic_regions,
+            params,
+            frame_origin,
+        )
     else:
+        production_functional_band = None
         regions = build_preview_presentation_regions(
             summary.mesh,
             main_fidelity,
@@ -832,6 +858,13 @@ def build_preview_for_motif(
             else {}
         ),
     }
+    if (
+        pipeline_mode == "production_mesh_static"
+        and product_type == "cutter"
+        and production_functional_band is not None
+        and production_functional_band.get("enabled")
+    ):
+        manifest["functionalBand"] = production_functional_band
     manifest["materialIntelligence"] = MaterialIntelligence.manifest_fragment(material)
     if engineering_fragment is not None:
         manifest["engineeringIntelligence"] = engineering_fragment
@@ -1357,10 +1390,8 @@ def reprocess_workshop_contour(request: WorkshopCleanRequest) -> WorkshopImportR
         material_intent = _effective_material_intent(request.material_intent, meta)
 
         prev_cleaning_raw = meta.get("cleaning")
-        prev_cleaning = (
-            WorkshopCleaningSettings(**prev_cleaning_raw).clamped()
-            if isinstance(prev_cleaning_raw, dict)
-            else None
+        prev_cleaning = cleaning_settings_from_session_dict(
+            prev_cleaning_raw if isinstance(prev_cleaning_raw, dict) else None
         )
         motif_path = _motif_svg_path(request.output_dir)
         can_fast_path = (

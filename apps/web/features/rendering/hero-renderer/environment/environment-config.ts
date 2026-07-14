@@ -8,10 +8,15 @@ import { HERO_STUDIO_LIGHTING } from "@/features/rendering/hero-renderer/lightin
 /** Presets drei disponibles — warehouse = gris neutre, le plus sobre pour PLA ivoire. */
 export type HeroEnvironmentPreset = "warehouse" | "studio" | "apartment";
 
+/** HDR servi localement — évite la dépendance CDN drei (raw.githack). */
+export const HERO_ENVIRONMENT_HDRI = "/hdri/empty_warehouse_01_1k.hdr";
+
 export interface HeroEnvironmentConfig {
   enabled: boolean;
-  /** Preset HDRI drei (PMREM auto). */
+  /** Preset drei (legacy) — ignoré si hdriFile est défini. */
   preset: HeroEnvironmentPreset;
+  /** Fichier HDR local (public/). */
+  hdriFile: string;
   /** Intensité IBL scene — basse (photographie, pas matière). */
   environmentIntensity: number;
   /** Résolution PMREM — 256 mobile-friendly, 512 desktop. */
@@ -21,7 +26,8 @@ export interface HeroEnvironmentConfig {
 /** IBL enveloppante — lift ivoire sans brillance (base validée blanc). */
 export const HERO_ENVIRONMENT_CONFIG: HeroEnvironmentConfig = {
   enabled: true,
-  preset: "apartment",
+  preset: "warehouse",
+  hdriFile: HERO_ENVIRONMENT_HDRI,
   environmentIntensity: 0.58,
   resolution: 512,
 };
@@ -30,6 +36,6 @@ export const HERO_ENVIRONMENT_CONFIG: HeroEnvironmentConfig = {
 export const HERO_ENVIRONMENT_SUPPLEMENTAL_LIGHTING = {
   ambient: HERO_STUDIO_LIGHTING.ambient,
   key: HERO_STUDIO_LIGHTING.keySoftbox,
+  wall: HERO_STUDIO_LIGHTING.wallSoftbox,
   fill: HERO_STUDIO_LIGHTING.fillPanel,
-  rim: HERO_STUDIO_LIGHTING.rim,
 } as const;

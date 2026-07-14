@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ProductViewer } from "@/features/product-viewer";
 import { isProductionMeshStaticPipeline } from "@/features/product-viewer/state/preview-asset-context";
+import { synthesizeFunctionalBandDescriptor } from "@/features/product-viewer/model/compute-production-static-band-instrumentation";
 import { ViewerErrorBoundary } from "@/features/product-viewer/ViewerErrorBoundary";
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
 import { VIEWER_SURFACE_GRADIENT } from "@/features/product-viewer/config/viewer-config";
@@ -44,6 +45,8 @@ interface PreviewViewportProps {
   contourRefining?: boolean;
   heroReplayKey?: number;
   onHeroMomentComplete?: () => void;
+  /** Premier import ou recalcul sans GLB prêt — pas de mock 3D. */
+  processingWithoutPreview?: boolean;
 }
 
 type PreviewLoadState =
@@ -94,6 +97,7 @@ export function PreviewViewport({
   contourRefining = false,
   heroReplayKey = 0,
   onHeroMomentComplete,
+  processingWithoutPreview = false,
 }: PreviewViewportProps) {
   const loadState = useMemo((): PreviewLoadState => {
     if (!hasDrawing) return { status: "idle" };
@@ -112,16 +116,21 @@ export function PreviewViewport({
     }
 
     if (!preview) {
+      if (processingWithoutPreview) {
+        return { status: "loading" };
+      }
       return {
         status: "error",
-        message: "Aucune preview disponible — importez un dessin pour commencer.",
+        message:
+          importError ??
+          "Aperçu 3D indisponible — réessayez de régénérer ou importez un autre dessin.",
       };
     }
 
     const validationError = validatePreviewManifest(preview);
     if (validationError) return { status: "error", message: validationError };
     return { status: "ready", preview };
-  }, [hasDrawing, importError, importStatus, preview]);
+  }, [hasDrawing, importError, importStatus, preview, processingWithoutPreview]);
 
   const companionBrief = useMemo(
     () =>
@@ -139,26 +148,24 @@ export function PreviewViewport({
   const productionMeshStatic =
     loadState.status === "ready" &&
     isProductionMeshStaticPipeline(loadState.preview);
-  /** Hero désactivé pour production_mesh_static — mesh visible immédiatement. */
-  const heroMomentEnabled = previewRevision >= 1 && !productionMeshStatic;
-
-  const [devProductionMaterialMode, setDevProductionMaterialMode] = useState<
-    "atelier_static" | "standard_raw"
-  >("atelier_static");
+  const heroMomentEnabled = previewRevision >= 1;
 
   const viewerPreview = useMemo(() => {
     if (loadState.status !== "ready") return null;
     if (!productionMeshStatic || process.env.NODE_ENV !== "development") {
       return loadState.preview;
     }
+    const base = loadState.preview;
     return {
-      ...loadState.preview,
+      ...base,
+      functionalBand:
+        base.functionalBand ?? synthesizeFunctionalBandDescriptor(base.bounds),
       workshopPreview: {
-        ...loadState.preview.workshopPreview,
-        devProductionMaterialMode,
+        ...base.workshopPreview,
+        devProductionStaticValidationMode: "functional_band_and_reveal" as const,
       },
     };
-  }, [devProductionMaterialMode, loadState, productionMeshStatic]);
+  }, [loadState, productionMeshStatic]);
 
   const workshopOrientation = useMemo(
     () =>
@@ -202,7 +209,16 @@ export function PreviewViewport({
             </p>
           </div>
         ) : loadState.status === "loading" ? (
-          <div data-preview-loading className="flex flex-1" aria-busy="true" />
+          <div
+            data-preview-loading
+            className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center"
+            aria-busy="true"
+          >
+            <div className="h-10 w-10 animate-pulse rounded-full bg-accent-lime/15" aria-hidden />
+            <p className="text-sm font-medium text-foreground/70">
+              {previewStale ? "Mise à jour de votre dessin…" : "Préparation de l'aperçu…"}
+            </p>
+          </div>
         ) : loadState.status === "ready" ? (
           <PreviewActivityProvider pipelineStatus={pipelineStatus} previewStale={previewStale}>
             <ViewerErrorBoundary fallback={viewerFallback}>
@@ -236,29 +252,6 @@ export function PreviewViewport({
           <PreviewUnavailable message={loadState.message} />
         )}
         <AtelierCompanion brief={companionBrief} />
-        {productionMeshStatic && process.env.NODE_ENV === "development" ? (
-          <div className="pointer-events-auto absolute bottom-3 left-3 z-20 rounded border border-amber-600/30 bg-background/90 px-3 py-2 text-xs shadow-sm backdrop-blur">
-            <p className="mb-1 font-medium text-amber-800">Debug mesh production</p>
-            <label className="flex items-center gap-2">
-              Matériau
-              <select
-                className="rounded border border-foreground/20 bg-background px-2 py-0.5"
-                value={devProductionMaterialMode}
-                onChange={(e) =>
-                  setDevProductionMaterialMode(
-                    e.target.value as "atelier_static" | "standard_raw",
-                  )
-                }
-              >
-                <option value="atelier_static">Atelier statique (DoubleSide)</option>
-                <option value="standard_raw">Standard brut (DoubleSide)</option>
-              </select>
-            </label>
-            <p className="mt-1 text-foreground/50">
-              Console : bloc <code>[production-mesh-debug]</code>
-            </p>
-          </div>
-        ) : null}
       </div>
     </SurfaceCard>
     </div>

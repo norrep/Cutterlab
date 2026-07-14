@@ -16,6 +16,8 @@ from PIL import Image, ImageOps
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon
 from shapely.ops import unary_union
 
+from core.orientation_convention import cms_y_to_pixel, pixel_y_to_cms
+
 
 @dataclass
 class VectorizeResult:
@@ -65,6 +67,7 @@ class VectorizeSettings:
     min_area_px: int = 500
     auto_trim: bool = True
     ignore_border_px: int = 8
+    strict_denoise: bool = False
 
 
 def _clamp_cleanup(cleanup) -> int:
@@ -266,6 +269,7 @@ def preprocess_image_auto(
     denoise: int = 0,
     min_area_px: int = 500,
     force_invert: bool | None = None,
+    strict_denoise: bool = False,
 ) -> tuple[np.ndarray, bool]:
     """
     Choisit automatiquement polarité et binarisation (Otsu, CLAHE, adaptatif).
@@ -274,7 +278,11 @@ def preprocess_image_auto(
     gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
     hint = estimate_invert_for_sketch(gray) if force_invert is None else force_invert
     invert_options = [hint] if force_invert is not None else [hint, not hint]
-    denoise_options = sorted({max(0, int(denoise)), 1} if denoise <= 0 else {int(denoise)})
+    denoise_options = (
+        [max(0, int(denoise))]
+        if strict_denoise
+        else sorted({max(0, int(denoise)), 1} if denoise <= 0 else {int(denoise)})
+    )
 
     candidates: list[tuple[float, np.ndarray, bool]] = []
 
@@ -1815,7 +1823,8 @@ def _smooth_closed_contour(contour: np.ndarray, cleanup: int) -> np.ndarray:
     arc = cv2.arcLength(contour, True)
 
     if cleanup == 0:
-        return _resample_closed_contour(contour, max(2.0, arc / 160))
+        # Fidélité maximale : conserver tous les points du contour (CHAIN_APPROX_NONE).
+        return contour.astype(np.float32)
 
     max_points = min(600, 120 + cleanup * 80)
     target_spacing = max(1.5, arc / max_points)
@@ -1835,20 +1844,27 @@ def contour_to_polygon_with_holes(
     outer: np.ndarray,
     holes: list[np.ndarray],
     cleanup: int,
+    image_height: float,
 ) -> Polygon:
-    """Convertit un contour extérieur et ses trous en Polygon Shapely."""
+    """Convertit un contour extérieur et ses trous en Polygon Shapely (CMS)."""
     cleanup = _clamp_cleanup(cleanup)
     if not holes:
-        return contour_to_polygon(outer, cleanup)
+        return contour_to_polygon(outer, cleanup, image_height)
 
     # Avec trous : le lissage binaire suffit (évite Chaikin × N anneaux).
-    shell = _contour_points(_process_contour(outer, 0))
+    shell = [
+        (x, pixel_y_to_cms(y, image_height))
+        for x, y in _contour_points(_process_contour(outer, 0))
+    ]
     if len(shell) < 3:
         raise ValueError("Contour extérieur trop simplifié.")
 
     hole_rings: list[list[tuple[float, float]]] = []
     for hole in holes:
-        ring = _contour_points(_process_contour(hole, 0))
+        ring = [
+            (x, pixel_y_to_cms(y, image_height))
+            for x, y in _contour_points(_process_contour(hole, 0))
+        ]
         if len(ring) >= 3:
             hole_rings.append(ring)
 
@@ -1868,6 +1884,7 @@ def _polygons_from_component_mask(
     min_hole_area_px: int,
 ) -> list[Polygon]:
     """Extrait polygones avec trous (ex. lettres O) d'une composante d'encre."""
+    image_height = float(mask.shape[0])
     contours, hierarchy = cv2.findContours(
         mask, cv2.RETR_CCOMP, _contour_chain_mode(cleanup)
     )
@@ -1892,7 +1909,9 @@ def _polygons_from_component_mask(
 
         try:
             polygons.append(
-                contour_to_polygon_with_holes(contour, hole_contours, cleanup)
+                contour_to_polygon_with_holes(
+                    contour, hole_contours, cleanup, image_height
+                )
             )
         except ValueError:
             continue
@@ -1967,7 +1986,7 @@ def extract_all_drawing_polygons_from_binary(
             binary, min_area_px, border_margin
         )
         if fallback is not None:
-            polygons = [contour_to_polygon(fallback, 0)]
+            polygons = [contour_to_polygon(fallback, 0, float(height))]
 
     polygons = [_filter_tiny_holes(poly) for poly in _merge_nested_polygons(polygons)]
     polygons.sort(key=lambda shape: shape.area, reverse=True)
@@ -2109,15 +2128,20 @@ def _process_contour(contour: np.ndarray, cleanup: int) -> np.ndarray:
     return _smooth_closed_contour(contour, cleanup)
 
 
-def contour_to_polygon(contour: np.ndarray, cleanup: int) -> Polygon:
-    """Convertit un contour OpenCV en Polygon Shapely."""
+def contour_to_polygon(
+    contour: np.ndarray, cleanup: int, image_height: float
+) -> Polygon:
+    """Convertit un contour OpenCV en Polygon Shapely (CMS, Y↑)."""
     processed = _process_contour(contour, cleanup)
     if len(processed) < 3:
         raise ValueError(
             "Contour trop simplifié. Réduisez le lissage ou recadrez plus près du dessin."
         )
 
-    points = [(float(pt[0][0]), float(pt[0][1])) for pt in processed]
+    points = [
+        (float(pt[0][0]), pixel_y_to_cms(float(pt[0][1]), image_height))
+        for pt in processed
+    ]
     polygon = Polygon(points)
     if not polygon.is_valid:
         polygon = _normalize_polygon(polygon.buffer(0))
@@ -2151,15 +2175,17 @@ def contours_to_polygons(
             "Recadrez plus près du dessin ou réduisez le nettoyage."
         )
 
-    return [contour_to_polygon(main, cleanup)]
+    return [contour_to_polygon(main, cleanup, float(height))]
 
 
 def _contour_int32(contour: np.ndarray) -> np.ndarray:
     return contour.reshape(-1, 1, 2).astype(np.int32)
 
 
-def _coords_to_contour(coords) -> np.ndarray:
-    points = [(float(x), float(y)) for x, y in coords]
+def _coords_to_contour(coords, image_height: float) -> np.ndarray:
+    points = [
+        (float(x), cms_y_to_pixel(y, image_height)) for x, y in coords
+    ]
     if len(points) > 1 and points[0] == points[-1]:
         points = points[:-1]
     return np.array(points, dtype=np.int32).reshape(-1, 1, 2)
@@ -2170,7 +2196,7 @@ def render_polygons_on_white(
     width: int,
     polygons: list[Polygon],
 ) -> np.ndarray:
-    """Aperçu de polygones avec trous sur fond clair (palette Cutterlab, BGR)."""
+    """Aperçu de polygones CMS avec trous sur fond clair (palette Cutterlab, BGR)."""
     bg_soft = (234, 239, 243)  # #F3EFEA
     fill_tone = (220, 226, 231)  # #E7E2DC
     stroke = (23, 25, 28)  # #1C1917
@@ -2178,14 +2204,14 @@ def render_polygons_on_white(
     for polygon in polygons:
         if polygon.is_empty:
             continue
-        exterior = _coords_to_contour(polygon.exterior.coords)
+        exterior = _coords_to_contour(polygon.exterior.coords, float(height))
         cv2.drawContours(canvas, [exterior], -1, fill_tone, cv2.FILLED)
         for interior in polygon.interiors:
-            hole = _coords_to_contour(interior.coords)
+            hole = _coords_to_contour(interior.coords, float(height))
             cv2.drawContours(canvas, [hole], -1, bg_soft, cv2.FILLED)
         cv2.drawContours(canvas, [exterior], -1, stroke, 2, cv2.LINE_AA)
         for interior in polygon.interiors:
-            hole = _coords_to_contour(interior.coords)
+            hole = _coords_to_contour(interior.coords, float(height))
             cv2.drawContours(canvas, [hole], -1, stroke, 2, cv2.LINE_AA)
     return canvas
 
@@ -2194,17 +2220,18 @@ def render_polygons_comparison_preview(
     image_bgr: np.ndarray,
     polygons: list[Polygon],
 ) -> np.ndarray:
-    """Superposition atténuée avec polygones (trous visibles)."""
+    """Superposition atténuée avec polygones CMS (trous visibles)."""
     faded = (image_bgr.astype(np.float32) * 0.35 + 200.0).astype(np.uint8)
+    img_h = float(image_bgr.shape[0])
     for polygon in polygons:
         if polygon.is_empty:
             continue
-        exterior = _coords_to_contour(polygon.exterior.coords)
+        exterior = _coords_to_contour(polygon.exterior.coords, img_h)
         cv2.drawContours(
             faded, [exterior], -1, (220, 0, 220), 2, cv2.LINE_AA
         )
         for interior in polygon.interiors:
-            hole = _coords_to_contour(interior.coords)
+            hole = _coords_to_contour(interior.coords, img_h)
             cv2.drawContours(faded, [hole], -1, (220, 0, 220), 2, cv2.LINE_AA)
     return faded
 
@@ -2383,24 +2410,12 @@ def simplify_polygons_for_cutter(
     return prepare_polygons_for_product(polygons, "cutter", cleanup)
 
 
-def _polygon_path_d(polygon: Polygon, minx: float, miny: float) -> str | None:
-    coords = list(polygon.exterior.coords)
-    if len(coords) < 3:
-        return None
-    parts = [
-        "M "
-        + " ".join(f"{x - minx:.3f},{y - miny:.3f}" for x, y in coords)
-        + " Z"
-    ]
-    for interior in polygon.interiors:
-        ring = list(interior.coords)
-        if len(ring) >= 3:
-            parts.append(
-                "M "
-                + " ".join(f"{x - minx:.3f},{y - miny:.3f}" for x, y in ring)
-                + " Z"
-            )
-    return " ".join(parts)
+def _polygon_path_d(
+    polygon: Polygon, minx: float, miny: float, maxy: float
+) -> str | None:
+    from core.orientation_convention import polygon_path_d_cds
+
+    return polygon_path_d_cds(polygon, minx, miny, maxy)
 
 
 def polygons_to_svg(polygons: list[Polygon]) -> str:
@@ -2417,7 +2432,7 @@ def polygons_to_svg(polygons: list[Polygon]) -> str:
     for polygon in polygons:
         if polygon.is_empty:
             continue
-        path_d = _polygon_path_d(polygon, minx, miny)
+        path_d = _polygon_path_d(polygon, minx, miny, maxy)
         if path_d:
             has_holes = len(polygon.interiors) > 0
             fill_rule = ' fill-rule="evenodd"' if has_holes else ""
@@ -2466,6 +2481,7 @@ def vectorize_cropped_image(
             denoise=settings.denoise,
             min_area_px=settings.min_area_px,
             force_invert=settings.invert if settings.invert else None,
+            strict_denoise=settings.strict_denoise,
         )
     else:
         binary = preprocess_image(

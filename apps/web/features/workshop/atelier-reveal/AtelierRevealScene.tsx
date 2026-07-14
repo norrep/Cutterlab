@@ -30,7 +30,7 @@ interface AtelierRevealSceneProps {
   preview?: PreviewAssetView;
   modelVersion: number;
   layoutGeneration?: number;
-  /** false quand Hero est désactivé (production_mesh_static). */
+  /** Synchronise le plateau avec la révélation Hero active. */
   heroRevealEnabled?: boolean;
 }
 
@@ -45,7 +45,7 @@ export function AtelierRevealScene({
   heroRevealEnabled = true,
 }: AtelierRevealSceneProps) {
   const { modelGroupRef } = useViewerStore();
-  const { state: momentState } = useHeroMoment();
+  const { state: momentState, animationMode } = useHeroMoment();
   const previewActivity = usePreviewActivity();
   const previewStale = usePreviewStale();
   const feedbackOpacity = useContextualMeasureOpacity();
@@ -64,8 +64,9 @@ export function AtelierRevealScene({
         momentState.elapsedMs,
         heroRevealEnabled,
         momentState.interactionEnabled,
+        { productionStaticLevitation: animationMode === "production_static" },
       ),
-    [heroRevealEnabled, momentState.elapsedMs, momentState.interactionEnabled],
+    [animationMode, heroRevealEnabled, momentState.elapsedMs, momentState.interactionEnabled],
   );
 
   const layout = useMemo(() => {

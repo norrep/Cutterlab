@@ -70,9 +70,10 @@ export function ProductViewerCanvas({
   const previewActivity = usePreviewActivity();
   const refiningPreview = isRefiningPreviewActivity(previewActivity);
   const showHeroPresentation =
-    heroMoment && !momentState.interactionEnabled && !productionMeshStatic;
+    heroMoment && !momentState.interactionEnabled;
   const showContourLine =
-    !productionMeshStatic && (showHeroPresentation || refiningPreview);
+    showHeroPresentation &&
+    (momentState.showDetectedContour || refiningPreview);
   const detected = preview?.detectedContour;
   const preset = useRenderPreset();
   const tier = useHeroQualityTier();
@@ -118,7 +119,7 @@ export function ProductViewerCanvas({
 
   return (
     <Canvas
-      shadows
+      shadows="percentage"
       dpr={viewportDpr}
       frameloop="always"
       gl={{
@@ -137,7 +138,7 @@ export function ProductViewerCanvas({
       onCreated={({ gl }) => {
         initHeroRectAreaLightUniforms();
         gl.shadowMap.enabled = true;
-        gl.shadowMap.type = THREE.PCFSoftShadowMap;
+        gl.shadowMap.type = THREE.PCFShadowMap;
         gl.setClearColor(preset.canvasClearColor, 0);
         if (useAgxComposer) {
           gl.toneMapping = THREE.AgXToneMapping;
@@ -160,7 +161,7 @@ export function ProductViewerCanvas({
         ) : (
           modelTree
         )}
-        {heroMoment && !productionMeshStatic ? (
+        {heroMoment ? (
           <>
             <HeroInteractionHandoff />
             <HeroMomentRig />
@@ -186,7 +187,7 @@ export function ProductViewerCanvas({
             preview={preview}
             modelVersion={modelVersion}
             layoutGeneration={layoutGeneration}
-            heroRevealEnabled={heroMoment && !productionMeshStatic}
+            heroRevealEnabled={heroMoment}
           />
         ) : null}
         {interactive ? <ModelRotation /> : null}

@@ -7,7 +7,13 @@ interface RangeFieldProps {
   max: number;
   step?: number;
   unit?: string;
+  hideValue?: boolean;
   onChange: (value: number) => void;
+  onAdjustStart?: () => void;
+  onAdjust?: () => void;
+  onAdjustEnd?: () => void;
+  onValueFocusStart?: () => void;
+  onValueFocusEnd?: () => void;
 }
 
 export function RangeField({
@@ -19,24 +25,43 @@ export function RangeField({
   max,
   step = 1,
   unit,
+  hideValue = false,
   onChange,
+  onAdjustStart,
+  onAdjust,
+  onAdjustEnd,
+  onValueFocusStart,
+  onValueFocusEnd,
 }: RangeFieldProps) {
   const display = unit ? `${value} ${unit}` : String(value);
 
   return (
     <div data-component="range-field" className="space-y-2">
-      <div className="flex items-baseline justify-between gap-3">
-        {label ? (
-          <label htmlFor={id} className="text-sm font-medium text-foreground">
-            {label}
-          </label>
-        ) : (
-          <span className="sr-only">{id}</span>
-        )}
-        <span className="ml-auto text-sm font-semibold tabular-nums text-foreground/80">
-          {display}
-        </span>
-      </div>
+      {!hideValue || label ? (
+        <div className="flex items-baseline justify-between gap-3">
+          {label ? (
+            <label htmlFor={id} className="text-sm font-medium text-foreground">
+              {label}
+            </label>
+          ) : (
+            <span className="sr-only">{id}</span>
+          )}
+          {!hideValue ? (
+            <span
+              className="ml-auto text-sm font-semibold tabular-nums text-foreground/80"
+              onMouseEnter={onValueFocusStart}
+              onMouseLeave={onValueFocusEnd}
+              onTouchStart={onValueFocusStart}
+              onTouchEnd={onValueFocusEnd}
+              onTouchCancel={onValueFocusEnd}
+            >
+              {display}
+            </span>
+          ) : null}
+        </div>
+      ) : (
+        <span className="sr-only">{id}</span>
+      )}
       {hint ? (
         <p className="text-xs leading-relaxed text-foreground/55">{hint}</p>
       ) : null}
@@ -47,7 +72,13 @@ export function RangeField({
         max={max}
         step={step}
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onPointerDown={() => onAdjustStart?.()}
+        onPointerUp={() => onAdjustEnd?.()}
+        onPointerCancel={() => onAdjustEnd?.()}
+        onChange={(e) => {
+          onAdjust?.();
+          onChange(Number(e.target.value));
+        }}
         className="h-2 w-full cursor-pointer appearance-none rounded-full bg-border accent-accent-lime"
       />
     </div>

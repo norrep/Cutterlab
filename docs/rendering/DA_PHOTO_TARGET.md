@@ -65,6 +65,13 @@ La lumière **ne cherche plus à éclairer uniformément**. Elle **guide le rega
 - Le regard suit immédiatement cette ligne  
 - Levier code : `cuttingEdge` + `keyDirection` (directionnels fiables)
 
+### Parois verticales lame (niveau 2 — Sprint DA modelé)
+
+- **Grande softbox latérale** (`wallSoftbox`) — glisse sur les faces verticales, dégradé diffus  
+- Pas de rim, pas de highlight — le volume se lit par le gradient, pas par un reflet  
+- **Fill caméra atténué** — évite l'éclairage uniforme frontale qui aplatit les parois  
+- Levier : `lighting/studio-light-config.ts` → `wallSoftbox`, `fillPanel`, pas le matériau
+
 ### Parois intérieures (niveau 3–4)
 
 - **10–15 % moins de lumière** que l'extérieur / le contour  
@@ -78,12 +85,18 @@ La lumière **ne cherche plus à éclairer uniformément**. Elle **guide le rega
 
 ### Ombres (composition)
 
-L'ombre participe à la composition :
+Deux phénomènes distincts — Sprint DA poids au contact :
 
-- Contact **dense** sous le cutter  
-- Trainée **cohérente** (key arrière-droite → avant-gauche)  
-- **Disparition progressive** — jamais un élément graphique  
-- Catcher **circulaire serré** — pas de plan visible
+| Type | Rôle | Levier |
+|------|------|--------|
+| **Contact** (`contact` + `contactFalloff`) | Poids au pied — dense sous les lèvres, ~mm | `contact-shadow-config.ts` |
+| **Portée** (`directional`) | Direction lumière — diffuse, légère, secondaire | idem — `shadowOpacity` bas |
+
+- Contact **noyau** : `far` court, `blur` modéré, opacité légèrement plus haute  
+- Contact **voile** : large, très transparent — évite le flottement sans halo  
+- Portée : **ne pas renforcer** quand on cherche du poids (rester ~0.13 opacity)  
+- Catcher **circulaire serré** — pas de plan visible  
+- Hero reste **lumineux** — pas d'assombrissement global
 
 ## Matière — FIGÉ
 
@@ -98,10 +111,10 @@ L'ombre participe à la composition :
 | **Caméra / cadrage / ancrage contour** | `viewer-config.ts`, `frame-camera.ts`, `presentation_profiles.py` | **Actif** |
 | Direction de lecture (orbit limits) | `viewer-config.ts` → `OrbitController.tsx` | **Actif** |
 | Contraste intérieur / extérieur (plans) | `ao/ao-config.ts` | Actif — pas de lumière |
-| Ombre composition | `contact-shadow/contact-shadow-config.ts` | Figé sauf régression |
+| Ombre contact / portée | `contact-shadow/contact-shadow-config.ts` | **Actif** — contact ≠ portée |
 | Normales crease (lisibilité arêtes) | `mesh/normal-config.ts` | Figé |
 | Post-process (exposure AgX) | `composer/composer-config.ts` | Figé |
-| Rig lumière (intensités) | `lighting/studio-light-config.ts` | **FIGÉ** |
+| Rig lumière (softboxes / directionnels) | `lighting/studio-light-config.ts` | **Actif** — matériau figé |
 | Focal GLB multi-régions | Sprint 4.6 — nœuds `cutting_edge` | Planifié |
 
 ## Capture A/B

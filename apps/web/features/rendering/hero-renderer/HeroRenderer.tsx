@@ -7,11 +7,6 @@ import {
   HERO_ENVIRONMENT_CONFIG,
   type HeroEnvironmentConfig,
 } from "@/features/rendering/hero-renderer/environment/environment-config";
-import { HeroContactShadow } from "@/features/rendering/hero-renderer/contact-shadow/HeroContactShadow";
-import {
-  HERO_CONTACT_SHADOW_CONFIG,
-  type HeroContactShadowConfig,
-} from "@/features/rendering/hero-renderer/contact-shadow/contact-shadow-config";
 import { HeroMeshNormals } from "@/features/rendering/hero-renderer/mesh/HeroMeshNormals";
 import {
   HERO_NORMAL_CONFIG,
@@ -24,11 +19,16 @@ import {
 } from "@/features/rendering/hero-renderer/composer/composer-config";
 import { HERO_AO_CONFIG, type HeroAoConfig } from "@/features/rendering/hero-renderer/ao/ao-config";
 import { LightingRig } from "@/features/product-viewer/rigs/LightingRig";
+import { DirectionalSoftShadow } from "@/features/rendering/hero-renderer/shadow/DirectionalSoftShadow";
+import {
+  HERO_DIRECTIONAL_SHADOW_CONFIG,
+  type HeroDirectionalShadowConfig,
+} from "@/features/rendering/hero-renderer/shadow/directional-shadow-config";
 
 export interface HeroRendererProps {
   children: ReactNode;
   environment?: HeroEnvironmentConfig;
-  contactShadow?: HeroContactShadowConfig;
+  directionalShadow?: HeroDirectionalShadowConfig;
   normals?: HeroNormalConfig;
   composer?: HeroComposerConfig;
   ao?: HeroAoConfig;
@@ -37,12 +37,12 @@ export interface HeroRendererProps {
 
 /**
  * Hero Product Renderer — orchestrateur de rendu produit.
- * Étapes 1–5 : Environment, ombre, normales, AgX composer, N8AO.
+ * Environment, ombre portée, normales, AgX composer, N8AO.
  */
 export function HeroRenderer({
   children,
   environment = HERO_ENVIRONMENT_CONFIG,
-  contactShadow = HERO_CONTACT_SHADOW_CONFIG,
+  directionalShadow = HERO_DIRECTIONAL_SHADOW_CONFIG,
   normals = HERO_NORMAL_CONFIG,
   composer = HERO_COMPOSER_CONFIG,
   ao = HERO_AO_CONFIG,
@@ -64,7 +64,7 @@ export function HeroRenderer({
       )}
       {children}
       <HeroMeshNormals config={normals} modelReady={modelReady} />
-      <HeroContactShadow config={contactShadow} modelReady={modelReady} />
+      <DirectionalSoftShadow config={directionalShadow} modelReady={modelReady} />
       {composer.enabled ? <HeroComposer config={composer} ao={ao} /> : null}
     </>
   );

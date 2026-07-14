@@ -38,6 +38,16 @@ import {
 import { useViewerStore } from "@/features/product-viewer/state/viewer-store";
 import { useProductMaterial } from "@/features/product-viewer/rigs/MaterialRig";
 import { createStaticProductionMaterial, createStandardRawProductionMaterial } from "@/features/product-viewer/materials/create-static-production-material";
+import {
+  resolveDevProductionStaticValidationMode,
+  resolveFunctionalBandEnabledForMode,
+} from "@/features/product-viewer/materials/resolve-production-static-validation-mode";
+import {
+  buildDiagnosticMaskFromInstrumentation,
+  computeProductionStaticBandInstrumentation,
+  synthesizeFunctionalBandDescriptor,
+} from "@/features/product-viewer/model/compute-production-static-band-instrumentation";
+import { publishProductionStaticBandInstrumentation } from "@/features/product-viewer/model/production-static-band-instrumentation-store";
 import { logProductionMeshDebug } from "@/features/product-viewer/model/log-production-mesh-debug";
 
 interface MeshProps {
@@ -154,7 +164,7 @@ function StaticProductionMesh({
   const { extrudeGroupRef } = useViewerStore();
 
   return (
-    <group ref={extrudeGroupRef} name="ProductModelProductionStatic">
+    <group ref={extrudeGroupRef} name="HeroProductRoot">
       <mesh
         geometry={geometry}
         material={material}
@@ -245,48 +255,121 @@ function GlbMesh({ url, onReady }: MeshProps) {
 
   const gltf = useLoader(GLTFLoader, url);
   const atelierMaterial = useProductMaterial();
-  const staticProductionMaterial = useMemo(
-    () => createStaticProductionMaterial(),
-    [],
-  );
   const standardRawMaterial = useMemo(
     () => createStandardRawProductionMaterial(),
     [],
   );
-  const material = productionStatic
-    ? useStandardRawMaterial
-      ? standardRawMaterial
-      : staticProductionMaterial
-    : atelierMaterial;
   const zoneMaterial = useMemo(() => createCuttingZoneMaterial(), []);
   const { extrudeGroupRef, accessoriesGroupRef, productGroupRef } = useViewerStore();
   const plaColor = "#f5f5f0";
   const functionalColor = preview?.functionalBand?.color ?? VIEWER_CUTTING_ZONE_COLOR;
+
+  const validationMode = resolveDevProductionStaticValidationMode(
+    preview?.workshopPreview?.devProductionStaticValidationMode,
+  );
+  const bandEnabledForMode = resolveFunctionalBandEnabledForMode(validationMode);
+  const diagnosticEnabled =
+    process.env.NODE_ENV === "development" &&
+    preview?.workshopPreview?.devFunctionalBandDiagnostic === true;
 
   const productionStaticMesh = useMemo(() => {
     if (!productionStatic) return null;
     perfReporter?.markParseEnd();
     const raw = extractGlbRegionGeometries(gltf.scene);
     if (!raw.product) return null;
+    raw.product.computeBoundingBox();
+    const sourceMinPreviewZ = raw.product.boundingBox?.min.z ?? 0;
     const rawPositions = raw.product.getAttribute("position");
     const rawFaceEstimate = rawPositions
       ? Math.floor(rawPositions.count / 3)
       : undefined;
     const normalized = normalizeProductionMeshForWorkshop(raw.product);
-    logProductionMeshDebug(
-      useStandardRawMaterial ? "standard_raw" : "atelier_static",
-      normalized,
-      material,
-      rawFaceEstimate,
+    return { ...normalized, rawFaceEstimate, sourceMinPreviewZ };
+  }, [gltf.scene, perfReporter, productionStatic]);
+
+  const effectiveFunctionalBandDescriptor = useMemo(() => {
+    if (!bandEnabledForMode) return undefined;
+    if (preview?.functionalBand?.enabled) return preview.functionalBand;
+    return synthesizeFunctionalBandDescriptor(preview?.bounds);
+  }, [bandEnabledForMode, preview?.bounds, preview?.functionalBand]);
+
+  const staticFunctionalBand = useMemo(() => {
+    const descriptor = effectiveFunctionalBandDescriptor;
+    const geometry = productionStaticMesh?.product;
+    if (
+      !descriptor?.enabled ||
+      descriptor.bandBottomPreviewZ == null ||
+      descriptor.bandTopPreviewZ == null ||
+      !productionStaticMesh ||
+      !geometry
+    ) {
+      return undefined;
+    }
+    geometry.computeBoundingBox();
+    const viewerMinY = geometry.boundingBox?.min.y ?? 0;
+    return {
+      functionalBandStart:
+        viewerMinY +
+        (descriptor.bandBottomPreviewZ - productionStaticMesh.sourceMinPreviewZ) *
+          productionStaticMesh.unitsPerMm,
+      functionalBandEnd:
+        viewerMinY +
+        (descriptor.bandTopPreviewZ - productionStaticMesh.sourceMinPreviewZ) *
+          productionStaticMesh.unitsPerMm,
+    };
+  }, [effectiveFunctionalBandDescriptor, productionStaticMesh]);
+
+  const bandInstrumentation = useMemo(() => {
+    if (!staticFunctionalBand || !productionStaticMesh) return null;
+    return computeProductionStaticBandInstrumentation(
+      productionStaticMesh.product,
+      staticFunctionalBand,
+      productionStaticMesh.unitsPerMm,
     );
-    return normalized;
-  }, [
-    gltf.scene,
-    material,
-    perfReporter,
-    productionStatic,
-    useStandardRawMaterial,
-  ]);
+  }, [productionStaticMesh, staticFunctionalBand]);
+
+  const diagnosticRegionMask = useMemo(() => {
+    if (!diagnosticEnabled || !bandInstrumentation) return undefined;
+    return buildDiagnosticMaskFromInstrumentation(bandInstrumentation);
+  }, [bandInstrumentation, diagnosticEnabled]);
+
+  const staticProductionMaterial = useMemo(
+    () =>
+      createStaticProductionMaterial({
+        functionalColor,
+        ...(bandEnabledForMode ? staticFunctionalBand : undefined),
+        diagnosticRegionMask,
+      }),
+    [
+      bandEnabledForMode,
+      diagnosticRegionMask,
+      functionalColor,
+      staticFunctionalBand,
+    ],
+  );
+  const material = productionStatic
+    ? useStandardRawMaterial
+      ? standardRawMaterial
+      : staticProductionMaterial
+    : atelierMaterial;
+
+  useEffect(() => {
+    if (!productionStatic) {
+      publishProductionStaticBandInstrumentation(null);
+      return;
+    }
+    publishProductionStaticBandInstrumentation(bandInstrumentation);
+  }, [bandInstrumentation, productionStatic]);
+
+  useEffect(() => {
+    if (!productionStaticMesh) return;
+    logProductionMeshDebug(
+      validationMode,
+      productionStaticMesh,
+      material,
+      productionStaticMesh.rawFaceEstimate,
+    );
+  }, [material, productionStaticMesh, validationMode]);
 
   const singleProductMesh = useMemo(() => {
     if (productionStatic) return null;

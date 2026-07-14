@@ -30,12 +30,20 @@ function HeroAreaLight({
 }
 
 /**
- * Photo produit DA — N1 cuttingEdge en premier, fill minimal, rim discret.
+ * Photo produit DA — contour de coupe d'abord, modelé diffus des parois via wallSoftbox.
  * docs/rendering/DA_PHOTO_TARGET.md
  */
 export function HeroStudioLighting() {
-  const { ambient, hemisphere, keyDirection, cuttingEdge, fillDirectional, keySoftbox, fillPanel, rim } =
-    HERO_STUDIO_LIGHTING;
+  const {
+    ambient,
+    hemisphere,
+    keyDirection,
+    cuttingEdge,
+    fillDirectional,
+    keySoftbox,
+    wallSoftbox,
+    fillPanel,
+  } = HERO_STUDIO_LIGHTING;
 
   return (
     <>
@@ -51,18 +59,14 @@ export function HeroStudioLighting() {
         intensity={keyDirection.intensity}
         color={keyDirection.color}
       />
+      <HeroAreaLight {...wallSoftbox} />
+      <HeroAreaLight {...keySoftbox} />
       <directionalLight
         position={[...fillDirectional.position]}
         intensity={fillDirectional.intensity}
         color={fillDirectional.color}
       />
-      <HeroAreaLight {...keySoftbox} />
       <HeroAreaLight {...fillPanel} />
-      <directionalLight
-        position={[...rim.position]}
-        intensity={rim.intensity}
-        color={rim.color}
-      />
     </>
   );
 }

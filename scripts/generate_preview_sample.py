@@ -94,8 +94,9 @@ def main() -> int:
     from order_system import generate_preview_tool
     from presets import build_cutter_preset
     from preview_asset import (
-        build_hero_presentation_regions,
+        PREVIEW_GEOMETRY_PIPELINE_VERSION,
         build_preview_asset_from_regions,
+        build_preview_presentation_regions,
         write_preview_asset_files,
     )
     from svg_utils import load_scaled_polygons_from_bytes
@@ -135,18 +136,32 @@ def main() -> int:
             "cutter",
         )
         main = polygons[0]
-        regions = build_hero_presentation_regions(
+        regions = build_preview_presentation_regions(
             summary.mesh,
             main,
             params,
             frame_origin,
+            semantic_regions=summary.info.semantic_regions,
         )
+        import config
+
+        preview_geometry = None
+        if config.PREVIEW_SINGLE_MESH_SOURCE and summary.info.semantic_regions is not None:
+            product_region = regions.get("product")
+            preview_geometry = {
+                "source": "production_mesh",
+                "pipelineVersion": PREVIEW_GEOMETRY_PIPELINE_VERSION,
+                "optimized": False,
+                "faceCount": int(len(product_region.faces)) if product_region is not None else 0,
+            }
         preview_result = build_preview_asset_from_regions(
             regions,
             frame_origin,
             "cutter",
             fixture_id=FIXTURE_ID,
             model_url=WEB_MODEL_URL,
+            preview_geometry=preview_geometry,
+            enforce_face_budget=not config.PREVIEW_SINGLE_MESH_SOURCE,
         )
     except ValueError as error:
         print(f"Echec build_preview_asset : {error}", file=sys.stderr)

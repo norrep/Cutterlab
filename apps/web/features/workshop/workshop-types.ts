@@ -1,5 +1,7 @@
 import type { ToolChoiceId } from "@/features/home/mock-data";
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
+import type { ImportDetectionSnapshot, ImportUxStep } from "@/features/import/import-step-types";
+import type { RasterCropState } from "@/features/workshop/raster-crop-state";
 import type {
   WorkshopCleaningSettings,
   WorkshopImportStatus,
@@ -36,7 +38,16 @@ export interface WorkshopDraft {
   sourcePreviewUrl: string | null;
   cleaning: WorkshopCleaningSettings;
   correctionOpen: boolean;
+  /** @deprecated Remplacé par importStep === "crop". */
   manualCropOpen: boolean;
+  /** Parcours UX Import — crop (raster) ou atelier. */
+  importStep: ImportUxStep;
+  /** Détection auto Smart Import (raster uniquement). */
+  importDetection: ImportDetectionSnapshot | null;
+  /** Recadrage raster — repère image source (pas le viewport). */
+  rasterCrop: RasterCropState | null;
+  /** Recadrage rouvert depuis « Ajuster le dessin ». */
+  cropAdjustOpen: boolean;
   previewRevision: number;
   /** Cache-bust contour SVG sans recharger le GLB. */
   contourRevision: number;
@@ -142,6 +153,10 @@ export function createDefaultWorkshopDraft(): WorkshopDraft {
     cleaning: { ...DEFAULT_WORKSHOP_CLEANING },
     correctionOpen: false,
     manualCropOpen: false,
+    importStep: "atelier",
+    importDetection: null,
+    rasterCrop: null,
+    cropAdjustOpen: false,
     previewRevision: 0,
     contourRevision: 0,
     pipelineStatus: "idle",
@@ -222,15 +237,25 @@ export function formatWorkshopDimensionsLabel(options: {
   workshopSize?: WorkshopSizeInfo | null;
   maxDimensionMm?: number;
   aspectRatio?: number;
+  /** Si true, ignore computedWidthMm du manifest (évite dérive liée au crop). */
+  preferUserMaxDimension?: boolean;
 }): string {
+  const userMax = options.maxDimensionMm;
+  const ratio =
+    options.aspectRatio ??
+    (options.workshopSize?.aspectRatio && options.workshopSize.aspectRatio > 0
+      ? options.workshopSize.aspectRatio
+      : 1);
+
+  if (options.preferUserMaxDimension && userMax != null && userMax > 0) {
+    return formatEstimatedDimensions(userMax, ratio);
+  }
+
   const ws = options.workshopSize;
   if (ws?.computedWidthMm != null && ws?.computedHeightMm != null) {
     return `${Math.round(ws.computedWidthMm)} × ${Math.round(ws.computedHeightMm)} mm environ`;
   }
-  return formatEstimatedDimensions(
-    options.maxDimensionMm ?? 80,
-    options.aspectRatio ?? 1,
-  );
+  return formatEstimatedDimensions(options.maxDimensionMm ?? 80, ratio);
 }
 
 export function formatEstimatedDimensions(

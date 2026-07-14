@@ -1,10 +1,12 @@
 import * as THREE from "three";
+import { updateStaticProductionMaterialUniforms } from "@/features/product-viewer/materials/create-static-production-material";
 
 const CUTTING_MESH_NAMES = [
   "ProductModelCuttingEdge",
   "ProductModelMesh",
   "ProductModelHeroProduct",
   "ProductModelProduct",
+  "ProductModelProductionProduct",
 ];
 const RIB_NAME_PREFIX = "ProductModelRib_";
 
@@ -25,6 +27,7 @@ export function snapHeroMomentRestPose(
 ): void {
   if (modelGroup) {
     modelGroup.position.y = 0;
+    modelGroup.position.z = 0;
     modelGroup.rotation.set(0, 0, 0);
   }
 
@@ -43,11 +46,24 @@ export function snapHeroMomentRestPose(
       cutting.scale.set(1, 1, 1);
       cutting.position.set(0, 0, 0);
       if (singleProduct && cutting.material instanceof THREE.MeshStandardMaterial) {
+        cutting.material.opacity = 1;
+        cutting.material.transparent = false;
+        cutting.material.depthWrite = true;
         const shader = cutting.material.userData.shader as
           | { uniforms: Record<string, { value: number }> }
           | undefined;
         if (shader?.uniforms.uRevealT) shader.uniforms.uRevealT.value = 1;
         if (shader?.uniforms.uFunctionalColorT) shader.uniforms.uFunctionalColorT.value = 1;
+        updateStaticProductionMaterialUniforms(cutting.material, {
+          functionalBandMix: 1,
+        });
+      } else if (cutting.material instanceof THREE.MeshStandardMaterial) {
+        cutting.material.opacity = 1;
+        cutting.material.transparent = false;
+        cutting.material.depthWrite = true;
+        updateStaticProductionMaterialUniforms(cutting.material, {
+          functionalBandMix: 1,
+        });
       }
     }
     extrudeGroup.traverse((child) => {

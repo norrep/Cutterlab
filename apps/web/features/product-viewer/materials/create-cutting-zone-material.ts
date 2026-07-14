@@ -6,10 +6,13 @@ import {
   type HeroPlaMaterialConfig,
 } from "@/features/rendering/hero-renderer/materials/pla-material-config";
 
+/** Glow diffus — couche fonctionnelle seule (PLA blanc = config figée). */
 const CUTTING_ZONE_MATERIAL_CONFIG: HeroPlaMaterialConfig = {
   ...HERO_PLA_MATERIAL_CONFIG,
-  emissiveIntensity: 0.22,
+  emissiveIntensity: 0.28,
 };
+
+const CUTTING_ZONE_EMISSIVE_LIFT = new THREE.Color("#e2f545");
 
 /** Matériau vert Cutterlab — zone de coupe (dernier mm de la lame). */
 export function createCuttingZoneMaterial(): THREE.MeshStandardMaterial {
@@ -17,6 +20,7 @@ export function createCuttingZoneMaterial(): THREE.MeshStandardMaterial {
     VIEWER_CUTTING_ZONE_COLOR,
     CUTTING_ZONE_MATERIAL_CONFIG,
   );
+  material.emissive.lerp(CUTTING_ZONE_EMISSIVE_LIFT, 0.14);
   material.side = THREE.DoubleSide;
   material.polygonOffset = true;
   material.polygonOffsetFactor = -0.75;

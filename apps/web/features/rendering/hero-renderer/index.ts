@@ -8,14 +8,10 @@ export {
 } from "@/features/rendering/hero-renderer/environment/environment-config";
 export { HeroEnvironment } from "@/features/rendering/hero-renderer/environment/HeroEnvironment";
 export {
-  HERO_CONTACT_SHADOW_CONFIG,
-  type HeroContactShadowConfig,
-  type HeroContactLayerConfig,
+  HERO_DIRECTIONAL_SHADOW_CONFIG,
   type HeroDirectionalShadowConfig,
-} from "@/features/rendering/hero-renderer/contact-shadow/contact-shadow-config";
-export { HeroContactShadow } from "@/features/rendering/hero-renderer/contact-shadow/HeroContactShadow";
-export { DirectionalSoftShadow } from "@/features/rendering/hero-renderer/contact-shadow/DirectionalSoftShadow";
-export { ContactShadowLayer } from "@/features/rendering/hero-renderer/contact-shadow/ContactShadowLayer";
+} from "@/features/rendering/hero-renderer/shadow/directional-shadow-config";
+export { DirectionalSoftShadow } from "@/features/rendering/hero-renderer/shadow/DirectionalSoftShadow";
 export {
   HERO_NORMAL_CONFIG,
   type HeroNormalConfig,

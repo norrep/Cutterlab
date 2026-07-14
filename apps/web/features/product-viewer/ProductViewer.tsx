@@ -10,10 +10,12 @@ import type { MaterialProfileId } from "@/features/rendering/hero-renderer/mater
 import { ProductViewerToolbar } from "@/features/product-viewer/toolbar/ProductViewerToolbar";
 import { getRenderPreset, type RenderPresetId } from "@/features/product-viewer/config/render-presets";
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
+import type { DevRevealControl } from "@/features/workshop/hero-moment/preview-v2-reveal-dev-control";
 import { HeroMomentProvider, useHeroMoment } from "@/features/workshop/hero-moment";
 import { HERO_MOMENT_INTERACTION } from "@/features/workshop/hero-moment/hero-moment-config";
 import {
   PreviewAssetProvider,
+  isProductionMeshStaticPipeline,
   isSingleProductShaderPipeline,
 } from "@/features/product-viewer/state/preview-asset-context";
 import { isWorkshopUpdateVisualActivity, usePreviewActivity } from "@/features/workshop/preview-activity";
@@ -63,6 +65,8 @@ export interface ProductViewerProps {
   /** Parenthèse correction — Hero en décor (~25 %). */
   correctionDecor?: boolean;
   onHeroMomentComplete?: () => void;
+  /** Dev V2 — scrub / pause / replay reveal production statique. */
+  devRevealControl?: DevRevealControl;
   className?: string;
 }
 
@@ -79,14 +83,17 @@ function ProductViewerHeroMoment({
   preview,
   workshopOrientation,
   heroReplayKey = 0,
+  devRevealControl,
   onHeroMomentComplete,
   ...props
 }: ProductViewerProps) {
   const [cameraArmed, setCameraArmed] = useState(false);
   const detected = preview?.detectedContour;
-  const animationMode = isSingleProductShaderPipeline(preview)
-    ? "single_product"
-    : "multi_region";
+  const animationMode = isProductionMeshStaticPipeline(preview)
+    ? "production_static"
+    : isSingleProductShaderPipeline(preview)
+      ? "single_product"
+      : "multi_region";
 
   return (
     <PreviewAssetProvider preview={preview}>
@@ -98,6 +105,7 @@ function ProductViewerHeroMoment({
         contourViewBoxHeight={detected?.viewBoxHeight ?? detected?.viewBoxSize ?? 200}
         workshopModelRotateY180={workshopOrientation?.rotateY180 ?? false}
         animationMode={animationMode}
+        devRevealControl={devRevealControl}
         onComplete={onHeroMomentComplete}
       >
         <HeroMomentReplayTrigger replayKey={heroReplayKey} />

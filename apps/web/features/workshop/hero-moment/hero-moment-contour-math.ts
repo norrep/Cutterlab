@@ -8,11 +8,17 @@ export interface ContourProfile {
   height: number;
 }
 
-/** Parse "x,y x,y …" → points SVG normalisés 0–1. */
-export function parseContourSvgPoints(raw: string): THREE.Vector2[] {
+/** Parse "x,y x,y …" → points SVG normalisés 0–1 (viewBox = width × height). */
+export function parseContourSvgPoints(
+  raw: string,
+  viewBoxWidth = 200,
+  viewBoxHeight = 200,
+): THREE.Vector2[] {
+  const w = Math.max(viewBoxWidth, 1);
+  const h = Math.max(viewBoxHeight, 1);
   return raw.split(/\s+/).map((pair) => {
     const [x, y] = pair.split(",").map(Number);
-    return new THREE.Vector2(x / 200, y / 200);
+    return new THREE.Vector2(x / w, y / h);
   });
 }
 
@@ -74,7 +80,11 @@ export function buildSharpClosedCurve(
 }
 
 /** Profil — polygone SVG aligné sur la lame, hauteur depuis le mesh. */
-export function buildContourProfile(mesh: THREE.Mesh): ContourProfile {
+export function buildContourProfile(
+  mesh: THREE.Mesh,
+  contourPointsRaw?: string | null,
+  viewBox?: { width?: number; height?: number },
+): ContourProfile {
   const geometry = mesh.geometry;
   geometry.computeBoundingBox();
   const profileBox =
@@ -83,7 +93,11 @@ export function buildContourProfile(mesh: THREE.Mesh): ContourProfile {
     return { xzRing: [], minY: 0, height: 1 };
   }
 
-  const svgPoints = parseContourSvgPoints(HERO_MOMENT_CONTOUR_POINTS);
+  const pointsSource =
+    contourPointsRaw?.trim() || HERO_MOMENT_CONTOUR_POINTS;
+  const vbW = viewBox?.width ?? inferViewBoxWidth(pointsSource);
+  const vbH = viewBox?.height ?? inferViewBoxHeight(pointsSource);
+  const svgPoints = parseContourSvgPoints(pointsSource, vbW, vbH);
   const xzRing = mapSvgContourToMeshXZ(svgPoints, profileBox);
 
   return {
@@ -91,6 +105,24 @@ export function buildContourProfile(mesh: THREE.Mesh): ContourProfile {
     minY: profileBox.min.y,
     height: Math.max(profileBox.max.y - profileBox.min.y, 0.001),
   };
+}
+
+function inferViewBoxWidth(pointsRaw: string): number {
+  let maxCoord = 0;
+  for (const pair of pointsRaw.split(/\s+/)) {
+    const [x] = pair.split(",").map(Number);
+    if (Number.isFinite(x)) maxCoord = Math.max(maxCoord, x);
+  }
+  return Math.max(maxCoord, 200);
+}
+
+function inferViewBoxHeight(pointsRaw: string): number {
+  let maxCoord = 0;
+  for (const pair of pointsRaw.split(/\s+/)) {
+    const [, y] = pair.split(",").map(Number);
+    if (Number.isFinite(y)) maxCoord = Math.max(maxCoord, y);
+  }
+  return Math.max(maxCoord, 200);
 }
 
 /** Boucle fermée — inclut le segment retour au premier point. */

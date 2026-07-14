@@ -12,6 +12,7 @@ export {
   HERO_MOMENT_HANDLE_ASCENT_START,
   HERO_MOMENT_RIB_ASCENT_START,
   HERO_MOMENT_RIB_STAGGER,
+  HERO_MOMENT_INTERACTION,
   HERO_MOMENT_TIMING,
   easeOutCubic,
   easeInCubic,
@@ -23,4 +24,5 @@ export { computeHeroMomentState } from "./compute-hero-moment-state";
 export { HeroMomentProvider, useHeroMoment } from "./HeroMomentContext";
 export { HeroMomentContourLine } from "./HeroMomentContourLine";
 export { HeroMomentRig } from "./HeroMomentRig";
+export { HeroInteractionHandoff } from "./HeroInteractionHandoff";
 export type { HeroMomentPhase, HeroMomentState } from "./hero-moment-types";

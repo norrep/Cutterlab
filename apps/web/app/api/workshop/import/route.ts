@@ -3,6 +3,10 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import {
+  isRasterImportExtension,
+  persistRasterImportSession,
+} from "@/lib/workshop-import-session";
+import {
   parseCliJsonLine,
   repoRoot,
   runPythonScript,
@@ -82,6 +86,22 @@ export async function POST(request: Request) {
     const sessionId = randomUUID().replace(/-/g, "");
     const outputDir = sessionOutputDir(sessionId);
     await mkdir(outputDir, { recursive: true });
+
+    // Raster — session seule : pas de contour / mesh / GLB avant validation crop.
+    if (isRasterImportExtension(extension)) {
+      const { sourcePreviewUrl } = await persistRasterImportSession({
+        outputDir,
+        fileName: file.name,
+        fileBytes: fileBuffer,
+      });
+      return NextResponse.json({
+        ok: true,
+        sessionId,
+        sourceType: "image",
+        sourcePreviewUrl,
+        warnings: [],
+      });
+    }
 
     const tempDir = path.join(repoRoot(), "data", "temp", "workshop-uploads");
     await mkdir(tempDir, { recursive: true });

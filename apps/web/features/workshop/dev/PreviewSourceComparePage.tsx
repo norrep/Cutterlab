@@ -1,10 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ProductViewer } from "@/features/product-viewer";
 import { ViewerErrorBoundary } from "@/features/product-viewer/ViewerErrorBoundary";
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
 import { VIEWER_SURFACE_GRADIENT } from "@/features/product-viewer/config/viewer-config";
+import { ProductionStaticValidationPanel } from "@/features/workshop/ProductionStaticValidationPanel";
+import {
+  resolveDevProductionStaticValidationMode,
+  resolveFunctionalBandEnabledForMode,
+  resolveHeroMomentEnabledForMode,
+  type DevProductionStaticValidationMode,
+} from "@/features/product-viewer/materials/resolve-production-static-validation-mode";
+import { synthesizeFunctionalBandDescriptor } from "@/features/product-viewer/model/compute-production-static-band-instrumentation";
 import sampleManifest from "@/public/preview/sample-cutter.preview.json";
 import {
   MANUAL_VISUAL_CHECKS,
@@ -17,6 +25,7 @@ type CompareFixtureId =
   | "coeur"
   | "rib-visible"
   | "petit"
+  | "scale-150"
   | "elongated"
   | "complexe";
 type CompareSource = "legacy" | "single_source" | "single_product" | "production_mesh_static";
@@ -91,6 +100,14 @@ const FIXTURES: Record<
     singleGlb: "/preview/dev-compare/petit/single-source-preview.glb",
     productGlb: "/preview/dev-compare/petit/single-product-preview.glb",
     productionStaticGlb: "/preview/dev-production/petit/production.glb",
+  },
+  "scale-150": {
+    label: "étoile 150 mm + nervures",
+    stlUrl: "/preview/dev-production/scale-150/production.stl",
+    legacyGlb: "/preview/dev-compare/scale-150/legacy-preview.glb",
+    singleGlb: "/preview/dev-compare/scale-150/single-source-preview.glb",
+    productGlb: "/preview/dev-compare/scale-150/single-product-preview.glb",
+    productionStaticGlb: "/preview/dev-production/scale-150/production.glb",
   },
   elongated: {
     label: "forme allongée (90 mm)",
@@ -189,11 +206,46 @@ export function PreviewSourceComparePage() {
   const [revision, setRevision] = useState(1);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(true);
+  const [validationMode, setValidationMode] =
+    useState<DevProductionStaticValidationMode>("production_static_reference");
+  const [diagnosticEnabled, setDiagnosticEnabled] = useState(false);
+  const [validationReplayKey, setValidationReplayKey] = useState(0);
 
-  const preview = useMemo(
-    () => buildPreviewManifest(fixtureId, source, revision, devRenderMode),
-    [fixtureId, source, revision, devRenderMode],
+  const resolvedValidationMode = resolveDevProductionStaticValidationMode(validationMode);
+
+  const handleValidationModeChange = useCallback(
+    (mode: DevProductionStaticValidationMode) => {
+      setValidationMode(mode);
+      if (resolveHeroMomentEnabledForMode(mode)) {
+        setValidationReplayKey((key) => key + 1);
+        setRevision((r) => r + 1);
+      }
+    },
+    [],
   );
+
+  const preview = useMemo(() => {
+    const base = buildPreviewManifest(fixtureId, source, revision, devRenderMode);
+    if (source !== "production_mesh_static") return base;
+    return {
+      ...base,
+      functionalBand: resolveFunctionalBandEnabledForMode(resolvedValidationMode)
+        ? (base.functionalBand ?? synthesizeFunctionalBandDescriptor(base.bounds))
+        : undefined,
+      workshopPreview: {
+        ...base.workshopPreview,
+        devProductionStaticValidationMode: resolvedValidationMode,
+        devFunctionalBandDiagnostic: diagnosticEnabled,
+      },
+    };
+  }, [
+    devRenderMode,
+    diagnosticEnabled,
+    fixtureId,
+    resolvedValidationMode,
+    revision,
+    source,
+  ]);
 
   const paths = FIXTURES[fixtureId];
   const manualStatus = preview.manualVisualValidation?.status ?? "n/a";
@@ -445,11 +497,15 @@ export function PreviewSourceComparePage() {
           }
         >
           <ProductViewer
-            key={`${fixtureId}-${source}-${devRenderMode}-${revision}`}
+            key={`${fixtureId}-${source}-${devRenderMode}-${revision}-${resolvedValidationMode}`}
             preview={preview}
             modelRevision={revision}
-            heroMoment={source !== "production_mesh_static"}
-            heroReplayKey={revision}
+            heroMoment={
+              source === "production_mesh_static"
+                ? resolveHeroMomentEnabledForMode(resolvedValidationMode)
+                : source !== "production_mesh_static"
+            }
+            heroReplayKey={revision + validationReplayKey}
             workshopOrientation={
               source === "production_mesh_static"
                 ? { rotateY180: true, rotateZ180: false }
@@ -458,6 +514,14 @@ export function PreviewSourceComparePage() {
             className="h-full min-h-[70vh]"
           />
         </ViewerErrorBoundary>
+        {source === "production_mesh_static" ? (
+          <ProductionStaticValidationPanel
+            validationMode={resolvedValidationMode}
+            diagnosticEnabled={diagnosticEnabled}
+            onValidationModeChange={handleValidationModeChange}
+            onDiagnosticChange={setDiagnosticEnabled}
+          />
+        ) : null}
       </div>
     </div>
   );

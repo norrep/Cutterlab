@@ -1,4 +1,7 @@
-export type HeroAnimationMode = "multi_region" | "single_product";
+export type HeroAnimationMode =
+  | "multi_region"
+  | "single_product"
+  | "production_static";
 
 export type HeroMomentPhase =
   | "idle"
@@ -32,11 +35,19 @@ export interface HeroMomentState {
   revealT: number;
   /** 0→1 — apparition couleur fonctionnelle shader */
   functionalColorT: number;
+  /** 0→1 — présentation statique (production_static). */
+  presentationT: number;
   interactionEnabled: boolean;
   extrudeT: number;
   liftY: number;
+  /** Décalage Z lévitation (production_static). */
+  liftZ: number;
   /** Inclinaison envol — pitch (X), yaw (Y), roll (Z), radians. */
   flightRotationX: number;
   flightRotationY: number;
   flightRotationZ: number;
+  /** Instrumentation legacy — toujours 1 en `production_static` (V2.2). */
+  extrudeScaleX: number;
+  extrudeScaleY: number;
+  extrudeScaleZ: number;
 }

@@ -27,8 +27,7 @@ function isHeroAoCaptureDisabled(): boolean {
 }
 
 /**
- * EffectComposer — N8AO → FXAA (desktop) → AgX OutputPass (dernier).
- * OutputPass doit rester en fin de chaîne (color management Three.js r185).
+ * EffectComposer — N8AO → FXAA → AgX OutputPass.
  */
 export function HeroComposer({ config, ao }: HeroComposerProps) {
   const { gl, scene, camera, size } = useThree();

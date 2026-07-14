@@ -125,4 +125,5 @@ Audit : `scripts/audit_manifold_trimesh_origin.py` · rapport local `tmp/manifol
 | B4+ | Overlap poignée 0, confort, etc. | Planifié |
 
 → Détail restauration : [MESH-BASELINE-RESTORATION.md](./single-mesh-source-validation/MESH-BASELINE-RESTORATION.md)  
-→ Preview production : [PRODUCTION-PREVIEW-BASELINE.md](./PRODUCTION-PREVIEW-BASELINE.md)
+→ Preview production : [PRODUCTION-PREVIEW-BASELINE.md](./PRODUCTION-PREVIEW-BASELINE.md)  
+→ Intégration Atelier : [PRODUCTION-MESH-WORKSHOP-INTEGRATION.md](./PRODUCTION-MESH-WORKSHOP-INTEGRATION.md)

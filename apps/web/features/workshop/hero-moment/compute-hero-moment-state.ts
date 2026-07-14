@@ -13,6 +13,10 @@ import {
   HERO_MOMENT_ROTATION_GESTURE_START,
   HERO_MOMENT_TIMING,
 } from "@/features/workshop/hero-moment/hero-moment-config";
+import {
+  computeProductionStaticLevitationState,
+  productionStaticIdleWaiting,
+} from "@/features/workshop/hero-moment/compute-production-static-levitation-state";
 import type { HeroAnimationMode, HeroMomentPhase, HeroMomentState } from "@/features/workshop/hero-moment/hero-moment-types";
 
 const T = HERO_MOMENT_TIMING;
@@ -168,12 +172,17 @@ const idleEnabled: HeroMomentState = {
   ribTraceT: 1,
   revealT: 1,
   functionalColorT: 1,
+  presentationT: 0,
   interactionEnabled: true,
   extrudeT: 1,
   liftY: 0,
+  liftZ: 0,
   flightRotationX: 0,
   flightRotationY: 0,
   flightRotationZ: 0,
+  extrudeScaleX: 1,
+  extrudeScaleY: 1,
+  extrudeScaleZ: 1,
 };
 
 const idleWaiting: HeroMomentState = {
@@ -183,7 +192,11 @@ const idleWaiting: HeroMomentState = {
   ribTraceT: 0,
   revealT: 0,
   functionalColorT: 0,
+  presentationT: 0,
   extrudeT: 0,
+  extrudeScaleX: 1,
+  extrudeScaleY: 1,
+  extrudeScaleZ: 1,
 };
 
 /** État dérivé — contour détecté d'abord, montée unifiée, chute lourde. */
@@ -192,9 +205,21 @@ export function computeHeroMomentState(
   enabled: boolean,
   active: boolean,
   animationMode: HeroAnimationMode = "multi_region",
+  options?: { reducedMotion?: boolean; workshopRotateY180?: boolean },
 ): HeroMomentState {
   if (!enabled) return idleEnabled;
-  if (!active || elapsedMs < 0) return idleWaiting;
+  if (!active || elapsedMs < 0) {
+    if (animationMode === "production_static") return productionStaticIdleWaiting;
+    return idleWaiting;
+  }
+
+  if (animationMode === "production_static") {
+    return computeProductionStaticLevitationState(
+      elapsedMs,
+      options?.reducedMotion ?? false,
+      { workshopRotateY180: options?.workshopRotateY180 ?? false },
+    );
+  }
 
   const t = Math.min(elapsedMs, T.endPause);
   const phase = phaseAt(t);
@@ -310,10 +335,15 @@ export function computeHeroMomentState(
     ribTraceT,
     revealT,
     functionalColorT,
+    presentationT: 0,
     interactionEnabled,
     extrudeT: animationMode === "single_product" ? revealT : extrudeT,
     liftY,
+    liftZ: 0,
     ...flightRotation,
+    extrudeScaleX: 1,
+    extrudeScaleY: 1,
+    extrudeScaleZ: 1,
   };
 }
 

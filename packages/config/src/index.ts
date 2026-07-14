@@ -14,7 +14,7 @@ export const ROUTES = {
 } as const;
 
 export const WORKSHOP_SIZE_CM = {
-  min: 6,
-  max: 15,
+  min: 1,
+  max: 25,
   default: 8,
 } as const;

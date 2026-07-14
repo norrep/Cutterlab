@@ -16,7 +16,7 @@ export function HeroEnvironment({ config }: HeroEnvironmentProps) {
 
   return (
     <Environment
-      preset={config.preset}
+      files={config.hdriFile}
       environmentIntensity={config.environmentIntensity}
       resolution={config.resolution}
       background={false}

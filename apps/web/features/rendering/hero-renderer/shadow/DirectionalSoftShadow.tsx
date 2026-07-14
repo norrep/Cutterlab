@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { Mesh } from "three";
 import { ShadowMaterial } from "three";
-import type { HeroDirectionalShadowConfig } from "@/features/rendering/hero-renderer/contact-shadow/contact-shadow-config";
+import type { HeroDirectionalShadowConfig } from "@/features/rendering/hero-renderer/shadow/directional-shadow-config";
 
 interface DirectionalSoftShadowProps {
   config: HeroDirectionalShadowConfig;
@@ -11,8 +11,7 @@ interface DirectionalSoftShadowProps {
 }
 
 /**
- * Ombre directionnelle — catcher circulaire serré sous le modèle (pas de plan carré visible).
- * Lumière shadow-only : intensity minimale, pas d'éclairage parasite.
+ * Ombre portée directionnelle — catcher circulaire sous le modèle.
  */
 export function DirectionalSoftShadow({ config, modelReady }: DirectionalSoftShadowProps) {
   const catcherRef = useRef<Mesh>(null);

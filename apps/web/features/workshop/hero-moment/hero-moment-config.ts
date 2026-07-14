@@ -19,6 +19,12 @@ export const HERO_MOMENT_TIMING = {
   endPause: 3260,
 } as const;
 
+/** Révélation monobloc — voir production-static-levitation-config.ts (V2.1). */
+export {
+  PRODUCTION_STATIC_LEVITATION,
+  PRODUCTION_STATIC_REVEAL,
+} from "@/features/workshop/hero-moment/production-static-levitation-config";
+
 /**
  * Contour détecté et simplifié par Cutterlab — seule source 2D du Hero Moment.
  * (Fixtures atelier : test-star.svg)
@@ -51,7 +57,6 @@ export const HERO_MOMENT_ROTATION_GESTURE_START = 0.32;
 export const HERO_MOMENT_FLIGHT_ROTATION = {
   pitchPeakDeg: 11,
   yawPeakDeg: 13,
-  dropPitchForwardDeg: -5,
 } as const;
 
 /**
@@ -72,6 +77,12 @@ export const HERO_MOMENT_RIB_ASCENT_START = 0.52;
 
 /** Décalage entre renforts (fraction du ease global). */
 export const HERO_MOMENT_RIB_STAGGER = 0.22;
+
+/** Sprint 4C.3 — révélation toolbar post-animation. */
+export const HERO_MOMENT_INTERACTION = {
+  toolbarRevealDelayMs: 160,
+  toolbarRevealDurationMs: 420,
+} as const;
 
 /** Vert Cutterlab — alias viewer (`--cl-accent-lime`). */
 export const HERO_MOMENT_CUTTERLAB_LIME = VIEWER_CUTTING_ZONE_COLOR;

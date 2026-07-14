@@ -52,3 +52,19 @@ body {
   color: var(--cl-foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+
+@keyframes workshop-contour-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.68;
+    filter: brightness(1.14);
+  }
+}
+
+.workshop-contour-pulse {
+  animation: workshop-contour-pulse 1.35s ease-in-out infinite;
+}

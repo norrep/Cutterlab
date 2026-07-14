@@ -97,13 +97,12 @@ export function DialogueSpace({ workshop }: DialogueSpaceProps) {
   );
 
   const toolDimensionsLabel = useMemo(() => {
-    const preview = draft.preview ?? draft.lastValidPreview;
     return formatWorkshopDimensionsLabel({
-      workshopSize: preview?.workshopSize,
       maxDimensionMm,
       aspectRatio,
+      preferUserMaxDimension: true,
     });
-  }, [aspectRatio, draft.lastValidPreview, draft.preview, maxDimensionMm]);
+  }, [aspectRatio, maxDimensionMm]);
 
   return (
     <SurfaceCard

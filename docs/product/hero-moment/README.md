@@ -43,6 +43,10 @@ cd apps/web && npm run capture:hero-moment-storyboard
 
 ## Statut
 
-**Animation 4C.1 implémentée** — voir journal technique [`PREVIEW_HERO_JOURNAL.md`](PREVIEW_HERO_JOURNAL.md).
+**Sprint 4C clôturé** — storyboard narratif legacy multi-régions.
 
-Storyboard narratif (12 frames fixes) : [`SPRINT_4B_HERO_MOMENT.md`](../SPRINT_4B_HERO_MOMENT.md)
+**Preview V2.2 (production mesh) :** [PREVIEW-README.md](../PREVIEW-README.md) · Product Presentation Arc.
+
+Journal technique legacy : [`PREVIEW_HERO_JOURNAL.md`](PREVIEW_HERO_JOURNAL.md) — ne pas utiliser pour `production_mesh_static`.
+
+Storyboard : [`SPRINT_4B_HERO_MOMENT.md`](../SPRINT_4B_HERO_MOMENT.md)

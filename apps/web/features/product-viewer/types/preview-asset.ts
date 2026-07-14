@@ -114,6 +114,13 @@ export interface PreviewAssetView {
       | "hero_current";
     /** Dev-only — parité matériau production_mesh_static dans /workshop */
     devProductionMaterialMode?: "atelier_static" | "standard_raw";
+    /** Dev-only — gate validation V2 (référence / bande / reveal). */
+    devProductionStaticValidationMode?:
+      | "production_static_reference"
+      | "functional_band_only"
+      | "functional_band_and_reveal";
+    /** Dev-only — masque diagnostic lame / poignée / nervures. */
+    devFunctionalBandDiagnostic?: boolean;
   };
   /** Sprint 6.5.2 — taille max & dimensions calculées. */
   workshopSize?: WorkshopSizeInfo;

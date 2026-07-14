@@ -127,28 +127,31 @@ def count_shapes_in_svg_bytes(svg_bytes: bytes, samples: int = 150) -> int:
 
 def load_scaled_polygons_from_bytes(
     svg_bytes: bytes,
-    width_mm: float,
+    max_dimension_mm: float,
     product_type: str,
     samples: int = 150,
 ) -> list:
-    """Polygones SVG mis à l'échelle comme pour la génération STL."""
+    """Polygones SVG mis à l'échelle (plus grande dimension = max_dimension_mm)."""
     from shapely.affinity import scale as scale_shape
 
     path = _svg_bytes_to_temp_path(svg_bytes)
     try:
         polygons = load_all_closed_polygons(path, samples, min_area=0.01)
         if product_type == "cutter":
-            from cutter_engine import CutterParams, cutting_width, load_polygons
+            from cutter_engine import CutterParams, bounding_cutting_dimensions, load_polygons
+            from core.workshop_size import scale_factor_for_max_dimension
 
             params = CutterParams(samples=samples)
             main, _ = load_polygons(path, params)
-            factor = width_mm / cutting_width(main)
+            width, height = bounding_cutting_dimensions(main)
+            factor = scale_factor_for_max_dimension(width, height, max_dimension_mm)
             origin = (main.centroid.x, main.centroid.y)
             return [scale_shape(p, factor, factor, origin=origin) for p in polygons]
 
-        from stamp_engine import scale_svg_to_target_width
+        from stamp_engine import imprint_dimensions, scale_svg_to_max_dimension
 
-        return scale_svg_to_target_width(polygons, width_mm)[0]
+        scaled, _ = scale_svg_to_max_dimension(polygons, max_dimension_mm)
+        return scaled
     finally:
         if os.path.exists(path):
             os.remove(path)

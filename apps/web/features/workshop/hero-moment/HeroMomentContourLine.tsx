@@ -32,6 +32,7 @@ const CUTTING_MESH_NAMES = [
   "ProductModelMesh",
   "ProductModelHeroProduct",
   "ProductModelProduct",
+  "ProductModelProductionProduct",
 ];
 const REFINING_CONTOUR_OPACITY = 0.88;
 const REFINING_PULSE_HZ = 0.7;
