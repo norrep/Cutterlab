@@ -1,0 +1,315 @@
+# Catégories et sujets maîtres du benchmark CBG
+# ~50 sujets × ~10 variantes = ~500 fixtures synthetic
+
+categories:
+  simple_shapes:
+    name: Simple Shapes
+    description: Formes géométriques élémentaires — baseline moteur
+    target_subjects: 3
+    average_difficulty: 1.2
+    template: default
+    subjects:
+      - id: circle
+        label: Circle
+        prompt_subject: a perfect circle drawn with compass-like precision
+      - id: square
+        label: Square
+        prompt_subject: a perfect square with four equal sides
+      - id: star
+        label: Five-point star
+        prompt_subject: a five-point star with sharp tips
+
+  botanical:
+    name: Botanical
+    description: Feuilles, fleurs, plantes — cas fréquents Atelier
+    target_subjects: 6
+    average_difficulty: 2.5
+    template: botanical
+    subjects:
+      - id: oak_leaf
+        label: Oak leaf
+        prompt_subject: a single oak leaf with lobes and a central vein
+      - id: monstera
+        label: Monstera leaf
+        prompt_subject: a monstera leaf with characteristic splits and holes
+      - id: fern
+        label: Fern frond
+        prompt_subject: a fern frond with delicate side leaflets
+      - id: tulip
+        label: Tulip
+        prompt_subject: a tulip flower with stem and two leaves
+      - id: daisy
+        label: Daisy
+        prompt_subject: a daisy flower with a round center and petals
+      - id: cactus
+        label: Cactus
+        prompt_subject: a simple saguaro cactus silhouette
+
+  animals:
+    name: Animals
+    description: Silhouettes animales — détails internes variables
+    target_subjects: 6
+    average_difficulty: 2.8
+    template: default
+    subjects:
+      - id: cat
+        label: Cat
+        prompt_subject: a cat sitting in profile with tail curved
+      - id: dog
+        label: Dog
+        prompt_subject: a dog standing in side view
+      - id: fox
+        label: Fox
+        prompt_subject: a fox with bushy tail and pointed ears
+      - id: fish
+        label: Fish
+        prompt_subject: a simple fish with fins and scales suggested by lines
+      - id: owl
+        label: Owl
+        prompt_subject: an owl with large round eyes and feather texture
+      - id: butterfly
+        label: Butterfly
+        prompt_subject: a butterfly with symmetrical wings and antennae
+
+  children:
+    name: Children Drawings
+    description: Dessins naïfs typiques — traits irréguliers
+    target_subjects: 6
+    average_difficulty: 2.0
+    template: children
+    subjects:
+      - id: house
+        label: House
+        prompt_subject: a childlike house with roof, door and two windows
+      - id: sun
+        label: Sun
+        prompt_subject: a smiling sun with rays around it
+      - id: tree
+        label: Tree
+        prompt_subject: a simple tree with round foliage and trunk
+      - id: rocket
+        label: Rocket
+        prompt_subject: a cartoon rocket with fins and porthole
+      - id: cloud
+        label: Cloud
+        prompt_subject: a fluffy cloud with rounded bumps
+      - id: flower
+        label: Flower
+        prompt_subject: a simple flower with five petals and stem
+
+  logos:
+    name: Logos
+    description: Marques stylisées — contours nets, peu de détails
+    target_subjects: 2
+    average_difficulty: 2.0
+    template: logo
+    subjects:
+      - id: wordmark_circle
+        label: Wordmark in circle
+        prompt_subject: a circular logo badge with abstract letter shapes inside
+      - id: abstract_mark
+        label: Abstract mark
+        prompt_subject: an abstract geometric logo mark with three connected shapes
+
+  icons:
+    name: Icons
+    description: Pictogrammes UI — traits uniformes
+    target_subjects: 2
+    average_difficulty: 1.8
+    template: logo
+    subjects:
+      - id: heart_icon
+        label: Heart icon
+        prompt_subject: a heart icon with smooth curves
+      - id: gear_icon
+        label: Gear icon
+        prompt_subject: a gear cog icon with eight teeth
+
+  illustrations:
+    name: Illustrations
+    description: Dessins illustratifs — composition plus riche
+    target_subjects: 2
+    average_difficulty: 3.5
+    template: illustration
+    subjects:
+      - id: mountain_scene
+        label: Mountain scene
+        prompt_subject: a mountain landscape with sun, peaks and a pine tree
+      - id: sailboat
+        label: Sailboat
+        prompt_subject: a sailboat on waves with a flag on the mast
+
+  mandalas:
+    name: Mandalas
+    description: Motifs circulaires denses — stress test détails
+    target_subjects: 2
+    average_difficulty: 4.5
+    template: mandala
+    subjects:
+      - id: simple_mandala
+        label: Simple mandala
+        prompt_subject: a circular mandala with six symmetrical petals
+      - id: dense_mandala
+        label: Dense mandala
+        prompt_subject: a highly detailed mandala with many concentric layers
+
+  patterns:
+    name: Patterns
+    description: Motifs répétitifs — risque confusion bruit/détail
+    target_subjects: 2
+    average_difficulty: 3.0
+    template: pattern
+    subjects:
+      - id: chevron
+        label: Chevron pattern
+        prompt_subject: a zigzag chevron pattern filling the page
+      - id: dots_grid
+        label: Dot grid
+        prompt_subject: a regular grid of hand-drawn dots
+
+  calligraphy:
+    name: Calligraphy
+    description: Traits calligraphiques — courbes ouvertes
+    target_subjects: 2
+    average_difficulty: 3.2
+    template: calligraphy
+    subjects:
+      - id: letter_a
+        label: Letter A
+        prompt_subject: an ornate capital letter A in calligraphic style
+      - id: flourish
+        label: Flourish
+        prompt_subject: a decorative calligraphic flourish with swirls
+
+  symbols:
+    name: Symbols
+    description: Symboles culturels et techniques
+    target_subjects: 2
+    average_difficulty: 2.2
+    template: default
+    subjects:
+      - id: peace_sign
+        label: Peace sign
+        prompt_subject: a peace symbol inside a circle
+      - id: infinity
+        label: Infinity
+        prompt_subject: an infinity symbol with smooth loops
+
+  objects:
+    name: Everyday Objects
+    description: Objets du quotidien — formes reconnaissables
+    target_subjects: 3
+    average_difficulty: 2.5
+    template: default
+    subjects:
+      - id: coffee_cup
+        label: Coffee cup
+        prompt_subject: a coffee mug with handle seen from the side
+      - id: scissors
+        label: Scissors
+        prompt_subject: a pair of open scissors
+      - id: key
+        label: Key
+        prompt_subject: an old-fashioned key with ornate bow
+
+  architecture:
+    name: Architecture
+    description: Bâtiments et structures — lignes droites et perspective
+    target_subjects: 2
+    average_difficulty: 3.0
+    template: default
+    subjects:
+      - id: house_front
+        label: House front
+        prompt_subject: a house front facade with door, windows and chimney
+      - id: bridge
+        label: Bridge
+        prompt_subject: an arched bridge over water
+
+  food:
+    name: Food
+    description: Aliments stylisés
+    target_subjects: 2
+    average_difficulty: 2.3
+    template: default
+    subjects:
+      - id: apple
+        label: Apple
+        prompt_subject: an apple with leaf and stem
+      - id: pizza_slice
+        label: Pizza slice
+        prompt_subject: a triangular pizza slice with toppings indicated
+
+  people:
+    name: People
+    description: Silhouettes humaines — proportions variables
+    target_subjects: 2
+    average_difficulty: 3.0
+    template: default
+    subjects:
+      - id: stick_figure
+        label: Stick figure
+        prompt_subject: a stick figure person with arms raised
+      - id: profile_face
+        label: Profile face
+        prompt_subject: a human face in profile with hair and ear
+
+  nature:
+    name: Nature Scenes
+    description: Éléments naturels composés
+    target_subjects: 2
+    average_difficulty: 2.8
+    template: illustration
+    subjects:
+      - id: wave
+        label: Ocean wave
+        prompt_subject: a curling ocean wave with foam
+      - id: mushroom
+        label: Mushroom
+        prompt_subject: a toadstool mushroom with spots on the cap
+
+  textures:
+    name: Textures
+    description: Surfaces texturées — bruit vs intention
+    target_subjects: 1
+    average_difficulty: 3.5
+    template: pattern
+    subjects:
+      - id: wood_grain
+        label: Wood grain
+        prompt_subject: parallel wood grain lines with knots
+
+  svg:
+    name: SVG Sources
+    description: Métadonnées pour sources vectorielles — pas de prompt image
+    target_subjects: 2
+    average_difficulty: 1.5
+    template: svg
+    source_type: svg
+    subjects:
+      - id: vector_star
+        label: Vector star
+        prompt_subject: clean SVG five-point star path
+      - id: vector_leaf
+        label: Vector leaf
+        prompt_subject: clean SVG bezier leaf outline
+
+  photos:
+    name: Photo References
+    description: Métadonnées pour photos réelles simulées par prompt
+    target_subjects: 1
+    average_difficulty: 2.5
+    template: photo
+    subjects:
+      - id: sketchbook_page
+        label: Sketchbook page
+        prompt_subject: a hand-drawn sketch on a sketchbook page
+
+  failure_cases:
+    name: Failure Cases
+    description: Cas conçus pour stresser le moteur — générés dans fixtures/failure_cases/
+    target_subjects: 0
+    average_difficulty: 4.5
+    template: failure
+    generate_in: failure_cases
+    subjects: []

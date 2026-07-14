@@ -23,7 +23,9 @@ import trimesh
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-OUT = ROOT / "tmp" / "manifold-trimesh-audit"
+from core.artifacts_paths import artifacts_subdir
+
+OUT = artifacts_subdir("manifold-trimesh-audit")
 AREA_TOLS = [1e-12, 1e-10, 1e-8, 1e-6]
 
 

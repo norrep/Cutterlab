@@ -1,0 +1,218 @@
+# Scénarios failure_cases — conçus pour casser le moteur volontairement
+# Générés dans fixtures/failure_cases/
+
+scenarios:
+  - id: fail_multiple_drawings
+    label: Multiple separate drawings
+    subject: multiple_sketches
+    profile: dual_drawing_page
+    prompt_subject: three unrelated doodles scattered on the page — a star, a smiley face, and a house
+    difficulty_override: 4
+
+  - id: fail_folded_paper
+    label: Folded paper
+    subject: folded_sheet
+    profile: phone_daylight
+    prompt_subject: a single flower drawing on paper folded in half with a visible crease line through the drawing
+    difficulty_override: 5
+
+  - id: fail_wrinkled_paper
+    label: Heavily wrinkled paper
+    subject: wrinkled_sheet
+    profile: wrinkled_perspective
+    prompt_subject: a cat drawing on heavily crumpled paper with deep wrinkles crossing the outline
+    difficulty_override: 5
+
+  - id: fail_blurry_photo
+    label: Blurry out-of-focus photo
+    subject: blurry_drawing
+    profile: phone_daylight
+    prompt_subject: a hand-drawn sun slightly out of focus, motion blur on edges
+    difficulty_override: 4
+
+  - id: fail_blue_pen
+    label: Blue pen low contrast
+    subject: blue_fish
+    profile: blue_pen_shadow
+    prompt_subject: a fish drawn in light blue pen on white paper, very faint lines
+    difficulty_override: 3
+
+  - id: fail_heavy_shadow
+    label: Heavy cast shadow
+    subject: shadow_owl
+    profile: blue_pen_shadow
+    lighting_override: shadow_left
+    prompt_subject: an owl drawing with a dark shadow covering the left wing completely
+    difficulty_override: 4
+
+  - id: fail_tilted_photo
+    label: Strongly tilted photo
+    subject: tilted_tree
+    profile: wrinkled_perspective
+    capture_override: perspective_30
+    prompt_subject: a tree drawing photographed at a steep angle, page rotated 25 degrees
+    difficulty_override: 4
+
+  - id: fail_visible_fingers
+    label: Fingers holding paper
+    subject: fingers_holding
+    profile: phone_daylight
+    prompt_subject: a star drawing on paper held by visible fingers at the bottom edge of the frame
+    difficulty_override: 5
+
+  - id: fail_cropped_corner
+    label: Corner of page cut off
+    subject: cut_corner
+    profile: baseline_perfect
+    prompt_subject: a butterfly drawing where the top-left corner of the paper is cut off, clipping one wing tip
+    difficulty_override: 4
+
+  - id: fail_very_open_contour
+    label: Very open contour
+    subject: open_horse
+    profile: open_contour_gap
+    prompt_subject: a horse outline with a large gap between head and body, clearly not closed
+    difficulty_override: 4
+
+  - id: fail_tiny_drawing
+    label: Tiny drawing large margins
+    subject: tiny_star
+    profile: baseline_perfect
+    prompt_subject: a minuscule star drawing occupying less than 5 percent of the page center
+    difficulty_override: 4
+
+  - id: fail_dense_mandala
+    label: Extremely dense mandala
+    subject: hyper_mandala
+    profile: thin_line_botanical
+    prompt_subject: an extremely dense mandala with hundreds of thin concentric lines filling the entire page
+    difficulty_override: 5
+
+  - id: fail_grid_only_noise
+    label: Graph paper grid dominant
+    subject: grid_trap
+    profile: graph_paper_clean
+    prompt_subject: a faint pencil circle barely visible on strong graph paper grid lines
+    difficulty_override: 5
+
+  - id: fail_duplicate_mirror
+    label: Mirror duplicate drawings
+    subject: mirror_pair
+    profile: dual_drawing_page
+    prompt_subject: two identical cat drawings mirrored left and right on the same page
+    difficulty_override: 4
+
+  - id: fail_eraser_marks
+    label: Eraser marks and smudges
+    subject: smudged_house
+    profile: pencil_sketch
+    prompt_subject: a house drawing with heavy eraser marks, smudges and ghost lines from previous attempts
+    difficulty_override: 4
+
+  - id: fail_water_stain
+    label: Water stain on paper
+    subject: stained_leaf
+    profile: phone_daylight
+    prompt_subject: a leaf drawing on paper with a large brown water stain overlapping the bottom half
+    difficulty_override: 4
+
+  - id: fail_double_exposure
+    label: Two drawings superimposed
+    subject: overlay_sketch
+    profile: low_contrast_faded
+    prompt_subject: two overlapping drawings on the same spot — a circle drawn over a square, lines intersecting
+    difficulty_override: 5
+
+  - id: fail_screen_photo
+    label: Photo of screen moiré
+    subject: screen_moire
+    profile: phone_daylight
+    prompt_subject: a photograph of a drawing displayed on a laptop screen with visible moiré pattern
+    difficulty_override: 4
+
+  - id: fail_colored_paper
+    label: Dark colored paper
+    subject: dark_paper_moon
+    profile: kraft_thick_marker
+    paper_override: kraft
+    prompt_subject: a crescent moon drawn in black marker on dark brown kraft paper, low contrast
+    difficulty_override: 4
+
+  - id: fail_broken_line_artifact
+    label: Broken dashed accidental
+    subject: dashed_dog
+    profile: pencil_sketch
+    prompt_subject: a dog outline drawn with accidental gaps and dashed segments as if pen skipped
+    difficulty_override: 4
+
+  - id: fail_massive_internal_hatching
+    label: Heavy hatching fill
+    subject: hatched_face
+    profile: pencil_sketch
+    prompt_subject: a face profile filled with dense parallel hatching lines shading the entire interior
+    difficulty_override: 4
+
+  - id: fail_text_in_drawing
+    label: Drawing with text labels
+    subject: labeled_diagram
+    profile: baseline_perfect
+    prompt_subject: a simple plant drawing with handwritten text labels pointing to roots, stem and leaves with arrows
+    difficulty_override: 3
+
+  - id: fail_staple_hole
+    label: Staple and hole punch
+    subject: punched_page
+    profile: phone_daylight
+    prompt_subject: a heart drawing on paper with a staple in the corner and a hole punch missing a piece of the outline
+    difficulty_override: 4
+
+  - id: fail_uneven_lighting_gradient
+    label: Gradient lighting across page
+    subject: gradient_lit_fox
+    profile: blue_pen_shadow
+    prompt_subject: a fox drawing on paper with a strong brightness gradient from left bright to right dark
+    difficulty_override: 4
+
+  - id: fail_chalk_white_on_white
+    label: White chalk on white paper
+    subject: ghost_circle
+    profile: low_contrast_faded
+    prompt_subject: a circle drawn in white chalk on white paper, nearly invisible
+    difficulty_override: 5
+
+  - id: fail_svg_broken_path
+    label: SVG broken path metadata
+    subject: broken_svg_path
+    profile: baseline_perfect
+    source_type: svg
+    prompt_subject: SVG path with self-intersections and an unclosed subpath
+    difficulty_override: 4
+
+  - id: fail_roller_long_strip
+    label: Long horizontal strip drawing
+    subject: long_border_pattern
+    profile: baseline_perfect
+    prompt_subject: a very wide horizontal decorative border pattern, aspect ratio 5:1, single continuous line
+    difficulty_override: 3
+
+  - id: fail_island_maze
+    label: Many small islands
+    subject: island_maze
+    profile: thin_line_botanical
+    prompt_subject: a maze-like pattern with dozens of tiny enclosed islands and thin corridors
+    difficulty_override: 5
+
+  - id: fail_partial_erased_subject
+    label: Half-erased drawing
+    subject: half_erased_bird
+    profile: pencil_sketch
+    prompt_subject: a bird drawing where the left half has been aggressively erased leaving only faint ghosts
+    difficulty_override: 4
+
+  - id: fail_corner_binding_shadow
+    label: Spiral binding shadow
+    subject: notebook_spiral
+    profile: blue_pen_shadow
+    paper_override: lined
+    prompt_subject: a flower on spiral-bound notebook paper with metal spiral shadow across the top third
+    difficulty_override: 4

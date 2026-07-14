@@ -14,8 +14,10 @@ import trimesh
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from core.artifacts_paths import artifacts_subdir
+
 OUTPUT = ROOT / "docs" / "product" / "single-mesh-source-validation"
-DEV_PUBLIC = ROOT / "apps" / "web" / "public" / "preview" / "dev-compare"
+DEV_COMPARE_OUT = artifacts_subdir("dev-compare")
 
 CASES = [
     ("test-star", ROOT / "fixtures" / "test-star.svg", 80.0, "Référence étoile"),
@@ -162,7 +164,7 @@ def main() -> int:
         )
         single_glb_ms = (time.perf_counter() - t4) * 1000
 
-        out_dir = DEV_PUBLIC / name
+        out_dir = DEV_COMPARE_OUT / name
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "production.stl").write_bytes(mesh_to_stl_bytes(summary.mesh))
         (out_dir / "legacy-preview.glb").write_bytes(legacy_result.glb_bytes)

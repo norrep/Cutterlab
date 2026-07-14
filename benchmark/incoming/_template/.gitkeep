@@ -1,0 +1,5 @@
+incoming/_template/
+  source.png          # ajouter manuellement
+  notes.md
+  bug.md
+  context.json

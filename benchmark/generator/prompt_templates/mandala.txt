@@ -1,0 +1,19 @@
+Circular mandala pattern of {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+Perfect radial symmetry
+
+Centered on page
+
+No colored fills, line art only
+
+No hands
+
+{{trait_suffix}}

@@ -1,0 +1,15 @@
+Adversarial test case — {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+This image is intentionally difficult for contour detection.
+
+{{trait_suffix}}
+
+Do not simplify — preserve all ambiguity.

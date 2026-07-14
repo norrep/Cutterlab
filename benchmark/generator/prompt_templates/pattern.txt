@@ -1,0 +1,19 @@
+Repeating pattern design of {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+Pattern fills most of the page
+
+Even spacing
+
+No border frame
+
+No hands
+
+{{trait_suffix}}

@@ -1,0 +1,94 @@
+# Calcul automatique de la difficulté (1–5)
+# score = base + Σ(modifiers) → bucket
+
+base_difficulty: 1.0
+
+# Arrondi final : floor(score) clamped to [1, 5]
+buckets:
+  1:
+    min: 0.0
+    max: 1.49
+    label: Trivial
+    description: Papier blanc, trait noir, contraste élevé, un seul dessin fermé
+  2:
+    min: 1.5
+    max: 2.49
+    label: Easy
+    description: Légères variations capture ou papier
+  3:
+    min: 2.5
+    max: 3.49
+    label: Medium
+    description: Perspective, stylo bleu, faible contraste ou traits fins
+  4:
+    min: 3.5
+    max: 4.49
+    label: Hard
+    description: Quadrillage + bruit, plusieurs dessins, ombres marquées
+  5:
+    min: 4.5
+    max: 99.0
+    label: Extreme
+    description: Combinaisons adverses — ouvert, bruit, faible contraste, multi-candidats
+
+# Bonus contextuels (ajoutés au score)
+context_modifiers:
+  category:
+    mandalas: 0.8
+    illustrations: 0.4
+    calligraphy: 0.5
+    textures: 0.6
+    failure_cases: 1.5
+    boss: 2.0
+    simple_shapes: -0.3
+    svg: -0.5
+
+  # Exemples documentés (non utilisés si profils déjà calibrés)
+  examples:
+    - combination: "white + black_marker + flat + studio"
+      expected_difficulty: 1
+    - combination: "graph + low_contrast + multiple_drawings"
+      expected_difficulty: 5
+
+# Cibles de confiance ADR-021 par niveau de difficulté (ground truth progressive)
+confidence_targets_by_difficulty:
+  1:
+    cropConfidence: 0.95
+    candidateConfidence: 0.95
+    contourConfidence: 0.95
+    closureConfidence: 0.95
+    strokeConfidence: 0.90
+    interpretationConfidence: 0.90
+    toolConfidence: 0.90
+  2:
+    cropConfidence: 0.85
+    candidateConfidence: 0.85
+    contourConfidence: 0.85
+    closureConfidence: 0.80
+    strokeConfidence: 0.85
+    interpretationConfidence: 0.80
+    toolConfidence: 0.80
+  3:
+    cropConfidence: 0.75
+    candidateConfidence: 0.70
+    contourConfidence: 0.75
+    closureConfidence: 0.65
+    strokeConfidence: 0.70
+    interpretationConfidence: 0.65
+    toolConfidence: 0.65
+  4:
+    cropConfidence: 0.60
+    candidateConfidence: 0.55
+    contourConfidence: 0.60
+    closureConfidence: 0.50
+    strokeConfidence: 0.55
+    interpretationConfidence: 0.50
+    toolConfidence: 0.50
+  5:
+    cropConfidence: 0.45
+    candidateConfidence: 0.40
+    contourConfidence: 0.45
+    closureConfidence: 0.35
+    strokeConfidence: 0.40
+    interpretationConfidence: 0.35
+    toolConfidence: 0.30

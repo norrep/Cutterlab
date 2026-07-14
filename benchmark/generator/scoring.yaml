@@ -1,0 +1,116 @@
+# Modèle de scoring CBG — Sprint M1
+# Compatible ADR-021 — comparaison entre versions moteur
+
+schema_version: "1.0.0"
+
+# Échelles
+scales:
+  dimension_scores:
+    min: 0
+    max: 100
+    unit: percent
+    description: Score par dimension — 100 = parfait vs gold standard
+  human_correction_needed:
+    min: 0
+    max: 4
+    integer: true
+    labels:
+      0: Aucune correction nécessaire
+      1: Correction légère (slider, petit crop)
+      2: Choix utilisateur requis (candidat, fermeture)
+      3: Correction lourde (crop manuel, réglages multiples)
+      4: Impossible sans redessin / blocking
+
+# Dimensions de score (score.json → scores)
+dimensions:
+  cropScore:
+    weight: 0.15
+    description: Qualité du recadrage vs zone attendue
+    adr021Confidence: cropConfidence
+
+  contourScore:
+    weight: 0.25
+    description: Fidélité du contour principal vs ground_truth.svg
+    adr021Confidence: contourConfidence
+
+  holesScore:
+    weight: 0.10
+    description: Détection des trous et îlots
+    adr021Confidence: null
+
+  internalDetailsScore:
+    weight: 0.10
+    description: Traits internes, nervures, détails sémantiques
+    adr021Confidence: interpretationConfidence
+
+  toolReadinessScore:
+    weight: 0.15
+    description: Adéquation à toolExpectations (cutter par défaut)
+    adr021Confidence: toolConfidence
+
+  manufacturingScore:
+    weight: 0.10
+    description: Motif fabricable sans erreur blocking
+    adr021Confidence: null
+
+  humanCorrectionNeeded:
+    weight: null
+    description: Métrique produit — intervention utilisateur avant outil exploitable
+    adr021Confidence: null
+    is_product_metric: true
+
+  finalScore:
+    weight: 1.0
+    description: Score agrégé pondéré (0–100) — hors humanCorrectionNeeded
+    computed: true
+
+# Calcul finalScore (M2 — geometric_v1 ; fallback stub_v1 si pas de run)
+final_score:
+  method: weighted_average
+  primary_method: geometric_v1
+  fallback_method: stub_v1
+  exclude_from_average:
+    - humanCorrectionNeeded
+  requires_annotation: partial
+  stub_when_no_gold: true
+
+# Comparaison versions moteur (reports/compare)
+comparison:
+  output_format:
+    - metric
+    - delta
+    - direction
+  example:
+    engine_a: engine_v0
+    engine_b: engine_v1
+    deltas:
+      finalScore: +3.2
+      cropScore: -0.4
+      contourScore: +5.1
+      humanCorrectionNeeded: -0.3
+
+# Fichier résultat par fixture
+result_artifacts:
+  engine_run:
+    - detected_contour.svg
+    - interpretation.json
+    - score.json
+    - preview.png
+
+score_json_template:
+  schemaVersion: "1.0.0"
+  engineVersion: "{engine_id}"
+  fixtureId: "{fixture_id}"
+  scoredAt: "{iso8601}"
+  scoreMethod: stub_v1
+  annotationStatusAtScore: none
+  scores:
+    cropScore: null
+    contourScore: null
+    holesScore: null
+    internalDetailsScore: null
+    toolReadinessScore: null
+    manufacturingScore: null
+    humanCorrectionNeeded: null
+    finalScore: null
+  notes: ""

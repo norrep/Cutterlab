@@ -5,14 +5,11 @@ Export Production Preview Baseline — mesh B3 → production.glb + production.s
 Usage (depuis la racine) :
   python scripts/export_production_preview_baseline.py
   python scripts/export_production_preview_baseline.py fixtures/test-star.svg --width 80
+  python scripts/export_production_preview_baseline.py --sync-public
 
 Sorties (par fixture) :
-  tmp/production-preview-baseline/<fixture-id>/
-  apps/web/public/preview/dev-production/<fixture-id>/
-    production.glb
-    production.stl
-    parity-report.json
-    parameters.json
+  <CUTTERLAB_ARTIFACTS_DIR ou tmp>/production-preview-baseline/<fixture-id>/
+  (option --sync-public) apps/web/public/preview/dev-production/<fixture-id>/
 """
 
 from __future__ import annotations
@@ -26,9 +23,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from core.artifacts_paths import artifacts_subdir, dev_artifacts_url, public_preview_dir
+
 DEFAULT_SVG = ROOT / "fixtures" / "test-star.svg"
-TMP_OUT = ROOT / "tmp" / "production-preview-baseline"
-WEB_OUT = ROOT / "apps" / "web" / "public" / "preview" / "dev-production"
+ARTIFACTS_OUT = artifacts_subdir("production-preview-baseline")
+WEB_OUT = public_preview_dir("dev-production")
 
 
 def _write_json(path: Path, payload: dict) -> None:
@@ -40,15 +39,15 @@ def _write_json(path: Path, payload: dict) -> None:
 
 def _write_fixture_assets(
     *,
-    tmp_dir: Path,
-    web_dir: Path,
+    artifact_dir: Path,
+    web_dir: Path | None,
     glb_bytes: bytes,
     stl_bytes: bytes,
     manifest: dict,
     parity: dict,
     parameters: dict,
 ) -> None:
-    for directory in (tmp_dir, web_dir):
+    for directory in (artifact_dir, web_dir) if web_dir else (artifact_dir,):
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "production.glb").write_bytes(glb_bytes)
         (directory / "production.stl").write_bytes(stl_bytes)
@@ -83,7 +82,15 @@ def main() -> int:
         default="Renforcée",
         choices=["Fine", "Standard", "Renforcée"],
     )
+    parser.add_argument(
+        "--sync-public",
+        action="store_true",
+        help="Copie aussi vers apps/web/public/preview/dev-production/",
+    )
     args = parser.parse_args()
+
+    print(f"Artifacts root        = {ARTIFACTS_OUT.parent}")
+    print(f"Sync public           = {'oui (dev-production)' if args.sync_public else 'non (artefacts uniquement)'}")
 
     svg_path = Path(args.svg)
     if not svg_path.is_file():
@@ -120,7 +127,15 @@ def main() -> int:
 
     production_mesh = summary.mesh
     frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
-    model_url = f"/preview/dev-production/{args.fixture_id}/production.glb"
+    if args.sync_public:
+        model_url = f"/preview/dev-production/{args.fixture_id}/production.glb"
+        stl_url = f"/preview/dev-production/{args.fixture_id}/production.stl"
+        parity_url = f"/preview/dev-production/{args.fixture_id}/parity-report.json"
+    else:
+        base = f"production-preview-baseline/{args.fixture_id}"
+        model_url = dev_artifacts_url(base, "production.glb")
+        stl_url = dev_artifacts_url(base, "production.stl")
+        parity_url = dev_artifacts_url(base, "parity-report.json")
 
     preview_result = build_production_preview_asset(
         production_mesh,
@@ -176,13 +191,13 @@ def main() -> int:
 
     manifest = dict(preview_result.manifest)
     manifest["modelUrl"] = model_url
-    manifest["productionStlUrl"] = f"/preview/dev-production/{args.fixture_id}/production.stl"
-    manifest["parityReportUrl"] = f"/preview/dev-production/{args.fixture_id}/parity-report.json"
+    manifest["productionStlUrl"] = stl_url
+    manifest["parityReportUrl"] = parity_url
 
-    tmp_dir = TMP_OUT / args.fixture_id
-    web_dir = WEB_OUT / args.fixture_id
+    artifact_dir = ARTIFACTS_OUT / args.fixture_id
+    web_dir = WEB_OUT / args.fixture_id if args.sync_public else None
     _write_fixture_assets(
-        tmp_dir=tmp_dir,
+        artifact_dir=artifact_dir,
         web_dir=web_dir,
         glb_bytes=preview_result.glb_bytes,
         stl_bytes=stl_bytes,
@@ -192,6 +207,7 @@ def main() -> int:
     )
 
     print(f"Fixture      : {args.fixture_id}")
+    print(f"Artifacts    : {artifact_dir}")
     print(f"Pipeline     : {PREVIEW_PRODUCTION_BASELINE_VERSION}")
     print(f"Mesh source  : summary.mesh (single generation)")
     print(f"Faces mesh   : {parity['production']['faceCount']:,}")
@@ -207,10 +223,13 @@ def main() -> int:
             if not comp["identical"]:
                 print(f"  {comp['label']}: {comp['issues']}")
         return 2
-    print(f"GLB web      : {web_dir / 'production.glb'}")
-    print(f"STL web      : {web_dir / 'production.stl'}")
-    print(f"Rapport      : {web_dir / 'parity-report.json'}")
-    print(f"Page dev     : /workshop/dev-production-preview")
+    if web_dir:
+        print(f"GLB web      : {web_dir / 'production.glb'}")
+        print(f"STL web      : {web_dir / 'production.stl'}")
+        print(f"Rapport      : {web_dir / 'parity-report.json'}")
+        print(f"Page dev     : /workshop/dev-production-preview")
+    else:
+        print(f"Dev URL GLB  : {model_url}")
     return 0
 
 

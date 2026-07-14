@@ -14,7 +14,9 @@ import trimesh
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-OUT = ROOT / "tmp" / "degenerate-faces-audit"
+from core.artifacts_paths import artifacts_subdir
+
+OUT = artifacts_subdir("degenerate-faces-audit")
 
 
 def _edge_stats(mesh: trimesh.Trimesh) -> dict:

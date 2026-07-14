@@ -155,13 +155,27 @@ cd apps/web && npx tsx features/workshop/hero-moment/compute-production-static-l
 | Path | Role | Git |
 |------|------|-----|
 | `data/orders/`, `data/previews/` | Runtime order storage | gitignored |
-| `tmp/` | Default local exports, captures, mesh audits | gitignored |
-| `CUTTERLAB_ARTIFACTS_DIR` | Optional external root (recommended) | outside repo |
+| `tmp/` | Default local exports (fallback si `CUTTERLAB_ARTIFACTS_DIR` absent) | gitignored |
+| `CUTTERLAB_ARTIFACTS_DIR` | **Recommandé** — racine externe captures, mesh audits, benchmark results | outside repo |
 | `apps/web/public/preview/sessions/` | Dev workshop session JSON/SVG | gitignored (generated) |
-| `apps/web/public/preview/dev-compare/` | Frozen pipeline compare fixtures | **tracked** STLs/GLBs |
+| `apps/web/public/preview/dev-compare/` | Fixtures gelées dev-compare (lecture navigateur) | **tracked** STLs/GLBs |
+| `apps/web/public/preview/dev-production/` | Fixtures gelées production static (lecture navigateur) | **tracked** |
+| `apps/web/public/preview/sample-cutter.*` | Sample atelier (généré par script, servi au navigateur) | **tracked** |
 | `fixtures/` | Canonical small SVG test motifs | **tracked**, keep indexable |
 
 Centralized config: `core/artifacts_paths.py`, `apps/web/lib/cutterlab-artifacts.ts`.
+
+**Commande locale recommandée (PowerShell) :**
+
+```powershell
+$env:CUTTERLAB_ARTIFACTS_DIR = "C:\Users\clema\Documents\Cutterlab-dev-artifacts"
+```
+
+Scripts Python : `artifacts_subdir("…")` · TypeScript : `artifactsSubdir("…")` / `ensureArtifactsSubdir("…")`.
+
+**Génération vs exposition web :** les scripts d'export écrivent par défaut dans `CUTTERLAB_ARTIFACTS_DIR`. Pour les pages dev qui lisent `/preview/dev-*`, passer `--sync-public` (export Python) ou servir via `/api/dev/artifacts/…` (dev only, `npm run dev`).
+
+Benchmark `results/` et `reports/` : générés sous `{ARTIFACTS_DIR}/benchmark/` (plus sous `benchmark/` du repo).
 
 ---
 
@@ -220,7 +234,7 @@ docs/adr/           Architecture decision records
 
 Checkpoint: **hero + smart import progress** (workshop companion, manual crop, production mesh static in dev, cleanup pipeline). Large uncommitted work may exist on branch — always `git status` before assuming clean tree.
 
-**Phase 2 housekeeping (not done yet):** migrate scripts off hard-coded `tmp/`, prune `tests/v0*-plateform/`, externalize `dev-compare` STLs, add CI for TS tests, add `fixtures/test-star.png`.
+**Phase 2 housekeeping (Phase 2A done):** scripts migrés vers `CUTTERLAB_ARTIFACTS_DIR` ; benchmark results/reports externalisés ; `--sync-public` pour fixtures dev. Reste : prune `tests/v0*-plateform/`, add CI for TS tests, add `fixtures/test-star.png`.
 
 ---
 

@@ -4,6 +4,10 @@ Export fixtures validation production_mesh_static — une géométrie par cas.
 
 Usage:
   CUTTERLAB_PREVIEW_PIPELINE_MODE=production_mesh_static python scripts/export_production_validation_fixtures.py
+  python scripts/export_production_validation_fixtures.py --sync-public
+
+Sorties par défaut : CUTTERLAB_ARTIFACTS_DIR/production-validation-fixtures/ (ou tmp/).
+Option --sync-public : copie vers apps/web/public/preview/dev-production/ et dev-compare/.
 """
 
 from __future__ import annotations
@@ -20,9 +24,11 @@ sys.path.insert(0, str(ROOT))
 
 os.environ.setdefault("CUTTERLAB_PREVIEW_PIPELINE_MODE", "production_mesh_static")
 
-WEB_PRODUCTION = ROOT / "apps" / "web" / "public" / "preview" / "dev-production"
-WEB_COMPARE = ROOT / "apps" / "web" / "public" / "preview" / "dev-compare"
-TMP_OUT = ROOT / "tmp" / "production-validation-fixtures"
+from core.artifacts_paths import artifacts_subdir, dev_artifacts_url, public_preview_dir
+
+WEB_PRODUCTION = public_preview_dir("dev-production")
+WEB_COMPARE = public_preview_dir("dev-compare")
+ARTIFACTS_OUT = artifacts_subdir("production-validation-fixtures")
 
 FIXTURES = [
     {
@@ -74,7 +80,7 @@ def _write_json(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def export_fixture(case: dict) -> dict:
+def export_fixture(case: dict, *, sync_public: bool) -> dict:
     from core.mesh_external_validation import analyze_external_mesh
     from core.mesh_parity import build_parity_report, load_glb_product_mesh, load_stl_mesh
     from core.mesh_stl_export import export_production_stl_bytes
@@ -112,7 +118,11 @@ def export_fixture(case: dict) -> dict:
         raise ValueError(f"{fixture_id}: mesh ou info absent")
 
     frame_origin = tuple(float(v) for v in summary.info.cutting_frame_origin)
-    model_url = f"/preview/dev-production/{fixture_id}/production.glb"
+    model_url = (
+        f"/preview/dev-production/{fixture_id}/production.glb"
+        if sync_public
+        else dev_artifacts_url("production-validation-fixtures", fixture_id, "production.glb")
+    )
 
     t1 = time.perf_counter()
     preview_result = build_production_mesh_static_preview_asset(
@@ -155,19 +165,31 @@ def export_fixture(case: dict) -> dict:
         "stlSizeBytes": len(stl_bytes),
     }
 
-    for base in (TMP_OUT / fixture_id, WEB_PRODUCTION / fixture_id):
-        base.mkdir(parents=True, exist_ok=True)
-        (base / "production.glb").write_bytes(preview_result.glb_bytes)
-        (base / "production.stl").write_bytes(stl_bytes)
-        _write_json(base / "manifest.preview.json", manifest)
-        _write_json(base / "parity-report.json", parity)
-        _write_json(base / "parameters.json", parameters)
+    artifact_dir = ARTIFACTS_OUT / fixture_id
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    for name, payload in (
+        ("production.glb", preview_result.glb_bytes),
+        ("production.stl", stl_bytes),
+    ):
+        (artifact_dir / name).write_bytes(payload)
+    _write_json(artifact_dir / "manifest.preview.json", manifest)
+    _write_json(artifact_dir / "parity-report.json", parity)
+    _write_json(artifact_dir / "parameters.json", parameters)
 
-    compare_dir = WEB_COMPARE / fixture_id
-    compare_dir.mkdir(parents=True, exist_ok=True)
-    (compare_dir / "production-static.glb").write_bytes(preview_result.glb_bytes)
-    (compare_dir / "production.stl").write_bytes(stl_bytes)
-    _write_json(compare_dir / "production-static-manifest.json", manifest)
+    if sync_public:
+        for base in (WEB_PRODUCTION / fixture_id,):
+            base.mkdir(parents=True, exist_ok=True)
+            (base / "production.glb").write_bytes(preview_result.glb_bytes)
+            (base / "production.stl").write_bytes(stl_bytes)
+            _write_json(base / "manifest.preview.json", manifest)
+            _write_json(base / "parity-report.json", parity)
+            _write_json(base / "parameters.json", parameters)
+
+        compare_dir = WEB_COMPARE / fixture_id
+        compare_dir.mkdir(parents=True, exist_ok=True)
+        (compare_dir / "production-static.glb").write_bytes(preview_result.glb_bytes)
+        (compare_dir / "production.stl").write_bytes(stl_bytes)
+        _write_json(compare_dir / "production-static-manifest.json", manifest)
 
     bbox_size = parity["production"]["bboxSize"]
     max_bbox = max(bbox_size)
@@ -194,14 +216,26 @@ def export_fixture(case: dict) -> dict:
 
 
 def main() -> int:
+    import argparse
     import config
 
+    parser = argparse.ArgumentParser(description="Export fixtures validation production_mesh_static")
+    parser.add_argument(
+        "--sync-public",
+        action="store_true",
+        help="Copie aussi vers apps/web/public/preview/ (pages dev /preview/...)",
+    )
+    args = parser.parse_args()
+
     print(f"PREVIEW_PIPELINE_MODE = {config.PREVIEW_PIPELINE_MODE}")
+    print(f"Artifacts root        = {ARTIFACTS_OUT.parent}")
+    if args.sync_public:
+        print("Sync public           = oui (dev-production + dev-compare)")
     results = []
     for case in FIXTURES + SCALE_FIXTURES:
         label = case.get("label", case["id"])
         print(f"\n--- {case['id']} ({case['width_mm']} mm) — {label} ---")
-        row = export_fixture(case)
+        row = export_fixture(case, sync_public=args.sync_public)
         results.append(row)
         print(
             f"  faces={row['faceCount']} glb={row['glbSizeBytes']:,}B "
@@ -213,10 +247,11 @@ def main() -> int:
         "pipelineMode": config.PREVIEW_PIPELINE_MODE,
         "fixtures": results,
     }
-    out = TMP_OUT / "export-summary.json"
+    out = ARTIFACTS_OUT / "export-summary.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     _write_json(out, summary)
-    _write_json(WEB_PRODUCTION / "fixtures-index.json", summary)
+    if args.sync_public:
+        _write_json(WEB_PRODUCTION / "fixtures-index.json", summary)
     print(f"\nIndex: {out}")
     return 0 if all(r["parityOk"] for r in results) else 2
 

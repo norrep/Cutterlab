@@ -18,8 +18,10 @@ import trimesh
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from core.artifacts_paths import artifacts_subdir
+
 OUTPUT = ROOT / "docs" / "product" / "single-mesh-source-validation"
-DEV_PUBLIC = ROOT / "apps" / "web" / "public" / "preview" / "dev-compare"
+DEV_COMPARE_OUT = artifacts_subdir("dev-compare")
 
 CASES = [
     ("test-star", ROOT / "fixtures" / "test-star.svg", 80.0, "Référence étoile"),
@@ -292,7 +294,7 @@ def _generate_case(name: str, svg_path: Path, width_mm: float, description: str)
     legacy_export_ms = (time.perf_counter() - t0) * 1000
 
     out_dir = OUTPUT / name
-    dev_dir = DEV_PUBLIC / name
+    dev_dir = DEV_COMPARE_OUT / name
     out_dir.mkdir(parents=True, exist_ok=True)
     dev_dir.mkdir(parents=True, exist_ok=True)
 
@@ -477,7 +479,7 @@ def main() -> int:
     )
     _write_report_html(report)
     print(f"\nRapport : {OUTPUT / 'phase-1.5-report.json'}")
-    print(f"Dev GLB : {DEV_PUBLIC}")
+    print(f"Dev GLB : {DEV_COMPARE_OUT}")
     return 0
 
 

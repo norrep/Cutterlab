@@ -1,0 +1,11 @@
+# SVG fixture — pas de génération d'image
+
+Ce fixture décrit une **source vectorielle** attendue pour le benchmark.
+
+Subject: {{subject}}
+
+Expected: clean SVG paths, normalized viewBox, no embedded raster.
+
+Notes: valider via fichier SVG réel ou export — le CBG ne produit pas l'image.
+
+{{trait_suffix}}

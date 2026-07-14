@@ -1,0 +1,19 @@
+Childlike crayon-style drawing of {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+Naive proportions, playful style
+
+Single drawing centered
+
+No classroom background
+
+No hands
+
+{{trait_suffix}}

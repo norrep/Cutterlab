@@ -1,0 +1,19 @@
+Minimal logo design of {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+Flat design, vector-like clarity
+
+Centered, generous whitespace
+
+No mockup, no 3D render
+
+No watermark
+
+{{trait_suffix}}

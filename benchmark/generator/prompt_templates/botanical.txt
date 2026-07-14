@@ -1,0 +1,21 @@
+Botanical ink illustration of {{subject}}
+
+Drawn on {{paper}}
+
+{{capture}} view
+
+{{lighting}}
+
+{{drawing}}
+
+Single specimen, centered
+
+Scientific illustration style
+
+Clean background
+
+No vase, no pot, no extra plants
+
+No hands
+
+{{trait_suffix}}

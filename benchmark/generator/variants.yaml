@@ -1,0 +1,250 @@
+# Variantes combinables — CBG
+# Les profils nommés évitent les combinaisons absurdes.
+
+dimensions:
+  paper:
+    white:
+      label: White paper
+      prompt: plain white paper
+      difficulty_modifier: 0.0
+    graph:
+      label: Graph paper
+      prompt: graph paper with light blue grid lines
+      difficulty_modifier: 1.0
+    lined:
+      label: Lined paper
+      prompt: lined notebook paper with horizontal rules
+      difficulty_modifier: 0.8
+    kraft:
+      label: Kraft paper
+      prompt: brown kraft paper
+      difficulty_modifier: 0.5
+    wrinkled:
+      label: Wrinkled paper
+      prompt: slightly wrinkled white paper with subtle creases
+      difficulty_modifier: 1.2
+
+  lighting:
+    studio:
+      label: Studio lighting
+      prompt: even studio lighting, no harsh shadows
+      difficulty_modifier: 0.0
+    daylight:
+      label: Daylight
+      prompt: soft natural daylight
+      difficulty_modifier: 0.2
+    shadow_left:
+      label: Shadow left
+      prompt: strong shadow falling to the left of the drawing
+      difficulty_modifier: 0.8
+    shadow_right:
+      label: Shadow right
+      prompt: strong shadow falling to the right of the drawing
+      difficulty_modifier: 0.8
+    warm:
+      label: Warm light
+      prompt: warm tungsten indoor lighting with yellow cast
+      difficulty_modifier: 0.4
+
+  capture:
+    flat:
+      label: Flat scan
+      prompt: flatbed scan, perfectly top-down, no perspective
+      difficulty_modifier: 0.0
+    phone:
+      label: Phone photo
+      prompt: smartphone photo, slight lens distortion
+      difficulty_modifier: 0.5
+    perspective_15:
+      label: 15° perspective
+      prompt: photo taken at 15 degrees angle from above
+      difficulty_modifier: 0.9
+    perspective_30:
+      label: 30° perspective
+      prompt: photo taken at 30 degrees angle from above
+      difficulty_modifier: 1.3
+
+  drawing:
+    black_marker:
+      label: Black marker
+      prompt: drawn with a black marker, bold confident strokes
+      difficulty_modifier: 0.0
+    blue_pen:
+      label: Blue pen
+      prompt: drawn with a blue ballpoint pen
+      difficulty_modifier: 0.6
+    pencil:
+      label: Pencil
+      prompt: drawn with graphite pencil, soft gray lines
+      difficulty_modifier: 0.5
+    thin_line:
+      label: Thin line
+      prompt: very thin precise lines
+      difficulty_modifier: 0.7
+    thick_line:
+      label: Thick line
+      prompt: thick heavy strokes
+      difficulty_modifier: 0.3
+
+  traits:
+    perfect:
+      label: Perfect case
+      difficulty_modifier: 0.0
+      expected_flags:
+        closedContour: true
+        multipleCandidates: false
+    open_contour:
+      label: Open contour
+      difficulty_modifier: 1.5
+      expected_flags:
+        closedContour: false
+      prompt_suffix: The outline is intentionally not fully closed, with a small gap.
+    multiple_drawings:
+      label: Multiple drawings
+      difficulty_modifier: 2.0
+      expected_flags:
+        multipleCandidates: true
+      prompt_suffix: Two separate drawings on the same page, one larger than the other.
+    low_contrast:
+      label: Low contrast
+      difficulty_modifier: 1.2
+      expected_flags: {}
+      prompt_suffix: Low contrast between ink and paper, faded strokes.
+    noisy:
+      label: Noisy background
+      difficulty_modifier: 1.0
+      expected_flags: {}
+      prompt_suffix: Paper has speckles, dust and scanner noise.
+
+# Profils intelligents (~10 par sujet) — combinaisons pré-validées
+profiles:
+  baseline_perfect:
+    paper: white
+    lighting: studio
+    capture: flat
+    drawing: black_marker
+    traits: [perfect]
+
+  graph_paper_clean:
+    paper: graph
+    lighting: studio
+    capture: flat
+    drawing: black_marker
+    traits: [perfect]
+
+  phone_daylight:
+    paper: white
+    lighting: daylight
+    capture: phone
+    drawing: black_marker
+    traits: [perfect]
+
+  pencil_sketch:
+    paper: white
+    lighting: daylight
+    capture: flat
+    drawing: pencil
+    traits: [perfect]
+
+  thin_line_botanical:
+    paper: white
+    lighting: studio
+    capture: flat
+    drawing: thin_line
+    traits: [perfect]
+
+  open_contour_gap:
+    paper: white
+    lighting: studio
+    capture: flat
+    drawing: black_marker
+    traits: [open_contour]
+
+  dual_drawing_page:
+    paper: white
+    lighting: studio
+    capture: flat
+    drawing: black_marker
+    traits: [multiple_drawings]
+
+  low_contrast_faded:
+    paper: white
+    lighting: warm
+    capture: phone
+    drawing: pencil
+    traits: [low_contrast]
+
+  graph_noisy_phone:
+    paper: graph
+    lighting: daylight
+    capture: phone
+    drawing: black_marker
+    traits: [noisy]
+
+  wrinkled_perspective:
+    paper: wrinkled
+    lighting: shadow_left
+    capture: perspective_15
+    drawing: black_marker
+    traits: [perfect]
+
+  blue_pen_shadow:
+    paper: lined
+    lighting: shadow_right
+    capture: phone
+    drawing: blue_pen
+    traits: [perfect]
+
+  kraft_thick_marker:
+    paper: kraft
+    lighting: warm
+    capture: flat
+    drawing: thick_line
+    traits: [perfect]
+
+  graph_dual_low_contrast:
+    paper: graph
+    lighting: warm
+    capture: perspective_15
+    drawing: pencil
+    traits: [multiple_drawings, low_contrast]
+
+  extreme_stress:
+    paper: wrinkled
+    lighting: shadow_left
+    capture: perspective_30
+    drawing: thin_line
+    traits: [open_contour, noisy, low_contrast]
+
+# Règles de compatibilité — le générateur rejette les combinaisons invalides
+compatibility:
+  forbidden_pairs:
+    - [capture.flat, capture.phone]
+    - [capture.flat, capture.perspective_15]
+    - [capture.flat, capture.perspective_30]
+    - [paper.white, paper.graph]
+
+  # Traits incompatibles entre eux
+  trait_exclusions:
+    perfect: [open_contour, multiple_drawings, low_contrast, noisy]
+    open_contour: [perfect]
+    multiple_drawings: [perfect]
+
+  # Profils recommandés par plage de difficulté cible de catégorie
+  profile_filters:
+    difficulty_1_2:
+      exclude_profiles: [extreme_stress, graph_dual_low_contrast, dual_drawing_page]
+    difficulty_4_5:
+      prefer_profiles: [extreme_stress, graph_dual_low_contrast, open_contour_gap, dual_drawing_page]
+
+  # Catégories → profils exclus ou prioritaires
+  category_overrides:
+    mandalas:
+      exclude_profiles: [dual_drawing_page]
+      prefer_profiles: [thin_line_botanical, baseline_perfect, graph_paper_clean]
+    svg:
+      exclude_profiles: [phone_daylight, wrinkled_perspective, graph_noisy_phone, extreme_stress]
+    simple_shapes:
+      exclude_profiles: [extreme_stress, graph_dual_low_contrast]
+    failure_cases:
+      exclude_profiles: [baseline_perfect]

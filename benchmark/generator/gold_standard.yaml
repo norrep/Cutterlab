@@ -1,0 +1,53 @@
+# Gold Standard — contrat fixture CBG Sprint M1
+
+schema_version: "1.0.0"
+
+# Fichiers possibles par fixture (aucun obligatoire sauf meta CBG)
+artifacts:
+  required_cbg:
+    - prompt.md
+    - expected.json
+    - meta.json
+    - notes.md
+
+  optional_source:
+    - source.png
+    - source.jpg
+    - source.jpeg
+    - source.svg
+
+  optional_gold:
+    - ground_truth.svg
+
+  optional_engine_results:
+    root: results/{engine_version}/{fixture_id}/
+    files:
+      - detected_contour.svg
+      - interpretation.json
+      - score.json
+      - preview.png
+
+# Statuts d'annotation (expected.json → annotationStatus)
+annotation_status:
+  none:
+    label: Non annotée
+    condition: Pas de ground_truth.svg ; géométrie expected stub
+    scoring: Run moteur possible ; score géométrique indisponible
+
+  partial:
+    label: Partiellement annotée
+    condition: ground_truth.svg OU champs geometry remplis partiellement
+    scoring: Scores partiels ; humanCorrectionNeeded estimable
+
+  gold:
+    label: Gold complète
+    condition: ground_truth.svg + expected.json cohérent + annotationStatus gold
+    scoring: Toutes dimensions activées ; comparaison fiable
+
+# Promotion vers gold (workflow manuel)
+promotion_checklist:
+  - Placer source.png ou source.svg
+  - Tracer ou exporter ground_truth.svg
+  - Compléter expected.json (geometry, toolExpectations)
+  - Passer annotationStatus à gold
+  - Valider via view_benchmark.py

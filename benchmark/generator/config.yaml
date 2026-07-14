@@ -1,0 +1,56 @@
+# Cutterlab Benchmark Generator — configuration globale
+# Aucune valeur de production ne doit être codée en dur dans le script.
+
+schema_version: "1.0.0"
+generator_version: "0.1.0"
+benchmark_version: "1.1.0"  # M1 — gold standard + scoring
+
+# Sprint M1 — visualisation et résultats moteur
+paths:
+  incoming: incoming
+  incoming_raw: incoming/raw
+  results: results
+  reports: reports
+
+# Cible globale (synthetic = sujets × profils)
+targets:
+  variants_per_subject: 10
+  boss_fixture_count: 25
+  failure_fixture_count: 30
+
+# Familles de fixtures
+families:
+  synthetic:
+    root: fixtures/synthetic
+    description: Cas générés, annotés, idéaux pour régressions
+  real_world:
+    root: fixtures/real_world
+    description: Vrais dessins utilisateurs et bêta-testeurs — non générés
+  boss:
+    root: fixtures/boss
+    description: 25 cas les plus difficiles — gate release moteur
+  failure_cases:
+    root: fixtures/failure_cases
+    description: Cas conçus pour stresser et casser le moteur
+
+# Outil par défaut pour toolExpectations (ADR-021)
+tool_families:
+  - cutter
+  - outline_stamp
+  - solid_stamp
+  - roller
+  - rib
+  - future
+
+# Fichiers produits par fixture (CBG M0)
+fixture_artifacts:
+  - prompt.md
+  - expected.json
+  - notes.md
+  - meta.json
+
+# Fichiers optionnels — gold standard (M1, ajout manuel)
+fixture_optional:
+  - source.png
+  - source.svg
+  - ground_truth.svg

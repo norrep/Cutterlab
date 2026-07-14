@@ -35,7 +35,9 @@ from cutter_engine import (
 )
 from presets import build_cutter_preset
 
-DEFAULT_OUT = ROOT / "tmp" / "mesh-baseline-b3"
+from core.artifacts_paths import artifacts_subdir
+
+DEFAULT_OUT = artifacts_subdir("mesh-baseline-b3")
 
 CASES = [
     {"id": "star-80", "fixture": ROOT / "fixtures" / "test-star.svg", "width_mm": 80.0, "main_ribs_max": 2},

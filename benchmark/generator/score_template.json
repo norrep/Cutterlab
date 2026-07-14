@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "engineVersion": "engine_v0",
+  "fixtureId": "example__fixture__id",
+  "scoredAt": "2026-07-06T00:00:00+00:00",
+  "scoreMethod": "stub_v1",
+  "annotationStatusAtScore": "none",
+  "scores": {
+    "cropScore": null,
+    "contourScore": null,
+    "holesScore": null,
+    "internalDetailsScore": null,
+    "toolReadinessScore": null,
+    "manufacturingScore": null,
+    "humanCorrectionNeeded": null,
+    "finalScore": null
+  },
+  "notes": "Template — voir generator/scoring.yaml"
+}

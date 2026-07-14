@@ -1,0 +1,19 @@
+Calligraphic ink drawing of {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+Elegant swashes and varying stroke width
+
+Centered
+
+No ink splatter background
+
+No hands
+
+{{trait_suffix}}

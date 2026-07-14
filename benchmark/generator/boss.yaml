@@ -1,0 +1,240 @@
+# 25 Boss Fixtures — gate release Drawing Interpretation Engine
+# Si les Boss passent, le moteur est considéré stable.
+
+scenarios:
+  - id: boss_01_graph_mandala_dense
+    label: Dense mandala on graph paper
+    category: boss
+    subject: dense_mandala
+    reference_category: mandalas
+    profile: graph_noisy_phone
+    difficulty_override: 5
+    release_gate: true
+    notes: Grille + motif dense — risque confusion nervures/grille
+
+  - id: boss_02_multi_subject_crop
+    label: Three drawings unequal sizes
+    category: boss
+    subject: triple_drawing
+    reference_category: failure_cases
+    profile: dual_drawing_page
+    difficulty_override: 5
+    prompt_override: Three separate hand-drawn sketches on one page — a large cat, a medium house, a small star. Graph paper background.
+    notes: Sélection candidat + crop
+
+  - id: boss_03_open_contour_leaf
+    label: Open contour oak leaf
+    category: boss
+    subject: oak_leaf
+    reference_category: botanical
+    profile: open_contour_gap
+    difficulty_override: 4
+    notes: Gap intentionnel — closure confidence
+
+  - id: boss_04_blue_pen_grid
+    label: Blue pen on graph paper
+    category: boss
+    subject: butterfly
+    reference_category: animals
+    profile: graph_paper_clean
+    drawing_override: blue_pen
+    difficulty_override: 4
+    notes: Faible contraste stylo bleu vs grille
+
+  - id: boss_05_wrinkled_perspective
+    label: Wrinkled paper 30° perspective
+    category: boss
+    subject: house
+    reference_category: children
+    profile: wrinkled_perspective
+    capture_override: perspective_30
+    difficulty_override: 5
+    notes: Homographie + crop
+
+  - id: boss_06_tiny_drawing
+    label: Minuscule drawing center page
+    category: boss
+    subject: star
+    reference_category: simple_shapes
+    profile: baseline_perfect
+    prompt_override: A tiny five-point star drawn very small in the center of a large white page, lots of empty margin.
+    difficulty_override: 4
+    notes: Crop confidence — dessin minuscule
+
+  - id: boss_07_shadow_heavy
+    label: Heavy shadow obscuring edge
+    category: boss
+    subject: dog
+    reference_category: animals
+    profile: blue_pen_shadow
+    lighting_override: shadow_left
+    difficulty_override: 4
+    notes: Ombre sur bord du contour
+
+  - id: boss_08_folded_corner
+    label: Folded paper corner
+    category: boss
+    subject: cat
+    reference_category: animals
+    profile: phone_daylight
+    prompt_override: Black ink cat drawing on white paper with the bottom-right corner folded over, hiding part of the tail.
+    difficulty_override: 5
+    notes: Géométrie partiellement occlue
+
+  - id: boss_09_ultra_thin_lines
+    label: Ultra thin internal lines
+    category: boss
+    subject: fern
+    reference_category: botanical
+    profile: thin_line_botanical
+    difficulty_override: 4
+    notes: Détails trop fins pour cutter
+
+  - id: boss_10_mandala_open_paths
+    label: Mandala with open decorative paths
+    category: boss
+    subject: simple_mandala
+    reference_category: mandalas
+    profile: open_contour_gap
+    difficulty_override: 5
+    notes: Chemins ouverts + symétrie
+
+  - id: boss_11_low_contrast_pencil
+    label: Faded pencil low contrast
+    category: boss
+    subject: tree
+    reference_category: children
+    profile: low_contrast_faded
+    difficulty_override: 4
+    notes: Binarisation difficile
+
+  - id: boss_12_noisy_scan
+    label: Noisy scanner artifacts
+    category: boss
+    subject: heart_icon
+    reference_category: icons
+    profile: graph_noisy_phone
+    difficulty_override: 4
+    notes: Bruit vs détail
+
+  - id: boss_13_calligraphy_open
+    label: Open calligraphic flourish
+    category: boss
+    subject: flourish
+    reference_category: calligraphy
+    profile: open_contour_gap
+    difficulty_override: 4
+    notes: Tracés ouverts calligraphiques
+
+  - id: boss_14_kraft_warm_shadow
+    label: Kraft paper warm shadow
+    category: boss
+    subject: coffee_cup
+    reference_category: objects
+    profile: kraft_thick_marker
+    lighting_override: warm
+    difficulty_override: 3
+    notes: Contraste réduit fond brun
+
+  - id: boss_15_dual_similar_size
+    label: Two drawings similar size
+    category: boss
+    subject: dual_similar
+    reference_category: failure_cases
+    profile: dual_drawing_page
+    prompt_override: Two hand-drawn fish of nearly equal size side by side on white paper. Hard to auto-select main subject.
+    difficulty_override: 5
+    notes: Candidate confidence ambiguë
+
+  - id: boss_16_lined_notebook
+    label: Drawing on lined notebook
+    category: boss
+    subject: rocket
+    reference_category: children
+    profile: blue_pen_shadow
+    paper_override: lined
+    difficulty_override: 3
+    notes: Lignes horizontales vs nervures
+
+  - id: boss_17_perspective_architecture
+    label: House perspective photo
+    category: boss
+    subject: house_front
+    reference_category: architecture
+    profile: wrinkled_perspective
+    difficulty_override: 4
+    notes: Lignes droites + perspective
+
+  - id: boss_18_pattern_vs_subject
+    label: Chevron pattern as subject
+    category: boss
+    subject: chevron
+    reference_category: patterns
+    profile: baseline_perfect
+    difficulty_override: 4
+    notes: Motif répétitif — où s'arrête le sujet ?
+
+  - id: boss_19_people_profile_detail
+    label: Face profile fine details
+    category: boss
+    subject: profile_face
+    reference_category: people
+    profile: thin_line_botanical
+    difficulty_override: 4
+    notes: Yeux, bouche — internalLines vs contour
+
+  - id: boss_20_food_internal
+    label: Pizza internal toppings
+    category: boss
+    subject: pizza_slice
+    reference_category: food
+    profile: pencil_sketch
+    difficulty_override: 3
+    notes: Détails internes vs silhouette
+
+  - id: boss_21_extreme_combo
+    label: Extreme multi-trait combo
+    category: boss
+    subject: monstera
+    reference_category: botanical
+    profile: extreme_stress
+    difficulty_override: 5
+    notes: Stress test global
+
+  - id: boss_22_svg_stroke_complex
+    label: SVG complex strokes
+    category: boss
+    subject: vector_leaf
+    reference_category: svg
+    profile: baseline_perfect
+    source_type: svg
+    difficulty_override: 3
+    notes: Paths non expandés
+
+  - id: boss_23_texture_wood
+    label: Wood grain texture
+    category: boss
+    subject: wood_grain
+    reference_category: textures
+    profile: pencil_sketch
+    difficulty_override: 4
+    notes: Texture vs sujet unique
+
+  - id: boss_24_illustration_busy
+    label: Busy mountain scene
+    category: boss
+    subject: mountain_scene
+    reference_category: illustrations
+    profile: graph_dual_low_contrast
+    difficulty_override: 5
+    notes: Composition riche + adversité
+
+  - id: boss_25_release_smoke
+    label: Release smoke — best case sanity
+    category: boss
+    subject: star
+    reference_category: simple_shapes
+    profile: baseline_perfect
+    difficulty_override: 1
+    release_gate: true
+    notes: Sanity check — doit toujours passer

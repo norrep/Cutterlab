@@ -1,0 +1,23 @@
+Black ink drawing of {{subject}}
+
+Centered on {{paper}}
+
+Top-down {{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+High contrast
+
+Only one drawing
+
+Photorealistic
+
+No hands
+
+No desk clutter
+
+No notebook
+
+{{trait_suffix}}

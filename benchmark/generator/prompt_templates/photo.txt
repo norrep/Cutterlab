@@ -1,0 +1,19 @@
+Photorealistic photo of {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+Natural imperfections allowed
+
+Realistic paper texture
+
+No hands visible
+
+No desk clutter
+
+{{trait_suffix}}

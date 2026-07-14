@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export Baseline 2 — union volumique legacy nervures + poignée.
 
-Génère tmp/mesh-baseline-b2/ avec STLs intermédiaires et rapport de validation.
+Génère mesh-baseline-b2/ (CUTTERLAB_ARTIFACTS_DIR ou tmp/) avec STLs intermédiaires et rapport de validation.
 """
 
 from __future__ import annotations
@@ -31,8 +31,10 @@ from cutter_engine import (
 )
 from presets import build_cutter_preset
 
+from core.artifacts_paths import artifacts_subdir
+
 DEFAULT_FIXTURE = ROOT / "fixtures" / "test-star.svg"
-DEFAULT_OUT = ROOT / "tmp" / "mesh-baseline-b2"
+DEFAULT_OUT = artifacts_subdir("mesh-baseline-b2")
 DEFAULT_WIDTH_MM = 80.0
 
 

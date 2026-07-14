@@ -1,0 +1,19 @@
+Detailed illustration of {{subject}}
+
+On {{paper}}
+
+{{capture}}
+
+{{lighting}}
+
+{{drawing}}
+
+Composition with foreground and background elements
+
+Single scene
+
+No frame border
+
+No hands
+
+{{trait_suffix}}
