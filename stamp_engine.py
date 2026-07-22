@@ -460,6 +460,12 @@ def imprint_width(polygons: list[Polygon]) -> float:
     return maxx - minx
 
 
+def imprint_dimensions(polygons: list[Polygon]) -> tuple[float, float]:
+    union = unary_union(polygons)
+    minx, miny, maxx, maxy = union.bounds
+    return maxx - minx, maxy - miny
+
+
 def scale_svg_to_target_width(
     polygons: list[Polygon],
     target_width_mm: float,
@@ -469,6 +475,24 @@ def scale_svg_to_target_width(
         raise ValueError("Le motif est trop petit pour etre mis a l'echelle.")
 
     factor = target_width_mm / current
+    union = unary_union(polygons)
+    origin = (union.centroid.x, union.centroid.y)
+    scaled = [
+        scale_shape(shape, factor, factor, origin=origin) for shape in polygons
+    ]
+    return scaled, factor
+
+
+def scale_svg_to_max_dimension(
+    polygons: list[Polygon],
+    target_max_mm: float,
+) -> tuple[list[Polygon], float]:
+    width, height = imprint_dimensions(polygons)
+    current_max = max(width, height)
+    if current_max < 1e-6:
+        raise ValueError("Le motif est trop petit pour etre mis a l'echelle.")
+
+    factor = target_max_mm / current_max
     union = unary_union(polygons)
     origin = (union.centroid.x, union.centroid.y)
     scaled = [
