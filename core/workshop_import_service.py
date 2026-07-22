@@ -444,7 +444,10 @@ def _workshop_size_from_svg_bytes(
     try:
         if product_type == "cutter":
             params = CutterParams()
-            main, _ = load_polygons(path, params)
+            # motif.svg Atelier : silhouettes multipart, pas d'islands implicites.
+            main, _ = load_polygons(
+                path, params, geometry_semantics="resolved_motif"
+            )
             source_w, source_h = bounding_dimensions(main)
         else:
             polygons = load_all_closed_polygons(path, 150, min_area=0.01)
@@ -771,6 +774,7 @@ def build_preview_for_motif(
         solidity=solidity_label,
         contour_fidelity=contour_fidelity,
         workshop_fast=True,
+        geometry_semantics="resolved_motif",
     )
 
     if summary.mesh is None or summary.info is None:

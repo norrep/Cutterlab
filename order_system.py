@@ -6,12 +6,13 @@ Sauvegarde, historique et orchestration de génération (sans base de données).
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from config import (
     ORDERS_DIR,
@@ -38,6 +39,8 @@ from stamp_engine import (
     generate_stamp,
     prepare_mesh_for_preview as prepare_stamp_mesh_for_preview,
 )
+
+GeometrySemantics = Literal["legacy_svg", "resolved_motif"]
 
 # ── Modèles de données ───────────────────────────────────────────────────────
 
@@ -154,13 +157,32 @@ def _build_structure_preview_figure(
     info,
     svg_bytes: bytes,
     width_mm: float,
+    geometry_semantics: GeometrySemantics = "legacy_svg",
 ):
-    """Capture PNG — vue « structure » (composants + empreinte SVG)."""
+    """Capture PNG — vue « structure » (composants + empreinte SVG).
+
+    ``geometry_semantics`` doit être la **même** que celle passée à
+    ``generate_cutter`` / ``load_polygons`` — jamais déduite de
+    ``product_type`` ni du nombre de paths.
+    """
     overlays = None
     try:
-        overlays = load_scaled_polygons_from_bytes(svg_bytes, width_mm, product_type)
-    except Exception:
-        pass
+        overlays = load_scaled_polygons_from_bytes(
+            svg_bytes,
+            width_mm,
+            product_type,
+            geometry_semantics=geometry_semantics,
+        )
+    except (ValueError, OSError, ModuleNotFoundError) as error:
+        # Best-effort overlay : erreurs métier SVG/échelle uniquement.
+        # AttributeError / TypeError / AssertionError se propagent.
+        print(
+            "[order_system] overlay SVG ignoré "
+            f"(erreur métier {type(error).__name__}): {error}",
+            file=sys.stderr,
+            flush=True,
+        )
+        overlays = None
 
     if product_type == "cutter":
         return build_debug_preview_figure(
@@ -434,10 +456,21 @@ def generate_preview_tool(
     stamp_mode: str | None = None,
     relief: str | None = None,
     handle_size: str | None = None,
+    workshop_fast: bool = False,
+    geometry_semantics: GeometrySemantics = "legacy_svg",
+    contour_fidelity: str = "outside",
 ) -> GenerationSummary:
     """
     Génère mesh, STL en mémoire et prix estimé — sans dossier data/orders.
     Utilisé pour la preview automatique dans l'interface.
+
+    ``geometry_semantics`` (cutter uniquement) — défaut ``legacy_svg`` pour
+    les appelants génériques (commandes, scripts, generation_service).
+    L'Atelier doit passer explicitement ``resolved_motif`` ; jamais déduit
+    de ``product_type``, du nombre de formes ou du nom de fichier.
+
+    ``workshop_fast`` : skip overlay/STL (requis par tests B + appelants Atelier
+    HEAD existants) — hors sémantique géométrique stricte.
     """
     ensure_data_dirs()
     ensure_dir(TEMP_DIR)
@@ -455,16 +488,23 @@ def generate_preview_tool(
                 target_cutting_width_mm=width_mm,
                 depth_label=depth or "Standard",
                 solidity_label=solidity or "Standard",
+                geometry_semantics=geometry_semantics,
+                contour_fidelity=contour_fidelity,
             )
             height_mm = float(info.total_height)
             mode_label = product_type_label("cutter")
             strength_label = solidity or "Standard"
-            preview_fig = _build_structure_preview_figure(
-                product_type="cutter",
-                mesh=mesh,
-                info=info,
-                svg_bytes=svg_bytes,
-                width_mm=width_mm,
+            preview_fig = (
+                None
+                if workshop_fast
+                else _build_structure_preview_figure(
+                    product_type="cutter",
+                    mesh=mesh,
+                    info=info,
+                    svg_bytes=svg_bytes,
+                    width_mm=width_mm,
+                    geometry_semantics=geometry_semantics,
+                )
             )
         else:
             mesh, info = generate_stamp(
@@ -477,12 +517,41 @@ def generate_preview_tool(
             height_mm = float(info.total_height)
             mode_label = stamp_mode_label(stamp_mode or "")
             strength_label = relief or "Standard"
-            preview_fig = _build_structure_preview_figure(
-                product_type="stamp",
+            preview_fig = (
+                None
+                if workshop_fast
+                else _build_structure_preview_figure(
+                    product_type="stamp",
+                    mesh=mesh,
+                    info=info,
+                    svg_bytes=svg_bytes,
+                    width_mm=width_mm,
+                    geometry_semantics=geometry_semantics,
+                )
+            )
+
+        if workshop_fast:
+            estimate = estimate_price(
+                width_mm, product_type, fine_details, height_mm, stamp_mode=stamp_mode
+            )
+            return GenerationSummary(
+                order_id="preview",
+                order_dir=None,
+                product_type=product_type,
+                width_mm=estimate.width_mm,
+                height_mm=estimate.height_mm,
+                print_minutes=estimate.print_minutes,
+                price_eur=estimate.price_eur,
+                mode_label=mode_label,
+                strength_label=strength_label,
+                watertight=info.watertight,
+                fine_details=fine_details,
+                estimate=estimate,
+                shape_count=shape_count,
+                preview_figure=None,
                 mesh=mesh,
                 info=info,
-                svg_bytes=svg_bytes,
-                width_mm=width_mm,
+                stl_bytes=b"",
             )
 
         stl_bytes = mesh_to_stl_bytes(mesh)
@@ -530,9 +599,13 @@ def create_tool_order(
     stamp_mode: str | None = None,
     relief: str | None = None,
     handle_size: str | None = None,
+    geometry_semantics: GeometrySemantics = "legacy_svg",
 ) -> GenerationSummary:
     """
     Sauvegarde une commande sur disque — uniquement à la demande utilisateur.
+
+    Propager ``geometry_semantics`` depuis la source (ex. Atelier
+    ``resolved_motif``) — ne jamais le déduire ici.
     """
     preview = generate_preview_tool(
         product_type=product_type,
@@ -547,6 +620,7 @@ def create_tool_order(
         stamp_mode=stamp_mode,
         relief=relief,
         handle_size=handle_size,
+        geometry_semantics=geometry_semantics,
     )
     if preview.mesh is None or preview.info is None:
         raise RuntimeError("Génération impossible.")
