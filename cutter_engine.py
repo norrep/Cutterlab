@@ -520,14 +520,139 @@ def _heal_silhouette(outer, blade_thickness: float):
 _RING_REUNIFY_AREA_SHRINK_MIN = 0.5
 _RING_REUNIFY_AREA_GROWTH_MAX = 1.5
 
-def make_ring(outer, wall_thickness):
-    inner = outer.buffer(-wall_thickness)
+# Seuils locaux reunify — aire hors [SHRINK_MIN, GROWTH_MAX] × original = dérive.
+_RING_REUNIFY_AREA_SHRINK_MIN = 0.5
+
+_RING_REUNIFY_AREA_GROWTH_MAX = 1.5
+
+def _validate_reunified_ring_topology(original_ring, joined):
+    """
+    Valide un anneau après reunify morphologique.
+
+    La réduction du nombre de composants est l'objectif de la reunification
+    et n'est donc pas rejetée. Les trous doivent être conservés un-à-un ;
+    un trou supplémentaire ou une dérive d'aire (effondrement / croissance)
+    est fatal.
+
+    Contrat ``make_valid`` (dans ``_try_reunify_ring_fragments``) :
+    candidat brut invalide → ``make_valid`` autorisé → accepté uniquement si
+    tous les invariants ci-dessous passent sur le candidat réparé.
+    """
+    from core.hole_matching import interiors_as_polygons, match_holes_one_to_one
+
+    after = _topology_snapshot(joined)
+    if after["empty"] or not after["valid"]:
+        raise SilhouetteHealError(
+            "Réunification d'anneau : résultat vide ou invalide.",
+            code="ring_reunify_topology_rejected",
+        )
+
+    before = _topology_snapshot(original_ring)
+    if before["area"] > 0:
+        ratio = after["area"] / before["area"]
+        if ratio < _RING_REUNIFY_AREA_SHRINK_MIN:
+            raise SilhouetteHealError(
+                "Réunification d'anneau : effondrement d'aire "
+                f"(before={before['area']:.6f}, after={after['area']:.6f}, "
+                f"ratio={ratio:.6f}, min={_RING_REUNIFY_AREA_SHRINK_MIN}).",
+                code="ring_reunify_topology_rejected",
+            )
+        if ratio > _RING_REUNIFY_AREA_GROWTH_MAX:
+            raise SilhouetteHealError(
+                "Réunification d'anneau : croissance d'aire excessive "
+                f"(before={before['area']:.6f}, after={after['area']:.6f}, "
+                f"ratio={ratio:.6f}, max={_RING_REUNIFY_AREA_GROWTH_MAX}).",
+                code="ring_reunify_topology_rejected",
+            )
+
+    original_holes = interiors_as_polygons(original_ring)
+    candidate_holes = interiors_as_polygons(joined)
+    if len(candidate_holes) < len(original_holes):
+        raise SilhouetteHealError(
+            "Réunification d'anneau : trou perdu.",
+            code="ring_reunify_topology_rejected",
+        )
+    if len(candidate_holes) > len(original_holes):
+        raise SilhouetteHealError(
+            "Réunification d'anneau : trou supplémentaire.",
+            code="ring_reunify_topology_rejected",
+        )
+    if original_holes and not match_holes_one_to_one(original_holes, candidate_holes):
+        raise SilhouetteHealError(
+            "Réunification d'anneau : trous non correspondants.",
+            code="ring_reunify_topology_rejected",
+        )
+    return joined
+
+def _try_reunify_ring_fragments(ring, heal_mm: float):
+    """
+    Réunification d'un anneau MultiPolygon fragmenté.
+
+    Sur ``GEOM_ERRORS`` : ``SilhouetteHealError(code="ring_reunify_failed")``.
+    Sur dérive topologique (trous / aire / validité) :
+    ``SilhouetteHealError(code="ring_reunify_topology_rejected")``.
+    Les erreurs de programmation remontent sans transformation.
+
+    Candidat brut invalide : ``make_valid`` est autorisé ; le résultat réparé
+    n'est accepté que si ``_validate_reunified_ring_topology`` valide tous les
+    invariants (trous, aire, validité).
+    """
+    from shapely.validation import make_valid
+
+    from core.hole_matching import GEOM_ERRORS
+
+    try:
+        joined = ring.buffer(heal_mm * 0.5).buffer(-heal_mm * 0.5)
+        if not joined.is_empty and not joined.is_valid:
+            joined = make_valid(joined)
+    except GEOM_ERRORS as exc:
+        raise SilhouetteHealError(
+            f"Réunification d'anneau impossible : {exc}",
+            code="ring_reunify_failed",
+        ) from exc
+
+    return _validate_reunified_ring_topology(ring, joined)
+
+def make_ring(outer, wall_thickness, *, _healed=None):
+    """
+    Anneau paroi = outer − buffer(-wall_thickness).
+
+    ``_healed`` : géométrie déjà passée par ``_heal_silhouette`` (interne).
+    Si fournie, aucun second heal n'est exécuté.
+    """
+    from shapely.validation import make_valid
+
+    if _healed is not None:
+        geom = _healed
+    else:
+        geom = outer if outer.is_valid else make_valid(outer)
+        if geom.is_empty:
+            raise ValueError(
+                f"Forme trop petite pour une paroi de {wall_thickness} mm."
+            )
+        geom, _heal_diags = _heal_silhouette(geom, wall_thickness)
+
+    if geom.is_empty:
+        raise ValueError(
+            f"Forme trop petite pour une paroi de {wall_thickness} mm."
+        )
+    heal = _silhouette_heal_mm(wall_thickness, geom)
+
+    inner = geom.buffer(-wall_thickness)
     if inner.is_empty:
         raise ValueError(
             f"Forme trop petite pour une paroi de {wall_thickness} mm."
         )
-    return outer.difference(inner)
-
+    ring = geom.difference(inner)
+    if ring.is_empty:
+        raise ValueError(
+            f"Forme trop petite pour une paroi de {wall_thickness} mm."
+        )
+    if not ring.is_valid:
+        ring = make_valid(ring)
+    if ring.geom_type == "MultiPolygon" and len(ring.geoms) > 1:
+        ring = _try_reunify_ring_fragments(ring, heal)
+    return ring
 
 def extrude_shape(geometry, height, z_offset=0.0):
     meshes = []
@@ -625,13 +750,46 @@ def _wall_total_height(params: CutterParams) -> float:
     return max(rim_z_start(params) - overlap_z, params.base_height)
 
 
-def build_wall(outer, params: CutterParams, blade_thickness: float | None = None):
+def build_wall(
+    outer,
+    params: CutterParams,
+    blade_thickness: float | None = None,
+    *,
+    _healed=None,
+):
     """Paroi fine creuse : pied + zone de coupe (s'arrête sous la poignée)."""
     total_h = _wall_total_height(params)
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
-    ring = make_ring(outer, blade)
-    return extrude_shape(ring, total_h, z_offset=0.0)
+    ring = make_ring(outer, blade, _healed=_healed)
+    wall = extrude_shape(ring, total_h, z_offset=0.0)
+    if wall.is_empty or len(getattr(wall, "faces", [])) == 0:
+        raise ValueError("Extrusion de paroi vide.")
+    if not wall.is_volume:
+        wall.merge_vertices()
+        wall.update_faces(wall.nondegenerate_faces())
+        wall.remove_unreferenced_vertices()
+        trimesh.repair.fix_normals(wall)
+        try:
+            trimesh.repair.fill_holes(wall)
+        except (RuntimeError, ValueError) as exc:
+            raise ValueError(
+                f"Réparation de paroi échouée ({type(exc).__name__}) : {exc}"
+            ) from exc
+    if not wall.is_volume:
+        raise ValueError(
+            "Paroi non volumique après extrusion (anneau fragmenté ou pincé). "
+            "Simplifiez le dessin ou élargissez les traits."
+        )
+    return wall
 
+
+# Pénétration minimale de la plaque commune dans les lames (union volumique).
+MULTIPART_BASE_WALL_PENETRATE_MM = 1.0
+# Marge minimale : z_bottom(base) >= cutting_top + cette valeur (mm).
+MULTIPART_BASE_CUTTING_CLEARANCE_MM = RIB_CUTTING_ZONE_CLEARANCE_MM
+# Quantification des bornes pour la clé canonique multipart (mm).
+_MULTIPART_BOUNDS_QUANTIZE_DECIMALS = 6
+_MULTIPART_METRIC_QUANTIZE_DECIMALS = 9
 
 def cutting_zone_height(params: CutterParams) -> float:
     return min(CUTTING_ZONE_HEIGHT_MM, _wall_total_height(params) * 0.5)
@@ -759,19 +917,20 @@ def build_handle(
 
 def _build_wall_and_handle(outer, params: CutterParams, blade_thickness: float | None = None):
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
-    wall = build_wall(outer, params, blade)
-    handle = build_handle(outer, params, blade)
+    # Un seul heal partagé : wall et handle reçoivent la même géométrie 2D.
+    healed, _heal_diags = _heal_silhouette(outer, blade)
+    wall = build_wall(healed, params, blade, _healed=healed)
+    handle = build_handle(healed, params, blade)
     handle_z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
     handle_z_top = rim_z_start(params) + params.rim_height
     handle = attach_cutter_handle_badge(
         handle,
-        outer,
+        healed,
         rim_thickness=params.rim_thickness,
         handle_z_bottom=handle_z_bottom,
         handle_z_top=handle_z_top,
     )
     return wall, handle
-
 
 def build_cutter_parts(outer, params: CutterParams, blade_thickness: float | None = None):
     wall, handle = _build_wall_and_handle(outer, params, blade_thickness)
