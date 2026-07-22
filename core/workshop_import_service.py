@@ -65,6 +65,8 @@ from core.orientation_convention import (
     hero_points_cds_from_polygon,
     polygon_path_d_cds,
 )
+from core.mesh_boolean_union import MeshBooleanUnionError
+from core.mesh_rib_anchor_validation import RibAnchorValidationError
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from svg_utils import load_scaled_polygons_from_bytes
@@ -76,6 +78,7 @@ HERO_CONTOUR_MAX_POINTS = 120
 WORKSHOP_PREVIEW_FINE_DETAILS = True
 # Lissage minimal — retire le bruit de vectorisation sans adoucir le motif.
 WORKSHOP_DEFAULT_SMOOTH = 1
+
 
 
 def _workshop_min_area_px(crop_w: int, crop_h: int) -> int:
@@ -141,6 +144,39 @@ def _workshop_import_failure(
         debug_message=debug_message,
     )
 
+def _analyze_failure_result(
+    *,
+    session_id: str | None,
+    source_type: str | None,
+    analyze_result: AnalyzeContourResult,
+    stage: str | None = None,
+    error_message: str | None = None,
+    debug_message: str | None = None,
+) -> WorkshopImportResult:
+    """Échec analyse : propage ``AnalyzeContourResult.error_code`` typé."""
+    drawing = analyze_result.drawing
+    manifest: dict[str, Any] | None = None
+    if drawing is not None and drawing.topology_decision:
+        manifest = {"topologyDecision": drawing.topology_decision}
+        if drawing.user_decisions:
+            manifest["userDecisions"] = drawing.user_decisions
+
+    return WorkshopImportResult(
+        ok=False,
+        session_id=session_id,
+        source_type=source_type,
+        error=(
+            error_message
+            if error_message is not None
+            else (analyze_result.error or "Analyse impossible.")
+        ),
+        error_code=analyze_result.error_code or "analyze_failed",
+        stage=stage,
+        debug_message=debug_message,
+        manifest=manifest,
+    )
+
+
 
 def _user_message_for_analyze_error(message: str) -> str:
     lowered = message.lower()
@@ -168,19 +204,41 @@ def _dependency_error_code(error: Exception) -> str | None:
 
 
 def _error_code_for_exception(error: Exception) -> str:
-    from core.mesh_rib_anchor_validation import RibAnchorValidationError
+    """Mappe une exception métier preview → code API stable.
+
+    Priorité : attribut ``.code`` typé, puis classes connues déjà importées
+    au chargement du module, puis heuristiques de message. Aucun import
+    dynamique — surtout pas ``cutter_engine``.
+    """
+    typed = getattr(error, "code", None)
+    if isinstance(typed, str) and typed.strip():
+        return typed.strip()
 
     dep = _dependency_error_code(error)
     if dep:
         return dep
     if isinstance(error, RibAnchorValidationError):
         return "mesh_failed"
+    if isinstance(error, MeshBooleanUnionError):
+        return "mesh_failed"
+
     message = str(error).lower()
+    if (
+        "non étanche" in message
+        or "watertight" in message
+        or "dégénér" in message
+        or "degenerat" in message
+        or "mesh vide" in message
+        or "non volumique" in message
+        or "faces dégénérées" in message
+    ):
+        return "mesh_failed"
     if "glb" in message or "manifest" in message:
         return "preview_failed"
     if "contour" in message or "vector" in message or "svg" in message:
         return "analyze_failed"
     return "preview_failed"
+
 
 
 def _ensure_workshop_mesh_params(
@@ -281,6 +339,7 @@ class WorkshopCleanRequest:
     cleaning: WorkshopCleaningSettings = field(
         default_factory=WorkshopCleaningSettings
     )
+    user_topology_choices: dict[str, Any] | None = None
 
 
 @dataclass
@@ -294,6 +353,8 @@ class WorkshopImportRequest:
     session_id: str | None = None
     output_dir: Path | None = None
     cleaning: WorkshopCleaningSettings | None = None
+    """Choix topologiques persistés (parties / zones intérieures)."""
+    user_topology_choices: dict[str, Any] | None = None
 
 
 @dataclass
@@ -325,6 +386,11 @@ class WorkshopImportResult:
             payload["stage"] = self.stage
         if self.debug_message and _workshop_import_debug_enabled():
             payload["debugMessage"] = self.debug_message
+        if self.manifest:
+            if self.manifest.get("topologyDecision"):
+                payload["topologyDecision"] = self.manifest["topologyDecision"]
+            if self.manifest.get("userDecisions"):
+                payload["userDecisions"] = self.manifest["userDecisions"]
         return payload
 
 
@@ -437,19 +503,21 @@ def _workshop_size_from_svg_bytes(
 ) -> WorkshopSizeSpec:
     """Calcule les dimensions cibles depuis le motif source (avant mise à l'échelle)."""
     from cutter_engine import CutterParams, load_polygons
-    from stamp_engine import imprint_dimensions
     from svg_utils import load_all_closed_polygons
 
     path = _svg_bytes_to_temp_path(svg_bytes)
     try:
         if product_type == "cutter":
             params = CutterParams()
-            # motif.svg Atelier : silhouettes multipart, pas d'islands implicites.
             main, _ = load_polygons(
                 path, params, geometry_semantics="resolved_motif"
             )
             source_w, source_h = bounding_dimensions(main)
         else:
+            # Import local : symbole absent du stamp_engine HEAD archive ;
+            # le chemin cutter Atelier ne doit pas en dépendre.
+            from stamp_engine import imprint_dimensions
+
             polygons = load_all_closed_polygons(path, 150, min_area=0.01)
             source_w, source_h = imprint_dimensions(polygons)
         return resolve_workshop_size(source_w, source_h, max_dimension_mm)
@@ -631,6 +699,7 @@ def analyze_raster_to_svg(
     file_bytes: bytes,
     cleaning: WorkshopCleaningSettings | None = None,
     product_type: str = "cutter",
+    user_topology_choices: dict[str, Any] | None = None,
 ) -> AnalyzeContourResult:
     """
     Photo / raster → source structurée + motif de fabrication (outer actif seul pour cutter).
@@ -666,6 +735,10 @@ def analyze_raster_to_svg(
         result.polygons,
         product_type=product_type,
         cleanup=clean.smooth,
+        user_topology_choices=user_topology_choices,
+        source_kind="raster",
+        manual_crop=getattr(clean, "manual_crop", None),
+        invert=bool(getattr(clean, "invert", False)),
     )
 
 
@@ -673,6 +746,7 @@ def analyze_svg_bytes(
     file_bytes: bytes,
     cleaning: WorkshopCleaningSettings | None = None,
     product_type: str = "cutter",
+    user_topology_choices: dict[str, Any] | None = None,
 ) -> AnalyzeContourResult:
     """SVG uploadé → source structurée + motif de fabrication."""
     clean = (cleaning or WorkshopCleaningSettings()).clamped()
@@ -694,6 +768,10 @@ def analyze_svg_bytes(
         polygons,
         product_type=product_type,
         cleanup=clean.smooth,
+        user_topology_choices=user_topology_choices,
+        source_kind="svg",
+        manual_crop=None,
+        invert=False,
     )
 
 
@@ -772,8 +850,8 @@ def build_preview_for_motif(
         file_name=file_name,
         depth=depth_label,
         solidity=solidity_label,
-        contour_fidelity=contour_fidelity,
         workshop_fast=True,
+        contour_fidelity=contour_fidelity,
         geometry_semantics="resolved_motif",
     )
 
@@ -951,6 +1029,7 @@ def _process_source_to_preview(
     width_mm: float,
     cleaning: WorkshopCleaningSettings,
     material_intent: str | None = None,
+    user_topology_choices: dict[str, Any] | None = None,
 ) -> WorkshopImportResult:
     clean = cleaning.clamped()
     _workshop_log("upload received", session_id=session_id, detail=file_name)
@@ -958,10 +1037,16 @@ def _process_source_to_preview(
 
     if source_type == "svg":
         _workshop_log("source decoded", session_id=session_id, detail="svg")
-        analyze_result = analyze_svg_bytes(file_bytes, clean, product_type)
+        analyze_result = analyze_svg_bytes(
+            file_bytes, clean, product_type,
+            user_topology_choices=user_topology_choices,
+        )
     else:
         _workshop_log("source decoded", session_id=session_id, detail="raster")
-        analyze_result = analyze_raster_to_svg(file_bytes, clean, product_type)
+        analyze_result = analyze_raster_to_svg(
+            file_bytes, clean, product_type,
+            user_topology_choices=user_topology_choices,
+        )
 
     from core.workshop_clean_timer import get_clean_timer
 
@@ -975,13 +1060,12 @@ def _process_source_to_preview(
             session_id=session_id,
             detail=f"FAILED {analyze_result.error}",
         )
-        return WorkshopImportResult(
-            ok=False,
+        return _analyze_failure_result(
             session_id=session_id,
             source_type=source_type,
-            error=_user_message_for_analyze_error(analyze_result.error or ""),
-            error_code="analyze_failed",
+            analyze_result=analyze_result,
             stage="contour_extract",
+            error_message=_user_message_for_analyze_error(analyze_result.error or ""),
             debug_message=analyze_result.error,
         )
 
@@ -1035,6 +1119,11 @@ def _process_source_to_preview(
             error_code=_error_code_for_exception(error),
             user_message=str(error),
         )
+
+    if drawing.topology_decision:
+        manifest["topologyDecision"] = drawing.topology_decision
+    if drawing.user_decisions:
+        manifest["userDecisions"] = drawing.user_decisions
 
     _workshop_log("manifest written", session_id=session_id)
 
@@ -1093,10 +1182,17 @@ def _analyze_session_source(
     source_type: str,
     cleaning: WorkshopCleaningSettings,
     product_type: str = "cutter",
+    user_topology_choices: dict[str, Any] | None = None,
 ) -> AnalyzeContourResult:
     if source_type == "svg":
-        return analyze_svg_bytes(file_bytes, cleaning, product_type)
-    return analyze_raster_to_svg(file_bytes, cleaning, product_type)
+        return analyze_svg_bytes(
+            file_bytes, cleaning, product_type,
+            user_topology_choices=user_topology_choices,
+        )
+    return analyze_raster_to_svg(
+        file_bytes, cleaning, product_type,
+        user_topology_choices=user_topology_choices,
+    )
 
 
 def _vectorization_inputs_changed(
@@ -1245,13 +1341,16 @@ def _reapply_contour_from_motif(
     if timer:
         timer.mark("contour fidelity applied")
 
+    # Fast path : pas d'analyse. Préserver topologyDecision / userDecisions
+    # déjà présents dans le manifest (via merge existant) — ne rien inventer.
+    existing = _read_existing_manifest(output_dir)
     manifest = _write_contour_artifacts(
         session_id=session_id,
         output_dir=output_dir,
         display_polygons=display_polygons,
         main_polygon=main_polygon,
         contour_fidelity=clean.contour_fidelity,
-        existing_manifest=_read_existing_manifest(output_dir),
+        existing_manifest=existing,
     )
     _update_session_cleaning(output_dir, clean)
 
@@ -1279,6 +1378,7 @@ def _process_source_to_contour(
     source_type: str,
     cleaning: WorkshopCleaningSettings,
     material_intent: str | None = None,
+    user_topology_choices: dict[str, Any] | None = None,
 ) -> WorkshopImportResult:
     """Niveau 1 — vectorisation + preview fidélité, sans GLB."""
     clean = cleaning.clamped()
@@ -1287,6 +1387,7 @@ def _process_source_to_contour(
         source_type=source_type,
         cleaning=clean,
         product_type=product_type,
+        user_topology_choices=user_topology_choices,
     )
 
     from core.workshop_clean_timer import get_clean_timer
@@ -1296,12 +1397,10 @@ def _process_source_to_contour(
         timer.mark("contour vectorized")
 
     if not analyze_result.ok:
-        return WorkshopImportResult(
-            ok=False,
+        return _analyze_failure_result(
             session_id=session_id,
             source_type=source_type,
-            error=analyze_result.error or "Analyse impossible.",
-            error_code="analyze_failed",
+            analyze_result=analyze_result,
         )
 
     svg_bytes = analyze_result.motif_svg_bytes
@@ -1503,6 +1602,7 @@ def reprocess_workshop_contour(request: WorkshopCleanRequest) -> WorkshopImportR
                 source_type=source_type,
                 cleaning=cleaning,
                 material_intent=material_intent,
+                user_topology_choices=request.user_topology_choices,
             )
         timer.mark("contour cleaning done" if result.ok else "contour cleaning failed")
         timer.mark("response ready")
@@ -1556,19 +1656,19 @@ def generate_workshop_preview(request: WorkshopCleanRequest) -> WorkshopImportRe
             timer.mark("motif loaded")
         else:
             timer.mark("motif missing — re-analyze")
-            svg_bytes, _, analyze_error = _analyze_session_source(
+            analyze_result = _analyze_session_source(
                 file_bytes=file_bytes,
                 source_type=source_type,
                 cleaning=cleaning,
+                product_type=request.product_type,
             )
-            if analyze_error:
-                return WorkshopImportResult(
-                    ok=False,
+            if not analyze_result.ok:
+                return _analyze_failure_result(
                     session_id=request.session_id,
                     source_type=source_type,
-                    error=analyze_error,
-                    error_code="analyze_failed",
+                    analyze_result=analyze_result,
                 )
+            svg_bytes = analyze_result.motif_svg_bytes
             motif_path.write_bytes(svg_bytes)
 
         timer.mark("preview generation start")
@@ -1640,6 +1740,7 @@ def reprocess_workshop_session(request: WorkshopCleanRequest) -> WorkshopImportR
             width_mm=request.width_mm,
             cleaning=cleaning,
             material_intent=material_intent,
+            user_topology_choices=request.user_topology_choices,
         )
         timer.mark("contour cleaning done" if result.ok else "contour cleaning failed")
         if result.ok:
@@ -1713,6 +1814,7 @@ def import_workshop_drawing(request: WorkshopImportRequest) -> WorkshopImportRes
         width_mm=request.width_mm,
         cleaning=cleaning,
         material_intent=request.material_intent,
+        user_topology_choices=request.user_topology_choices,
     )
 
 
