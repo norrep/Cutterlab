@@ -2330,15 +2330,31 @@ def prepare_polygons_for_product(
     polygons: list[Polygon],
     product_type: str,
     cleanup: int = 0,
+    *,
+    preserve_counter_holes: bool = False,
 ) -> list[Polygon]:
     """
     Adapte les polygones vectorisés selon l'outil choisi.
 
     - tampon : fidèle au dessin (trous et double trait conservés)
-    - emporte-pièce : contour médian unique (trait épais → une seule ligne)
+    - emporte-pièce (défaut ``preserve_counter_holes=False``) : comportement
+      legacy — contour médian / strip des trous (``_exterior_only`` + centerline)
+    - emporte-pièce (``preserve_counter_holes=True``) : conserve tous les trous
+      utilisables (contrat fabrication). Intention fournie par l'appelant —
+      jamais déduite du nombre de trous, de leur aire ou du nom de fichier.
     """
     cleanup = _clamp_cleanup(cleanup)
-    merged = [_filter_tiny_holes(poly) for poly in _merge_nested_polygons(polygons)]
+    if preserve_counter_holes:
+        from core.contour_fabrication import preserve_usable_holes
+
+        merged = [
+            preserve_usable_holes(poly)
+            for poly in _merge_nested_polygons(polygons)
+        ]
+    else:
+        merged = [
+            _filter_tiny_holes(poly) for poly in _merge_nested_polygons(polygons)
+        ]
 
     if product_type == "stamp":
         if cleanup == 0:
@@ -2352,13 +2368,26 @@ def prepare_polygons_for_product(
     for polygon in merged:
         if polygon.is_empty:
             continue
-        centerline = _exterior_only(_polygon_to_centerline(polygon))
-        if cleanup > 0 and not centerline.is_empty:
-            centerline = _smooth_polygon_exterior(
-                centerline, cleanup, preserve_holes=False
+        if preserve_counter_holes:
+            # Politique explicite topology / resolved motif : pas d'heuristique
+            # ``_is_stroke_annulus`` — les trous utilisables restent.
+            prepared = polygon
+        else:
+            # Legacy : centerline historique (strip des trous).
+            prepared = _exterior_only(_polygon_to_centerline(polygon))
+        if cleanup > 0 and not prepared.is_empty:
+            prepared = _smooth_polygon_exterior(
+                prepared,
+                cleanup,
+                preserve_holes=bool(
+                    preserve_counter_holes and prepared.interiors
+                ),
             )
-        if not centerline.is_empty:
-            simplified.append(_exterior_only(centerline))
+        if not prepared.is_empty:
+            if preserve_counter_holes and prepared.interiors:
+                simplified.append(prepared)
+            else:
+                simplified.append(_exterior_only(prepared))
     return simplified
 
 
