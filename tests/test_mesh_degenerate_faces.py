@@ -73,14 +73,19 @@ def test_star_zero_area_faces_reduced_vs_baseline() -> None:
     assert zero_area_face_count(mesh) <= 22
 
 
-def test_star_manufacturing_approved_despite_collinear_seam_faces() -> None:
+def test_star_manufacturing_approved_after_collinear_seam_cleanup() -> None:
+    """W1 mesh_union cleanup repairs collinear boolean-seam faces on star."""
     mesh, _ = _build_mesh(ROOT / "fixtures" / "test-star.svg", 80.0)
+    # Source mesh itself must no longer carry zero-area collinear seam faces.
+    assert zero_area_face_count(mesh) == 0
     report = analyze_external_mesh(mesh)
     assert report["external"]["boundaryEdges"] == 0
     assert report["external"]["nonManifoldEdges"] == 0
     assert report["trimesh"]["watertight"] is True
     assert report["manufacturingValidation"]["status"] == "approved"
     assert report["slicerReady"] is True
-    assert report["numericalQuality"]["zeroAreaFaces"] > 0
-    assert report["numericalQuality"]["status"] == "warning"
-    assert report["numericalQuality"]["source"] == "manifold_boolean_seams"
+    # Former contract expected zeroAreaFaces > 0 (manifold_boolean_seams warning).
+    # After cleanup the star must be numerically clean, not merely manufacturing-approved.
+    assert report["numericalQuality"]["zeroAreaFaces"] == 0
+    assert report["numericalQuality"]["status"] == "ok"
+    assert report["numericalQuality"]["source"] is None
