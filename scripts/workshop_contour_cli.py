@@ -17,7 +17,10 @@ from core.workshop_import_service import (  # noqa: E402
     WorkshopCleaningSettings,
     reprocess_workshop_contour,
 )
-from scripts.workshop_clean_cli import _parse_bool  # noqa: E402
+from scripts.workshop_clean_cli import (  # noqa: E402
+    _parse_bool,
+    parse_user_topology_choices_arg,
+)
 
 
 def main() -> int:
@@ -37,11 +40,31 @@ def main() -> int:
         default="inside",
         choices=["inside", "center", "outside"],
     )
+    parser.add_argument(
+        "--user-topology-choices",
+        default="",
+        help="JSON objet UserTopologyChoices (forwarding brut, pas de défaut inventé).",
+    )
     args = parser.parse_args()
 
     manual_crop = None
     if args.manual_crop.strip():
         manual_crop = json.loads(args.manual_crop)
+
+    try:
+        choices = parse_user_topology_choices_arg(args.user_topology_choices)
+    except ValueError as exc:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "error": str(exc),
+                    "errorCode": "topology_choices_invalid",
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 1
 
     cleaning = WorkshopCleaningSettings(
         denoise=args.denoise,
@@ -60,6 +83,7 @@ def main() -> int:
             width_mm=args.width_mm,
             product_type=args.product_type,
             cleaning=cleaning,
+            user_topology_choices=choices,
         )
     )
 

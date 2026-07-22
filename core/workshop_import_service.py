@@ -610,6 +610,43 @@ def _guard_max_dimension(width_mm: float, product_type: str) -> WorkshopImportRe
     )
 
 
+def _persist_topology_pending_session(
+    *,
+    output_dir: Path,
+    file_name: str,
+    file_bytes: bytes,
+    source_type: str,
+    cleaning: WorkshopCleaningSettings,
+    material_intent: str | None,
+    analyze_result: AnalyzeContourResult,
+) -> None:
+    """Source + contours topologiques — reprocess contour/clean après pending."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    _persist_session_source(
+        output_dir,
+        file_name=file_name,
+        file_bytes=file_bytes,
+        source_type=source_type,
+        cleaning=cleaning,
+        material_intent=material_intent,
+    )
+    drawing = analyze_result.drawing
+    if drawing is not None and analyze_result.source_svg_bytes:
+        persist_drawing_contours(
+            output_dir, drawing, analyze_result.source_svg_bytes
+        )
+    manifest: dict[str, Any] = {}
+    if drawing is not None and drawing.topology_decision:
+        manifest["topologyDecision"] = drawing.topology_decision
+        if drawing.user_decisions:
+            manifest["userDecisions"] = drawing.user_decisions
+    if manifest:
+        _manifest_path(output_dir).write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+
 def _persist_session_source(
     output_dir: Path,
     *,
@@ -1088,6 +1125,16 @@ def _process_source_to_preview(
             session_id=session_id,
             detail=f"FAILED {analyze_result.error}",
         )
+        if analyze_result.error_code == "topology_pending_user_confirmation":
+            _persist_topology_pending_session(
+                output_dir=output_dir,
+                file_name=file_name,
+                file_bytes=file_bytes,
+                source_type=source_type,
+                cleaning=clean,
+                material_intent=material_intent,
+                analyze_result=analyze_result,
+            )
         return _analyze_failure_result(
             session_id=session_id,
             source_type=source_type,

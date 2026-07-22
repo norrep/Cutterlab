@@ -116,6 +116,8 @@ def test_import_pending_confirmation_keeps_typed_code_and_topology(
     assert result.manifest is not None
     assert result.manifest["topologyDecision"]["needsUserConfirmation"] is True
     assert not (tmp_path / "motif.svg").exists()
+    assert (tmp_path / "session.json").is_file()
+    assert (tmp_path / "source").is_dir()
 
     api_payload = result.to_api_dict()
     assert api_payload["errorCode"] == "topology_pending_user_confirmation"
