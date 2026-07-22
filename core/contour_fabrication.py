@@ -1,4 +1,4 @@
-"""Assemblage fabrication cutter â€” trous utilisables + silhouettes multi-composants."""
+"""Assemblage fabrication cutter — trous utilisables + silhouettes multi-composants."""
 
 from __future__ import annotations
 
@@ -16,34 +16,34 @@ from core.hole_matching import (
     match_holes_one_to_one,
 )
 
-# Contours intÃ©rieurs â€” garde-fou relatif (secondaire)
+# Contours intérieurs — garde-fou relatif (secondaire)
 USABLE_INTERIOR_AREA_RATIO = 0.015
-# Seuils physiques (mm) â€” cohÃ©rents Ã  30 mm et 95 mm quand l'Ã©chelle est connue
+# Seuils physiques (mm) — cohérents Ã  30 mm et 95 mm quand l'échelle est connue
 MIN_HOLE_AREA_MM2 = 1.5
 MIN_HOLE_MIN_SIDE_MM = 1.2
 MIN_HOLE_FABRICABLE_WIDTH_MM = 0.9
-# Garde-fou relatif bas (ne pas garder un micro-trou mÃªme si mm OK Ã  grande taille)
+# Garde-fou relatif bas (ne pas garder un micro-trou même si mm OK Ã  grande taille)
 USABLE_INTERIOR_AREA_RATIO_FLOOR = 0.002
 
 # Orphan / peer : aire min. relative Ã  l'outer pour entrer en fabrication
 PEER_AREA_RATIO_MIN = 0.08
-# Pont auto : gap max relatif Ã  la taille caractÃ©ristique du plus petit
+# Pont auto : gap max relatif Ã  la taille caractéristique du plus petit
 BRIDGE_GAP_RATIO_MAX = 0.25
-# Pont auto : gap physique max (mm) si Ã©chelle fournie
+# Pont auto : gap physique max (mm) si échelle fournie
 BRIDGE_GAP_MAX_MM = 8.0
-# Pont auto : largeur corridor fabricable (mm) bornÃ©e
+# Pont auto : largeur corridor fabricable (mm) bornée
 BRIDGE_WIDTH_MIN_MM = 1.2
 BRIDGE_WIDTH_MAX_MM = 4.0
 # Alignement horizontal (fraction de la largeur du principal)
 BRIDGE_HORIZONTAL_ALIGN_RATIO = 0.45
-# Le secondaire doit Ãªtre majoritairement au-dessus du principal
+# Le secondaire doit être majoritairement au-dessus du principal
 BRIDGE_ABOVE_OVERLAP_RATIO = 0.55
 
-# Conservation d'un opÃ©rande dans le rÃ©sultat de bridge :
+# Conservation d'un opérande dans le résultat de bridge :
 # intersection(result, operand).area / operand.area â‰¥ ce seuil.
 BRIDGE_OPERAND_COVERAGE_MIN = 0.999
 
-# fab_role acceptÃ©s pour un separate_component / orphan candidat
+# fab_role acceptés pour un separate_component / orphan candidat
 SUPPORTED_SEPARATE_FAB_ROLES = frozenset(
     {
         "bridge_candidate",
@@ -70,7 +70,7 @@ BridgeGeometryCode = Literal[
 
 
 class FabricationStateError(ValueError):
-    """Contrat fabrication violÃ© (rÃ´les manquants / incohÃ©rents)."""
+    """Contrat fabrication violé (rôles manquants / incohérents)."""
 
     def __init__(self, message: str, *, code: str, contour_id: str | None = None) -> None:
         super().__init__(message)
@@ -79,7 +79,7 @@ class FabricationStateError(ValueError):
 
 
 class HolePreservationError(ValueError):
-    """Trous Â« kept Â» perdus ou non matchÃ©s aprÃ¨s reconstruction / rÃ©paration."""
+    """Trous « kept » perdus ou non matchés après reconstruction / réparation."""
 
     def __init__(self, message: str, *, code: str = "kept_hole_loss") -> None:
         super().__init__(message)
@@ -88,7 +88,7 @@ class HolePreservationError(ValueError):
 
 @dataclass(frozen=True)
 class BridgeGeometryResult:
-    """RÃ©sultat explicite d'une tentative de pont gÃ©omÃ©trique."""
+    """Résultat explicite d'une tentative de pont géométrique."""
 
     geometry: Polygon | None
     accepted: bool
@@ -100,10 +100,10 @@ class BridgeGeometryResult:
 @dataclass(frozen=True)
 class ResolvedCutterGeometry:
     """
-    EntrÃ©e dÃ©jÃ  rÃ©solue pour le moteur 3D â€” aucune reclassification d'intention.
-    ``functional_islands`` : Ã®lots Ã  soustraire de la cavitÃ© (SVG legacy / rare).
+    Entrée déjÃ  résolue pour le moteur 3D — aucune reclassification d'intention.
+    ``functional_islands`` : îlots Ã  soustraire de la cavité (SVG legacy / rare).
     ``mode`` : single = une lame ; multipart = plusieurs lames / base commune.
-    ``semantics`` : contrat d'entrÃ©e ayant produit cette gÃ©omÃ©trie.
+    ``semantics`` : contrat d'entrée ayant produit cette géométrie.
     """
 
     main: Polygon | MultiPolygon
@@ -113,21 +113,21 @@ class ResolvedCutterGeometry:
 
 
 def _clean_motif_polygon(part, index: int) -> Polygon:
-    """Fail-closed : une entrÃ©e motif = un Polygon unique (pas d'Ã©clatement)."""
+    """Fail-closed : une entrée motif = un Polygon unique (pas d'éclatement)."""
     if part is None:
-        raise ValueError(f"Motif polygon[{index}] refusÃ© : None.")
+        raise ValueError(f"Motif polygon[{index}] refusé : None.")
     if getattr(part, "is_empty", True):
-        raise ValueError(f"Motif polygon[{index}] refusÃ© : gÃ©omÃ©trie vide.")
+        raise ValueError(f"Motif polygon[{index}] refusé : géométrie vide.")
     geom = part if part.is_valid else make_valid(part)
     if geom.is_empty:
         raise ValueError(
-            f"Motif polygon[{index}] refusÃ© : rÃ©paration vide "
-            f"(type d'entrÃ©e={getattr(part, 'geom_type', type(part).__name__)})."
+            f"Motif polygon[{index}] refusé : réparation vide "
+            f"(type d'entrée={getattr(part, 'geom_type', type(part).__name__)})."
         )
     if geom.geom_type != "Polygon":
         raise ValueError(
-            f"Motif polygon[{index}] refusÃ© : type final {geom.geom_type!r} "
-            "(attendu Polygon unique, pas d'Ã©clatement)."
+            f"Motif polygon[{index}] refusé : type final {geom.geom_type!r} "
+            "(attendu Polygon unique, pas d'éclatement)."
         )
     return geom
 
@@ -136,19 +136,19 @@ def resolve_cutter_geometry_from_motif(
     polygons: list,
 ) -> ResolvedCutterGeometry:
     """
-    Contrat motif.svg Atelier (resolved_motif) â€” fail-closed.
+    Contrat motif.svg Atelier (resolved_motif) — fail-closed.
 
-    Chaque entrÃ©e top-level est une silhouette dÃ©jÃ  dÃ©cidÃ©e :
-    refuse None / vide / non-Polygon / rÃ©paration MultiPolygon ;
-    prÃ©serve exactement la cardinalitÃ©.
+    Chaque entrée top-level est une silhouette déjÃ  décidée :
+    refuse None / vide / non-Polygon / réparation MultiPolygon ;
+    préserve exactement la cardinalité.
     """
     if not polygons:
-        raise ValueError("Aucun contour fermÃ© dans le SVG.")
+        raise ValueError("Aucun contour fermé dans le SVG.")
     cleaned = [_clean_motif_polygon(p, i) for i, p in enumerate(polygons)]
     if len(cleaned) != len(polygons):
         raise ValueError(
-            "CardinalitÃ© motif altÃ©rÃ©e "
-            f"({len(polygons)} â†’ {len(cleaned)})."
+            "Cardinalité motif altérée "
+            f"({len(polygons)} → {len(cleaned)})."
         )
     if len(cleaned) == 1:
         return ResolvedCutterGeometry(
@@ -169,17 +169,17 @@ def load_legacy_cutter_geometry(
     polygons: list,
 ) -> ResolvedCutterGeometry:
     """
-    Convention historique isolÃ©e (legacy_svg) pour ``generate_cutter`` / SVG directs.
+    Convention historique isolée (legacy_svg) pour ``generate_cutter`` / SVG directs.
 
-    - 1er path fermÃ© â†’ silhouette principale ;
-    - paths suivants â†’ islands fonctionnels (soustraction de cavitÃ© / ponts).
+    - 1er path fermé → silhouette principale ;
+    - paths suivants → islands fonctionnels (soustraction de cavité / ponts).
 
-    CompatibilitÃ© historique : ignore ``None`` / vides (filtre, pas d'erreur indexÃ©e).
-    Ne doit pas Ãªtre utilisÃ© pour un motif.svg Atelier.
+    Compatibilité historique : ignore ``None`` / vides (filtre, pas d'erreur indexée).
+    Ne doit pas être utilisé pour un motif.svg Atelier.
     """
     cleaned = [p for p in polygons if p is not None and not getattr(p, "is_empty", True)]
     if not cleaned:
-        raise ValueError("Aucun contour fermÃ© dans le SVG.")
+        raise ValueError("Aucun contour fermé dans le SVG.")
     if len(cleaned) == 1:
         return ResolvedCutterGeometry(
             main=cleaned[0],
@@ -200,7 +200,7 @@ def resolve_cutter_geometry_from_polygons(
     *,
     geometry_semantics: GeometrySemantics,
 ) -> ResolvedCutterGeometry:
-    """Dispatch explicite â€” jamais de sÃ©mantique silencieuse."""
+    """Dispatch explicite — jamais de sémantique silencieuse."""
     if geometry_semantics == "resolved_motif":
         return resolve_cutter_geometry_from_motif(polygons)
     if geometry_semantics == "legacy_svg":
@@ -269,9 +269,9 @@ def preserve_usable_holes(
     """
     Retire uniquement les micro-trous ; conserve les contre-formes utiles (A/B/O).
 
-    Si la reconstruction est invalide et rÃ©parÃ©e, tous les trous Â« kept Â» doivent
+    Si la reconstruction est invalide et réparée, tous les trous « kept » doivent
     survivre via ``match_holes_one_to_one``. Un ``buffer(0)`` qui perd un trou
-    ou introduit un parasite lÃ¨ve ``HolePreservationError``.
+    ou introduit un parasite lève ``HolePreservationError``.
     """
     if not polygon.interiors or polygon.is_empty:
         return polygon
@@ -293,12 +293,12 @@ def preserve_usable_holes(
     repaired = result.buffer(0) if not result.is_valid else result
     if repaired.is_empty:
         raise HolePreservationError(
-            "RÃ©paration des trous utilisables : rÃ©sultat vide.",
+            "Réparation des trous utilisables : résultat vide.",
             code="kept_hole_repair_empty",
         )
     if repaired.geom_type != "Polygon":
         raise HolePreservationError(
-            f"RÃ©paration des trous utilisables : type {repaired.geom_type!r} "
+            f"Réparation des trous utilisables : type {repaired.geom_type!r} "
             "(attendu Polygon).",
             code="kept_hole_repair_non_polygon",
         )
@@ -306,20 +306,20 @@ def preserve_usable_holes(
         repaired = make_valid(repaired)
         if repaired.geom_type != "Polygon" or repaired.is_empty or not repaired.is_valid:
             raise HolePreservationError(
-                "RÃ©paration des trous utilisables : Polygon invalide non rÃ©parable.",
+                "Réparation des trous utilisables : Polygon invalide non réparable.",
                 code="kept_hole_invalid",
             )
 
     surviving = interiors_as_polygons(repaired)
     if len(surviving) != len(kept_holes):
         raise HolePreservationError(
-            "RÃ©paration des trous utilisables : cardinalitÃ© des trous altÃ©rÃ©e "
-            f"({len(kept_holes)} â†’ {len(surviving)}).",
+            "Réparation des trous utilisables : cardinalité des trous altérée "
+            f"({len(kept_holes)} → {len(surviving)}).",
             code="kept_hole_loss",
         )
     if kept_holes and not match_holes_one_to_one(kept_holes, surviving):
         raise HolePreservationError(
-            "RÃ©paration des trous utilisables : matching un-Ã -un Ã©chouÃ© "
+            "Réparation des trous utilisables : matching un-Ã -un échoué "
             "(trou perdu ou parasite).",
             code="kept_hole_loss",
         )
@@ -331,7 +331,7 @@ def extract_active_holes(
     *,
     px_per_mm: float | None = None,
 ) -> list[Polygon]:
-    """Trous fabricables d'un polygone (aprÃ¨s filtre usable)."""
+    """Trous fabricables d'un polygone (après filtre usable)."""
     preserved = preserve_usable_holes(polygon, px_per_mm=px_per_mm)
     if preserved.is_empty or not preserved.interiors:
         return []
@@ -339,11 +339,11 @@ def extract_active_holes(
 
 
 def characteristic_size(poly: Polygon) -> float:
-    """Taille caractÃ©ristique (âˆšaire) â€” helper public pour topology / pont."""
+    """Taille caractéristique (âˆšaire) — helper public pour topology / pont."""
     return max(float(poly.area) ** 0.5, 1e-6)
 
 
-# Alias temporaire : topology_decision importe encore le nom privÃ©.
+# Alias temporaire : topology_decision importe encore le nom privé.
 _characteristic_size = characteristic_size
 
 
@@ -384,7 +384,7 @@ def should_auto_bridge(
     px_per_mm: float | None = None,
 ) -> bool:
     """
-    Pont silhouette autorisÃ© seulement si :
+    Pont silhouette autorisé seulement si :
     - exactement 2 composants significatifs ;
     - secondaire principalement au-dessus du principal ;
     - alignement horizontal compatible ;
@@ -460,7 +460,7 @@ def _reject_bridge(
 
 
 def _bridge_abort_diagnostic(bridge_result: BridgeGeometryResult) -> str:
-    """Diagnostic structurÃ© de fallback multipart aprÃ¨s Ã©chec de bridge."""
+    """Diagnostic structuré de fallback multipart après échec de bridge."""
     parts = [f"bridge_confirmed_aborted:code={bridge_result.code}"]
     if bridge_result.coverage_a is not None:
         parts.append(f"coverage_a={bridge_result.coverage_a:.6f}")
@@ -481,11 +481,11 @@ def bridge_polygons(
 
     Retourne un ``BridgeGeometryResult`` explicite. Aucun choix arbitraire
     de sous-composant (pas de ``max(area)``, pas de ``return a`` silencieux).
-    Les ``GEOM_ERRORS`` â†’ ``code=geos_error`` ; AttributeError / TypeError
+    Les ``GEOM_ERRORS`` → ``code=geos_error`` ; AttributeError / TypeError
     et autres erreurs de programmation se propagent.
 
-    Couvertures ``coverage_a`` / ``coverage_b`` : mesurÃ©es une seule fois dÃ¨s
-    qu'un Polygon candidat est disponible ; ``None`` si Ã©chec avant mesure.
+    Couvertures ``coverage_a`` / ``coverage_b`` : mesurées une seule fois dès
+    qu'un Polygon candidat est disponible ; ``None`` si échec avant mesure.
     """
     try:
         if a.intersects(b):
@@ -558,7 +558,7 @@ def bridge_polygons(
 
 
 def peer_silhouettes(polygons: list[Polygon]) -> bool:
-    """True si les polygones sont des parties disjointes (pas d'Ã®lots imbriquÃ©s)."""
+    """True si les polygones sont des parties disjointes (pas d'îlots imbriqués)."""
     if len(polygons) < 2:
         return False
     for i, a in enumerate(polygons):
@@ -575,8 +575,8 @@ def peer_silhouettes(polygons: list[Polygon]) -> bool:
 
 def orphan_in_outer_hole(orphan: Polygon, outer: Polygon) -> bool:
     """
-    Orphan dont le centroÃ¯de / l'aire tombe dans un trou de l'outer
-    â†’ doublon de contre-forme. Helper public pour topology_decision.
+    Orphan dont le centroïde / l'aire tombe dans un trou de l'outer
+    → doublon de contre-forme. Helper public pour topology_decision.
     """
     if not outer.interiors or orphan.is_empty:
         return False
@@ -597,7 +597,7 @@ def orphan_in_outer_hole(orphan: Polygon, outer: Polygon) -> bool:
     return False
 
 
-# Alias temporaire : topology_decision importe encore le nom privÃ©.
+# Alias temporaire : topology_decision importe encore le nom privé.
 _orphan_in_outer_hole = orphan_in_outer_hole
 
 
@@ -608,25 +608,25 @@ def assemble_cutter_fabrication_geometries(
     source_max_px: float | None = None,
 ) -> tuple[list[Polygon], list[str]]:
     """
-    Construit les polygones motif.svg (cutter) Ã  partir des rÃ´les / intents dÃ©jÃ 
-    posÃ©s sur ``drawing`` (topologyDecision + choix utilisateur).
+    Construit les polygones motif.svg (cutter) Ã  partir des rôles / intents déjÃ 
+    posés sur ``drawing`` (topologyDecision + choix utilisateur).
 
-    PrÃ©requis : ``resolve_fabrication_state`` a posÃ© un ``fab_role`` explicite
-    pour chaque separate_component / orphan candidat. ``fab_role=None`` lÃ¨ve
+    Prérequis : ``resolve_fabrication_state`` a posé un ``fab_role`` explicite
+    pour chaque separate_component / orphan candidat. ``fab_role=None`` lève
     ``FabricationStateError(code="missing_fab_role")``.
 
-    Pas de pont silencieux : un pont n'est crÃ©Ã© que si ``fab_role=bridge_candidate``
+    Pas de pont silencieux : un pont n'est créé que si ``fab_role=bridge_candidate``
     et que ``bridge_polygons`` retourne ``accepted=True`` avec conservation des
     trous attendus.
 
     Trous (contrat ``ownerComponentId``) :
-    - chaque trou utilisable est regroupÃ© par propriÃ©taire ;
+    - chaque trou utilisable est regroupé par propriétaire ;
     - chaque composant est reconstruit avec **ses seuls** trous ;
-    - un trou actif sans propriÃ©taire exploitable est refusÃ© (pas de rattachement
+    - un trou actif sans propriétaire exploitable est refusé (pas de rattachement
       silencieux Ã  l'outer) ;
     - branche legacy : si aucun enregistrement interior topologique n'existe,
-      les trous dÃ©jÃ  embarquÃ©s dans la gÃ©omÃ©trie composant sont conservÃ©s
-      (donnÃ©es historiques hors dÃ©cision topologique).
+      les trous déjÃ  embarqués dans la géométrie composant sont conservés
+      (données historiques hors décision topologique).
     """
     diagnostics: list[str] = []
     px_per_mm = _px_per_mm(max_dimension_mm, source_max_px)
@@ -660,7 +660,7 @@ def assemble_cutter_fabrication_geometries(
         rec.intent = "cut"
 
     def _rebuild_component(shell_poly: Polygon, owner_id: str) -> Polygon:
-        """Exterior + trous assignÃ©s au propriÃ©taire (chemin topologique)."""
+        """Exterior + trous assignés au propriétaire (chemin topologique)."""
         hole_rings = holes_by_owner.pop(owner_id, [])
         if hole_rings:
             rebuilt = Polygon(shell_poly.exterior.coords, hole_rings)
@@ -673,19 +673,19 @@ def assemble_cutter_fabrication_geometries(
         if outer.interiors:
             diagnostics.append(
                 f"interior_usable: {len(outer.interiors)} contre-forme(s) "
-                f"conservÃ©e(s) sur {outer_rec.id}"
+                f"conservée(s) sur {outer_rec.id}"
             )
     else:
-        # Legacy : donnÃ©es historiques sans enregistrements interior topologiques.
-        # Les trous dÃ©jÃ  prÃ©sents dans la gÃ©omÃ©trie composant sont prÃ©servÃ©s ;
-        # aucun ownerComponentId n'est exigÃ© ni inventÃ©.
+        # Legacy : données historiques sans enregistrements interior topologiques.
+        # Les trous déjÃ  présents dans la géométrie composant sont préservés ;
+        # aucun ownerComponentId n'est exigé ni inventé.
         outer = Polygon(outer_rec.geometry.exterior.coords)
         if outer_rec.geometry.interiors:
             outer = preserve_usable_holes(outer_rec.geometry, px_per_mm=px_per_mm)
             if outer.interiors:
                 diagnostics.append(
                     f"interior_usable: {len(outer.interiors)} contre-forme(s) "
-                    "conservÃ©e(s) sur l'outer (legacy embarquÃ©)"
+                    "conservée(s) sur l'outer (legacy embarqué)"
                 )
             diagnostics.append("interior_path=legacy_embedded_holes")
 
@@ -729,19 +729,19 @@ def assemble_cutter_fabrication_geometries(
         if fab_role is None:
             raise FabricationStateError(
                 f"Contour {rec.id!r} : fab_role manquant "
-                "(resolve_fabrication_state doit prÃ©cÃ©der assemble).",
+                "(resolve_fabrication_state doit précéder assemble).",
                 code="missing_fab_role",
                 contour_id=rec.id,
             )
         if fab_role not in SUPPORTED_SEPARATE_FAB_ROLES:
             raise FabricationStateError(
-                f"Contour {rec.id!r} : fab_role non supportÃ© {fab_role!r}.",
+                f"Contour {rec.id!r} : fab_role non supporté {fab_role!r}.",
                 code="unsupported_fab_role",
                 contour_id=rec.id,
             )
 
-        # Ne pas consommer les trous d'un composant non assemblÃ© : le reste
-        # dÃ©clenche topology_interior_owner_not_kept en fin de passe.
+        # Ne pas consommer les trous d'un composant non assemblé : le reste
+        # déclenche topology_interior_owner_not_kept en fin de passe.
         if fab_role in skip_without_assemble:
             if fab_role == "pending_user_choice":
                 pending = True
@@ -797,11 +797,11 @@ def assemble_cutter_fabrication_geometries(
             rec.metadata["fab_role"] = "peer_silhouette"
             rec.active = True
 
-    # Trous actifs dont le propriÃ©taire n'a pas Ã©tÃ© assemblÃ© (ignorÃ© / inconnu).
+    # Trous actifs dont le propriétaire n'a pas été assemblé (ignoré / inconnu).
     if holes_by_owner:
         leftover_owners = sorted(holes_by_owner.keys())
         raise FabricationStateError(
-            "Trous actifs rattachÃ©s Ã  des propriÃ©taires non assemblÃ©s : "
+            "Trous actifs rattachés Ã  des propriétaires non assemblés : "
             f"{leftover_owners}",
             code="topology_interior_owner_not_kept",
             contour_id=leftover_owners[0],
@@ -809,12 +809,12 @@ def assemble_cutter_fabrication_geometries(
 
     if bridged:
         diagnostics.append(
-            f"silhouette_bridge: {bridged} composant(s) reliÃ©(s) Ã  la forme principale"
+            f"silhouette_bridge: {bridged} composant(s) relié(s) Ã  la forme principale"
         )
     if peer_parts:
         diagnostics.append(
             f"multi_part_drawing: {len(peer_parts)} composant(s) distinct(s) "
-            "conservÃ©(s) comme co-silhouette (pas de pont)"
+            "conservé(s) comme co-silhouette (pas de pont)"
         )
     if pending:
         diagnostics.append("topology_pending_user_confirmation")

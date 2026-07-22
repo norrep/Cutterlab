@@ -169,8 +169,20 @@ def load_scaled_polygons_from_bytes(
     max_dimension_mm: float,
     product_type: str,
     samples: int = 150,
+    *,
+    geometry_semantics: str = "legacy_svg",
 ) -> list:
-    """Polygones SVG mis à l'échelle (plus grande dimension = max_dimension_mm)."""
+    """
+    Polygones SVG mis à l'échelle (plus grande dimension = max_dimension_mm).
+
+    ``geometry_semantics`` (branche cutter uniquement — ignoré pour stamp) :
+    même contrat que ``cutter_engine.load_polygons`` :
+    - ``legacy_svg`` (défaut) : convention historique 1er path = main, protège
+      les appels existants (SVG legacy hors Atelier) ;
+    - ``resolved_motif`` : à passer explicitement par les appelants Atelier
+      (motif.svg) — sinon le facteur d'échelle est calculé sur le seul 1er
+      path au lieu de l'étendue réelle multipart (collapse silencieux).
+    """
     from shapely.affinity import scale as scale_shape
 
     path = _svg_bytes_to_temp_path(svg_bytes)
@@ -181,7 +193,9 @@ def load_scaled_polygons_from_bytes(
             from core.workshop_size import scale_factor_for_max_dimension
 
             params = CutterParams(samples=samples)
-            main, _ = load_polygons(path, params)
+            main, _ = load_polygons(
+                path, params, geometry_semantics=geometry_semantics
+            )
             width, height = bounding_cutting_dimensions(main)
             factor = scale_factor_for_max_dimension(width, height, max_dimension_mm)
             origin = (main.centroid.x, main.centroid.y)
@@ -194,7 +208,6 @@ def load_scaled_polygons_from_bytes(
     finally:
         if os.path.exists(path):
             os.remove(path)
-
 
 def polygons_to_preview_coords(
     polygon: Polygon,

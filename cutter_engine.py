@@ -259,14 +259,34 @@ def path_to_polygon(path, params: CutterParams) -> Polygon:
     return poly
 
 
-def load_polygons(svg_path: str, params: CutterParams):
-    """Lit tous les contours fermés du SVG (paths simples et composés)."""
-    min_load_area = max(params.min_island_area * 0.01, 0.01)
-    polygons = load_all_closed_polygons(svg_path, params.samples, min_load_area)
-    main = polygons[0]
-    islands = polygons[1:]
-    return main, islands
+def load_polygons(
+    svg_path: str,
+    params: CutterParams,
+    *,
+    geometry_semantics: str = "legacy_svg",
+):
+    """Adaptateur SVG → ``(main, functional_islands)``.
 
+    ``geometry_semantics`` :
+    - ``legacy_svg`` (défaut) : convention historique 1er path = main, suite = islands ;
+    - ``resolved_motif`` : motif.svg Atelier — paths top-level = silhouettes multipart.
+
+    Aucune décision produit/utilisateur ici : la sémantique doit être fournie
+    explicitement par l'appelant (le défaut legacy protège les appels directs).
+    """
+    from core.contour_fabrication import resolve_cutter_geometry_from_svg
+
+    if geometry_semantics not in ("resolved_motif", "legacy_svg"):
+        raise ValueError(f"geometry_semantics inconnu : {geometry_semantics!r}")
+
+    min_load_area = max(params.min_island_area * 0.01, 0.01)
+    resolved = resolve_cutter_geometry_from_svg(
+        svg_path,
+        samples=params.samples,
+        min_area=min_load_area,
+        geometry_semantics=geometry_semantics,  # type: ignore[arg-type]
+    )
+    return resolved.main, list(resolved.functional_islands)
 
 def inner_cavity(outer, params: CutterParams):
     return outer.buffer(-params.blade_thickness)
@@ -1770,6 +1790,9 @@ def flip_for_printing(mesh, params: CutterParams):
 
 
 def assemble_cutter(main, islands, params: CutterParams):
+    if main.geom_type == "MultiPolygon":
+        return assemble_multipart_peer_cutter(list(main.geoms), params)
+
     wall, handle = _build_wall_and_handle(main, params)
 
     used_islands = []
@@ -1808,6 +1831,8 @@ def generate_cutter(
     depth_label: str = "Standard",
     solidity_label: str = "Standard",
     contour_fidelity: str = "outside",
+    *,
+    geometry_semantics: str = "legacy_svg",
 ):
     """
     Point d'entree principal : SVG -> maillage 3D pret pour Bambu Studio.
@@ -1815,8 +1840,11 @@ def generate_cutter(
     target_max_dimension_mm : si renseigne, met a l'echelle le SVG pour que
     la plus grande dimension de decoupe atteigne cette valeur (mm).
     target_cutting_width_mm : legacy — largeur seule (tests / API historique).
+    geometry_semantics : ``legacy_svg`` (défaut) ou ``resolved_motif`` (Atelier).
     """
-    main, islands = load_polygons(svg_path, params)
+    main, islands = load_polygons(
+        svg_path, params, geometry_semantics=geometry_semantics
+    )
 
     scale_factor = 1.0
     if target_max_dimension_mm is not None:
