@@ -71,9 +71,34 @@ def _path_subpaths_to_polygon(subpaths, samples: int) -> Polygon | None:
     return None if polygon.is_empty else polygon
 
 
+def _is_polyline_path(path) -> bool:
+    from svgpathtools import Line
+
+    if not path:
+        return False
+    return all(isinstance(segment, Line) for segment in path)
+
+
+def _polyline_path_vertices(path) -> list[tuple[float, float]]:
+    points: list[tuple[float, float]] = [(path[0].start.real, -path[0].start.imag)]
+    for segment in path:
+        points.append((segment.end.real, -segment.end.imag))
+    if len(points) > 1 and points[0] == points[-1]:
+        points.pop()
+    return points
+
+
 def path_to_polygon(path, samples: int) -> Polygon:
     """Convertit un chemin SVG fermé en polygone Shapely."""
     import numpy as np
+
+    if _is_polyline_path(path):
+        points = _polyline_path_vertices(path)
+        if len(points) >= 3:
+            poly = Polygon(np.array(points))
+            if not poly.is_valid:
+                poly = poly.buffer(0)
+            return poly
 
     points = []
     for i in range(samples):
