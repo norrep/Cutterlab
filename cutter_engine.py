@@ -53,6 +53,17 @@ SAMPLES_DEFAULT = 150
 # Poignée : chevauche la paroi en Z pour une jonction solide (union volumique).
 HANDLE_Z_OVERLAP_MM = 0.3
 
+# Nervure / bande de coupe : marge technique positive (mm) entre rib_z_bottom et
+# cutting_top. Évite une comparaison flottante « plans confondus » et laisse un
+# jeu fabrication entre bande fonctionnelle et ancrage nervure. Pas un clamp :
+# dépassement → ValueError explicite dans rib_height_bounds.
+RIB_CUTTING_ZONE_CLEARANCE_MM = 0.05
+
+# B3 — pénétration minimale dans chaque paroi de lame (hypothèse V1, voir Field Notes).
+# Construction : rib_penetration + RIB_ANCHOR_OVERLAP_MM le long de la portée.
+# Validation : chaque extrémité ≥ RIB_ANCHOR_OVERLAP_MM dans la lame (tolérance 0,15 mm).
+
+
 # B3 — pénétration minimale dans chaque paroi de lame (hypothèse V1, voir Field Notes).
 # Construction : rib_penetration + RIB_ANCHOR_OVERLAP_MM le long de la portée.
 # Validation : chaque extrémité ≥ RIB_ANCHOR_OVERLAP_MM dans la lame (tolérance 0,15 mm).
@@ -814,11 +825,49 @@ def build_connected_rib(
 
 
 def rib_height_bounds(params: CutterParams):
-    """Hauteur utile = rim_height ; z_bottom chevauche la paroi de HANDLE_Z_OVERLAP_MM."""
-    z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
-    z_top = rim_z_start(params) + params.rim_height
-    return z_bottom, z_top
+    """Nervure : pénètre la paroi de ``rib_extend_below`` (volume d'union > 0).
 
+    ``HANDLE_Z_OVERLAP_MM`` seul place z_bottom au sommet de la paroi → contact
+    coplanaire, overlap volumique nul → échec ``wall_plus_rib_*``.
+
+    Contrat ``rib_extend_below``
+    ----------------------------
+    - Pénétration appliquée : ``max(rib_extend_below, HANDLE_Z_OVERLAP_MM)``.
+    - ``NaN`` / ``±inf`` : refusés (ValueError).
+    - Négatif : refusé explicitement (pas de remap silencieux vers le plancher).
+    - Trop grand : ValueError si ``rib_z_bottom < cutting_top + RIB_CUTTING_ZONE_CLEARANCE_MM``
+      (pas de clamp silencieux). Message : valeur demandée, pénétration max
+      compatible, ``rib_z_bottom``, ``cutting_top``.
+    """
+    raw = float(params.rib_extend_below)
+    if not np.isfinite(raw):
+        raise ValueError(
+            f"rib_extend_below non fini refusé ({raw!r}). "
+            "Attendu : nombre fini ≥ 0."
+        )
+    if raw < 0.0:
+        raise ValueError(
+            f"rib_extend_below négatif refusé ({raw}). "
+            "Les valeurs négatives ne sont pas converties en pénétration valide ; "
+            f"le plancher nominal est HANDLE_Z_OVERLAP_MM={HANDLE_Z_OVERLAP_MM}."
+        )
+
+    penetrate = max(raw, HANDLE_Z_OVERLAP_MM)
+    rim0 = float(rim_z_start(params))
+    cut_top = float(params.base_height) + float(cutting_zone_height(params))
+    z_bottom = rim0 - penetrate
+    z_top = rim0 + float(params.rim_height)
+
+    min_bottom = cut_top + RIB_CUTTING_ZONE_CLEARANCE_MM
+    max_penetrate = rim0 - min_bottom
+    if z_bottom < min_bottom:
+        raise ValueError(
+            f"rib_extend_below={raw} trop grand pour la zone de coupe : "
+            f"pénétration maximale compatible={max_penetrate} mm, "
+            f"rib_z_bottom={z_bottom}, cutting_top={cut_top}."
+        )
+
+    return z_bottom, z_top
 
 def build_bridge_rib(main, island, z_bottom, z_top, params, *, rib_index: int = 0):
     main_cavity = inner_cavity(main, params)

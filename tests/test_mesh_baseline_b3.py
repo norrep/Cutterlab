@@ -18,6 +18,7 @@ from core.mesh_surface_quality import verify_central_opening
 from cutter_engine import (
     HANDLE_Z_OVERLAP_MM,
     RIB_ANCHOR_OVERLAP_MM,
+    RIB_CUTTING_ZONE_CLEARANCE_MM,
     _rib_anchor_overlap,
     _rib_half_width,
     assemble_cutter,
@@ -63,9 +64,10 @@ def test_rib_width_equals_rim_thickness():
 def test_rib_height_and_z_bottom_match_handle_zone():
     _, _, params = _load_bundle()
     z0, z1 = rib_height_bounds(params)
-    assert z0 == pytest.approx(rim_z_start(params) - HANDLE_Z_OVERLAP_MM)
+    # Preset défaut : rib_extend_below ≥ HANDLE_Z → pénétration = rib_extend_below.
+    assert z0 == pytest.approx(rim_z_start(params) - params.rib_extend_below)
     assert z1 == pytest.approx(rim_z_start(params) + params.rim_height)
-    assert z1 - z0 == pytest.approx(params.rim_height + HANDLE_Z_OVERLAP_MM)
+    assert z1 - z0 == pytest.approx(params.rim_height + params.rib_extend_below)
 
 
 def test_positive_anchor_overlap_both_ends():
@@ -167,9 +169,8 @@ def test_ribs_do_not_reach_cutting_zone():
     _, _, params = _load_bundle()
     z0, z1 = rib_height_bounds(params)
     cutting_top = params.base_height + cutting_zone_height(params)
-    assert z0 >= rim_z_start(params) - HANDLE_Z_OVERLAP_MM
+    assert z0 >= cutting_top + RIB_CUTTING_ZONE_CLEARANCE_MM
     assert z1 == pytest.approx(rim_z_start(params) + params.rim_height)
-    assert z0 > cutting_top
 
 
 def test_no_concat_fallback_in_assembly():
