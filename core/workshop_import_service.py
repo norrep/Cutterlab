@@ -79,6 +79,17 @@ WORKSHOP_PREVIEW_FINE_DETAILS = True
 # Lissage minimal — retire le bruit de vectorisation sans adoucir le motif.
 WORKSHOP_DEFAULT_SMOOTH = 1
 
+# Frontière métier autour de ``build_preview_for_motif`` — constante stable,
+# aucun import au moment du ``except``. ``SilhouetteHealError`` hérite de
+# ``ValueError`` et n'est donc pas listée ; son ``.code`` est lu par
+# ``_error_code_for_exception``. Pas de ``RuntimeError`` générique.
+PREVIEW_BUSINESS_EXCEPTIONS: tuple[type[BaseException], ...] = (
+    ValueError,
+    OSError,
+    ModuleNotFoundError,
+    RibAnchorValidationError,
+    MeshBooleanUnionError,
+)
 
 
 def _workshop_min_area_px(crop_w: int, crop_h: int) -> int:
@@ -174,6 +185,23 @@ def _analyze_failure_result(
         stage=stage,
         debug_message=debug_message,
         manifest=manifest,
+    )
+
+
+def _preview_business_failure(
+    *,
+    session_id: str | None,
+    source_type: str | None,
+    error: Exception,
+) -> WorkshopImportResult:
+    """Échec métier de ``build_preview_for_motif`` — stage ``preview_asset``."""
+    return _workshop_import_failure(
+        session_id=session_id,
+        source_type=source_type,
+        stage="preview_asset",
+        error=error,
+        error_code=_error_code_for_exception(error),
+        user_message=str(error),
     )
 
 
@@ -1110,14 +1138,11 @@ def _process_source_to_preview(
             contour_fidelity=clean.contour_fidelity,
             material_intent=material_intent,
         )
-    except Exception as error:
-        return _workshop_import_failure(
+    except PREVIEW_BUSINESS_EXCEPTIONS as error:
+        return _preview_business_failure(
             session_id=session_id,
             source_type=source_type,
-            stage="preview_asset",
             error=error,
-            error_code=_error_code_for_exception(error),
-            user_message=str(error),
         )
 
     if drawing.topology_decision:
@@ -1513,14 +1538,11 @@ def _process_motif_to_preview(
             contour_fidelity=clean.contour_fidelity,
             material_intent=material_intent,
         )
-    except Exception as error:
-        return _workshop_import_failure(
+    except PREVIEW_BUSINESS_EXCEPTIONS as error:
+        return _preview_business_failure(
             session_id=session_id,
             source_type=source_type,
-            stage="preview_asset",
             error=error,
-            error_code=_error_code_for_exception(error),
-            user_message=str(error),
         )
 
     _update_session_cleaning(output_dir, clean)
