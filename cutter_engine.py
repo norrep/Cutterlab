@@ -321,6 +321,205 @@ def apply_contour_fidelity_to_shapes(main, islands, params: CutterParams, mode: 
     return main_out, islands_out
 
 
+def _topology_snapshot(geom) -> dict:
+    """Mesures topologiques pour valider un heal / une réparation."""
+    if geom is None or geom.is_empty:
+        return {
+            "components": 0,
+            "holes": 0,
+            "area": 0.0,
+            "valid": False,
+            "empty": True,
+        }
+    if geom.geom_type == "Polygon":
+        return {
+            "components": 1,
+            "holes": len(geom.interiors),
+            "area": float(geom.area),
+            "valid": bool(geom.is_valid),
+            "empty": False,
+        }
+    if geom.geom_type == "MultiPolygon":
+        return {
+            "components": len(geom.geoms),
+            "holes": sum(len(g.interiors) for g in geom.geoms),
+            "area": float(geom.area),
+            "valid": bool(geom.is_valid),
+            "empty": False,
+        }
+    return {
+        "components": 0,
+        "holes": 0,
+        "area": float(getattr(geom, "area", 0.0) or 0.0),
+        "valid": bool(getattr(geom, "is_valid", False)),
+        "empty": bool(getattr(geom, "is_empty", True)),
+    }
+
+class SilhouetteHealError(ValueError):
+    """Heal de silhouette structurellement invalide."""
+
+    def __init__(self, message: str, *, code: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass
+
+class HealTopologyDecision:
+    """Décision pure avant/après heal — testable sans dépendre de GEOS."""
+
+    geometry: object
+    code: str
+    kept_original: bool
+
+def _validate_healed_topology(original, candidate) -> HealTopologyDecision:
+    """
+    Compare topologie originale vs candidat de heal.
+
+    Les trous sont validés par matching géométrique un-à-un (même contrat que
+    le bridge) — le seul nombre de trous ne suffit pas (un parasite ne
+    compense pas un trou perdu).
+    """
+    from core.hole_matching import interiors_as_polygons, match_holes_one_to_one
+
+    before = _topology_snapshot(original)
+    if before["empty"]:
+        raise SilhouetteHealError(
+            "Silhouette vide avant heal.",
+            code="heal_empty_input",
+        )
+    after = _topology_snapshot(candidate)
+
+    if after["empty"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="empty_after_close",
+            kept_original=True,
+        )
+    if not after["valid"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="invalid_after_close",
+            kept_original=True,
+        )
+    if after["components"] < before["components"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="component_merge_rejected",
+            kept_original=True,
+        )
+    if after["components"] > before["components"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="component_split_rejected",
+            kept_original=True,
+        )
+    if before["area"] > 0 and after["area"] < before["area"] * 0.5:
+        return HealTopologyDecision(
+            geometry=original,
+            code="area_collapse_rejected",
+            kept_original=True,
+        )
+
+    original_holes = interiors_as_polygons(original)
+    candidate_holes = interiors_as_polygons(candidate)
+    if len(candidate_holes) < len(original_holes):
+        return HealTopologyDecision(
+            geometry=original,
+            code="hole_loss_rejected",
+            kept_original=True,
+        )
+    if len(candidate_holes) > len(original_holes):
+        return HealTopologyDecision(
+            geometry=original,
+            code="extra_hole_rejected",
+            kept_original=True,
+        )
+    if original_holes:
+        if not match_holes_one_to_one(original_holes, candidate_holes):
+            return HealTopologyDecision(
+                geometry=original,
+                code="hole_loss_rejected",
+                kept_original=True,
+            )
+
+    return HealTopologyDecision(
+        geometry=candidate,
+        code="ok",
+        kept_original=False,
+    )
+
+def _silhouette_heal_mm(blade_thickness: float, geom) -> float:
+    """Fermeture morphologique scale-aware (lame + taille caractéristique)."""
+    minx, miny, maxx, maxy = geom.bounds
+    characteristic_size = max(float(maxx - minx), float(maxy - miny))
+    return max(0.15, 0.25 * float(blade_thickness), 0.02 * characteristic_size)
+
+def _heal_silhouette(outer, blade_thickness: float):
+    """
+    Ferme les pinces minces avant buffer(-blade) / profil poignée.
+
+    Retourne ``(geom, diagnostics)``. Conserve l'original si le heal dégrade
+    trous / composants et que l'original reste fabricable ; sinon erreur.
+
+    Seules les opérations Shapely de fermeture morphologique sont récupérées
+    via ``GEOM_ERRORS`` ; la validation topologique et les diagnostics
+    propagent leurs erreurs de contrat sans fallback.
+    """
+    from shapely.validation import make_valid
+
+    from core.hole_matching import GEOM_ERRORS
+
+    diagnostics: list[str] = []
+    original = outer if outer.is_valid else make_valid(outer)
+    before = _topology_snapshot(original)
+    if before["empty"]:
+        raise SilhouetteHealError(
+            "Silhouette vide avant heal.",
+            code="heal_empty_input",
+        )
+
+    heal = _silhouette_heal_mm(blade_thickness, original)
+    try:
+        closed = original.buffer(heal).buffer(-heal)
+        if not closed.is_empty and not closed.is_valid:
+            closed = make_valid(closed)
+    except GEOM_ERRORS as exc:
+        if before["valid"]:
+            diagnostics.append(
+                f"silhouette_heal:code=exception_kept_original "
+                f"err={type(exc).__name__}"
+            )
+            return original, diagnostics
+        raise SilhouetteHealError(
+            f"Heal impossible sur silhouette invalide : {exc}",
+            code="heal_failed",
+        ) from exc
+
+    decision = _validate_healed_topology(original, closed)
+    if decision.kept_original:
+        diagnostics.append(
+            f"silhouette_heal:code={decision.code} kept_original"
+            + (
+                f" holes={before['holes']}→{_topology_snapshot(closed)['holes']}"
+                if decision.code == "hole_loss_rejected"
+                else ""
+            )
+        )
+    else:
+        after = _topology_snapshot(decision.geometry)
+        diagnostics.append(
+            "silhouette_heal:code=ok "
+            f"holes={after['holes']} components={after['components']} "
+            f"area={after['area']:.3f}"
+        )
+    return decision.geometry, diagnostics
+
+
+# Seuils locaux reunify — aire hors [SHRINK_MIN, GROWTH_MAX] × original = dérive.
+_RING_REUNIFY_AREA_SHRINK_MIN = 0.5
+_RING_REUNIFY_AREA_GROWTH_MAX = 1.5
+
 def make_ring(outer, wall_thickness):
     inner = outer.buffer(-wall_thickness)
     if inner.is_empty:
