@@ -791,6 +791,261 @@ MULTIPART_BASE_CUTTING_CLEARANCE_MM = RIB_CUTTING_ZONE_CLEARANCE_MM
 _MULTIPART_BOUNDS_QUANTIZE_DECIMALS = 6
 _MULTIPART_METRIC_QUANTIZE_DECIMALS = 9
 
+# Pénétration minimale de la plaque commune dans les lames (union volumique).
+MULTIPART_BASE_WALL_PENETRATE_MM = 1.0
+# Marge minimale : z_bottom(base) >= cutting_top + cette valeur (mm).
+
+# Marge minimale : z_bottom(base) >= cutting_top + cette valeur (mm).
+MULTIPART_BASE_CUTTING_CLEARANCE_MM = RIB_CUTTING_ZONE_CLEARANCE_MM
+# Quantification des bornes pour la clé canonique multipart (mm).
+
+# Quantification des bornes pour la clé canonique multipart (mm).
+_MULTIPART_BOUNDS_QUANTIZE_DECIMALS = 6
+
+_MULTIPART_METRIC_QUANTIZE_DECIMALS = 9
+
+def _clean_polygon_parts(parts) -> list:
+    """
+    Normalise une liste de composants multipart — fail-closed.
+
+    Chaque entrée représente exactement une lame attendue :
+    - refuse ``None``, géométrie vide, réparation vide ;
+    - ``make_valid`` uniquement si nécessaire ;
+    - refuse tout type final autre que ``Polygon`` (y compris une entrée
+      unique réparée en ``MultiPolygon`` — pas d'éclatement silencieux) ;
+    - préserve exactement l'ordre et la cardinalité ;
+    - erreur contextualisée avec l'index du composant.
+    """
+    from shapely.validation import make_valid
+
+    cleaned: list = []
+    for index, part in enumerate(parts):
+        if part is None:
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : None."
+            )
+        if getattr(part, "is_empty", True):
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : géométrie vide."
+            )
+        geom = part if part.is_valid else make_valid(part)
+        if geom.is_empty:
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : réparation vide "
+                f"(type d'entrée={getattr(part, 'geom_type', type(part).__name__)})."
+            )
+        if geom.geom_type != "Polygon":
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : type final "
+                f"{geom.geom_type!r} (attendu Polygon unique, pas d'éclatement)."
+            )
+        cleaned.append(geom)
+
+    if len(cleaned) != len(parts):
+        raise ValueError(
+            "Cardinalité multipart altérée pendant le nettoyage "
+            f"({len(parts)} → {len(cleaned)})."
+        )
+    return cleaned
+
+def _require_multipart_clean_parts(parts) -> list:
+    """Nettoyage fail-closed + exigence ≥ 2 composants (appel direct des helpers)."""
+    cleaned = _clean_polygon_parts(parts)
+    if len(cleaned) < 2:
+        raise ValueError(
+            "Base / assembly multipart exige au moins 2 composants "
+            f"(reçu {len(cleaned)})."
+        )
+    return cleaned
+
+def _multipart_peer_sort_key(geom) -> tuple:
+    """
+    Clé canonique déterministe inter-processus (pas ``hash()``).
+
+    Ordre de départage : bornes quantifiées → aire → centroïde → WKB.
+    """
+    bounds = tuple(
+        round(float(v), _MULTIPART_BOUNDS_QUANTIZE_DECIMALS) for v in geom.bounds
+    )
+    area = round(float(geom.area), _MULTIPART_METRIC_QUANTIZE_DECIMALS)
+    c = geom.centroid
+    centroid = (
+        round(float(c.x), _MULTIPART_METRIC_QUANTIZE_DECIMALS),
+        round(float(c.y), _MULTIPART_METRIC_QUANTIZE_DECIMALS),
+    )
+    return (bounds, area, centroid, bytes(geom.wkb))
+
+def _canonicalize_multipart_peers(clean_parts) -> list[tuple[int, object]]:
+    """
+    Réordonne des Polygons déjà nettoyés pour l'assembly.
+
+    Retourne ``[(source_index, geom), ...]`` en ordre canonique.
+    ``_clean_polygon_parts`` reste préservateur d'ordre d'entrée ; cette étape
+    est distincte et réservée à la construction mesh.
+    """
+    indexed = list(enumerate(clean_parts))
+    indexed.sort(key=lambda item: _multipart_peer_sort_key(item[1]))
+    return indexed
+
+def _multipart_shared_base_profile_from_clean(clean_parts: list, params: CutterParams):
+    """
+    Profil 2D depuis composants déjà validés (Polygon non vides).
+
+    Ne re-nettoie pas — à appeler uniquement après ``_clean_polygon_parts`` /
+    ``_require_multipart_clean_parts``.
+    """
+    exteriors = [Polygon(p.exterior.coords) for p in clean_parts]
+    hull = unary_union(exteriors)
+    if hull.geom_type == "MultiPolygon":
+        # Politique produit : plaque pleine reliant les lames (pas neutre).
+        hull = hull.convex_hull
+    if hull.geom_type != "Polygon" or hull.is_empty:
+        hull = unary_union(exteriors).convex_hull
+    if hull.geom_type != "Polygon" or hull.is_empty:
+        raise ValueError("Profil de base multipart vide ou non polygonal.")
+    return hull.buffer(params.rim_thickness)
+
+def multipart_shared_base_profile(parts: list, params: CutterParams):
+    """
+    Profil 2D de la plaque supérieure pleine commune reliant toutes les lames.
+
+    Entrée publique : toujours passée par ``_clean_polygon_parts`` (fail-closed,
+    ≥ 2 composants). Aucun composant vide/None n'est ignoré silencieusement.
+
+    Politique (non neutre) : si l'union des exteriors reste multi-parties,
+    ``convex_hull`` comble volontairement les zones entre silhouettes pour
+    former une plaque pleine unique.
+    """
+    clean_parts = _require_multipart_clean_parts(parts)
+    return _multipart_shared_base_profile_from_clean(clean_parts, params)
+
+def multipart_shared_base_z_bounds(params: CutterParams) -> tuple[float, float, float]:
+    """Retourne ``(z_bottom, z_top, cutting_top)`` de la plaque commune."""
+    penetrate = max(HANDLE_Z_OVERLAP_MM, MULTIPART_BASE_WALL_PENETRATE_MM)
+    z_bottom = float(rim_z_start(params)) - penetrate
+    z_top = z_bottom + float(params.rim_height) + penetrate
+    cutting_top = float(params.base_height) + float(cutting_zone_height(params))
+    return z_bottom, z_top, cutting_top
+
+def _build_multipart_shared_base_from_clean(clean_parts: list, params: CutterParams):
+    """Extrusion de la plaque commune depuis composants déjà nettoyés."""
+    profile = _multipart_shared_base_profile_from_clean(clean_parts, params)
+    penetrate = max(HANDLE_Z_OVERLAP_MM, MULTIPART_BASE_WALL_PENETRATE_MM)
+    z_bottom, _z_top, cutting_top = multipart_shared_base_z_bounds(params)
+    min_bottom = cutting_top + MULTIPART_BASE_CUTTING_CLEARANCE_MM
+    if z_bottom < min_bottom:
+        raise ValueError(
+            "Base multipart trop basse pour la zone de coupe : "
+            f"z_bottom={z_bottom}, cutting_top={cutting_top}, "
+            f"marge minimale={MULTIPART_BASE_CUTTING_CLEARANCE_MM}."
+        )
+    return extrude_shape(
+        profile,
+        params.rim_height + penetrate,
+        z_offset=z_bottom,
+    )
+
+def build_multipart_shared_base(parts: list, params: CutterParams):
+    """
+    Extrusion de la plaque commune — pénètre la paroi pour union volumique.
+
+    Entrée publique fail-closed (même contrat que ``multipart_shared_base_profile``).
+    """
+    clean_parts = _require_multipart_clean_parts(parts)
+    return _build_multipart_shared_base_from_clean(clean_parts, params)
+
+def _assemble_multipart_base_and_blades(parts: list, params: CutterParams):
+    """
+    Assemble base commune + une lame par composant — sans nervures.
+
+    - nettoyage fail-closed ;
+    - ordre canonique déterministe pour base + unions des lames ;
+    - chaque union shell∪lame est stricte (pas de concat fallback) ;
+    - retourne ``(shell, peers)`` où ``peers`` = ``[(source_index, geom), ...]``
+      en ordre canonique.
+    """
+    clean_parts = _require_multipart_clean_parts(parts)
+    peers = _canonicalize_multipart_peers(clean_parts)
+    canonical_geoms = [geom for _src, geom in peers]
+
+    base = _build_multipart_shared_base_from_clean(canonical_geoms, params)
+    shell = base
+    for canonical_index, (source_index, part) in enumerate(peers):
+        try:
+            wall = build_wall(part, params)
+        except ValueError as exc:
+            raise ValueError(
+                "Lame multipart non fabricable "
+                f"(source_index={source_index} canonical_index={canonical_index}) : "
+                f"{exc}"
+            ) from exc
+        shell = union_two_meshes_strict(
+            shell,
+            wall,
+            operation=(
+                f"multipart_base_plus_blade_src{source_index}_can{canonical_index}"
+            ),
+            left_label="shared_base_or_shell",
+            right_label=f"blade_src{source_index}_can{canonical_index}",
+        )
+    return shell, peers
+
+def assemble_multipart_peer_cutter(parts: list, params: CutterParams):
+    """
+    Cutter multi-silhouettes (lettres ABC séparées) :
+    - une lame par composant (trous attachés au composant) ;
+    - aucune îlot / pont silhouette entre lettres ;
+    - base pleine commune qui solidarise ;
+    - renforts par composant ; skip local uniquement si la lame est déjà liée à la base.
+
+    L'ordre d'entrée est canonicalisé avant base, lames et ribs.
+    Le compteur de nervures retourné compte uniquement les unions ribs réussies.
+    """
+    from core.mesh_boolean_union import MeshBooleanUnionError
+
+    shell, peers = _assemble_multipart_base_and_blades(parts, params)
+    messages = [
+        f"multipart_peers: {len(peers)} lame(s) + base commune "
+        "(pas d'îlots entre lettres)"
+    ]
+    ribs_integrated = 0
+    ribs_generated = 0
+
+    for canonical_index, (source_index, part) in enumerate(peers):
+        ribs, _main_count, _bridge_count, rib_msgs = build_ribs(part, params, [])
+        messages.extend(rib_msgs)
+        ribs_generated += len(ribs)
+        for rib_i, rib in enumerate(ribs):
+            try:
+                shell = union_two_meshes_strict(
+                    shell,
+                    rib,
+                    operation=(
+                        f"multipart_blade_src{source_index}_can{canonical_index}"
+                        f"_rib_{rib_i}"
+                    ),
+                    left_label="shell",
+                    right_label=f"rib_src{source_index}_can{canonical_index}_{rib_i}",
+                )
+            except MeshBooleanUnionError as exc:
+                messages.append(
+                    "optional_rib_skipped:code=cohesion_via_shared_base "
+                    f"source_index={source_index} canonical_index={canonical_index} "
+                    f"rib={rib_i} cause={type(exc).__name__} detail={exc}"
+                )
+                continue
+            ribs_integrated += 1
+
+    if ribs_generated:
+        messages.append(
+            f"multipart_ribs:generated={ribs_generated} "
+            f"integrated={ribs_integrated}"
+        )
+
+    shell = make_watertight(shell)
+    shell = flip_for_printing(shell, params)
+    return shell, ribs_integrated, 0, messages
+
 def cutting_zone_height(params: CutterParams) -> float:
     return min(CUTTING_ZONE_HEIGHT_MM, _wall_total_height(params) * 0.5)
 
