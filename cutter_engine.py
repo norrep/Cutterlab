@@ -1734,6 +1734,13 @@ def _validate_fabrication_mesh(mesh, context: str = "fabrication") -> None:
             f"Faces dégénérées critiques restantes après réparation ({context})."
         )
 
+# Bound (mm) for escalated sliver collapse on an *already* watertight volume.
+# Default clean uses 0.05 mm; residual collinear seam / micro-fusion chains on
+# calibrated fixtures need up to ~1.38 mm cumulative (see CALIBRATION.md).
+# Chosen: ceil(1.3772 to 0.1 mm) = 1.4, then ~25-30% margin -> 1.8 mm (was 2.0).
+_FAB_ZERO_AREA_ESCALATION_MM = 1.8
+
+
 def make_watertight(mesh, *, require_watertight: bool = True, context: str = "fabrication"):
     """
     Réparation mesh post-union.
@@ -1742,11 +1749,36 @@ def make_watertight(mesh, *, require_watertight: bool = True, context: str = "fa
     ``_validate_fabrication_mesh`` — y compris si déjà watertight.
     ``require_watertight=False`` (preview) : best-effort, non garanti.
     """
-    from core.mesh_union_cleanup import clean_boolean_union_mesh, zero_area_face_count
+    from core.mesh_union_cleanup import (
+        clean_boolean_union_mesh,
+        collapse_zero_area_face_edges,
+        zero_area_face_count,
+    )
 
     mesh.fix_normals()
     if zero_area_face_count(mesh) > 0:
         mesh = clean_boolean_union_mesh(mesh)
+
+    # Residual zero-area faces on an otherwise solid mesh: escalate bounded
+    # sliver collapse (calibrated _FAB_ZERO_AREA_ESCALATION_MM). Do NOT fall
+    # through to merge_vertices first — that path strips sealing collinear
+    # faces and opens boundary edges.
+    if (
+        zero_area_face_count(mesh) > 0
+        and bool(mesh.is_watertight)
+        and bool(getattr(mesh, "is_volume", False))
+    ):
+        escalated = collapse_zero_area_face_edges(
+            mesh,
+            max_edge_mm=_FAB_ZERO_AREA_ESCALATION_MM,
+            max_component_mm=_FAB_ZERO_AREA_ESCALATION_MM,
+        )
+        if (
+            bool(escalated.is_watertight)
+            and bool(getattr(escalated, "is_volume", False))
+            and zero_area_face_count(escalated) == 0
+        ):
+            mesh = escalated
 
     # Trimesh peut déclarer watertight malgré des faces d'aire nulle : ne pas
     # court-circuiter la validation / réparation tant qu'il en reste.
