@@ -40,6 +40,7 @@ export {
 
 export {
   inferSourceTypeFromFileName,
+  importStepAfterTopology,
   isImportAnalyzing,
   isRasterImportAwaitingValidation,
   resolveImportFlowPhase,
@@ -50,8 +51,31 @@ export {
   routeImportAfterAnalysis,
   shouldOfferDrawingCorrection,
   shouldShowImportCropStep,
+  shouldShowImportVerifyStep,
   type ImportRouteResult,
   type WorkshopSourceType,
 } from "./resolve-import-pipeline";
 
+export {
+  buildUserTopologyChoicesForSubmit,
+  choicesFromTopologyDecision,
+  confirmBlockReason,
+  hasAppliedUserTopologyChoices,
+  initialUserTopologyChoices,
+  isTopologyPendingErrorCode,
+  resolveVerifyDrawingSteps,
+  shouldOpenVerifyDrawing,
+  validateUserTopologyChoices,
+  type TopologyChoicesValidation,
+  type TopologyComponentMode,
+  type TopologyContourProposal,
+  type TopologyDecision,
+  type TopologyGeometricRole,
+  type TopologyProductIntent,
+  type UserTopologyChoices,
+  type VerifyDrawingStepId,
+} from "./topology-decision";
+
 export { ImportCropStep } from "./ImportCropStep";
+export { ImportVerifyDrawingStep } from "./ImportVerifyDrawingStep";
+export type { ImportVerifyDrawingResult } from "./ImportVerifyDrawingStep";

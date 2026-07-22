@@ -72,8 +72,29 @@ export function shouldShowImportCropStep(draft: Pick<
   return draft.analysisReady && draft.importStatus === "ready";
 }
 
+export function shouldShowImportVerifyStep(draft: Pick<
+  WorkshopDraft,
+  "importStep" | "importStatus" | "analysisReady" | "topologyDecision"
+>): boolean {
+  if (draft.importStep !== "verify") return false;
+  if (!draft.analysisReady || draft.importStatus !== "ready") return false;
+  return Boolean(draft.topologyDecision?.needsUserConfirmation);
+}
+
+export function importStepAfterTopology(input: {
+  currentStep: ImportUxStep;
+  topology: { needsUserConfirmation?: boolean } | null | undefined;
+  hasUserChoices: boolean;
+}): ImportUxStep {
+  if (input.currentStep === "crop") return "crop";
+  if (input.topology?.needsUserConfirmation && !input.hasUserChoices) {
+    return "verify";
+  }
+  return "atelier";
+}
+
 export function isRasterImportAwaitingValidation(importStep: ImportUxStep): boolean {
-  return importStep === "crop";
+  return importStep === "crop" || importStep === "verify";
 }
 
 export function shouldOfferDrawingCorrection(
@@ -111,6 +132,9 @@ export function resolveImportFlowPhase(input: {
   }
   if (input.importStep === "crop") {
     return "crop_required";
+  }
+  if (input.importStep === "verify") {
+    return "crop_confirmed";
   }
   if (
     input.pipelineStatus === "cleaning" ||

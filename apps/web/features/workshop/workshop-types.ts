@@ -3,6 +3,10 @@ import type { PreviewAssetView } from "@/features/product-viewer/types/preview-a
 import type { ImportDetectionSnapshot, ImportUxStep } from "@/features/import/import-step-types";
 import type { RasterCropState } from "@/features/workshop/raster-crop-state";
 import type {
+  TopologyDecision,
+  UserTopologyChoices,
+} from "@/features/import/topology-decision";
+import type {
   WorkshopCleaningSettings,
   WorkshopImportStatus,
   WorkshopPreviewPipelineStatus,
@@ -41,8 +45,12 @@ export interface WorkshopDraft {
   correctionOpen: boolean;
   /** @deprecated Remplacé par importStep === "crop". */
   manualCropOpen: boolean;
-  /** Parcours UX Import — crop (raster) ou atelier. */
+  /** Parcours UX Import — crop, vérification topologique, ou atelier. */
   importStep: ImportUxStep;
+  /** Décision topologique renvoyée par le backend (si ambiguïté). */
+  topologyDecision: TopologyDecision | null;
+  /** Choix utilisateur confirmés pour reprocess. */
+  userTopologyChoices: UserTopologyChoices | null;
   /** Détection auto Smart Import (raster uniquement). */
   importDetection: ImportDetectionSnapshot | null;
   /** Recadrage raster — repère image source (pas le viewport). */
@@ -155,6 +163,8 @@ export function createDefaultWorkshopDraft(): WorkshopDraft {
     correctionOpen: false,
     manualCropOpen: false,
     importStep: "atelier",
+    topologyDecision: null,
+    userTopologyChoices: null,
     importDetection: null,
     rasterCrop: null,
     cropAdjustOpen: false,

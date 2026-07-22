@@ -23,11 +23,16 @@ import {
 import {
   cleaningSettingsForRasterImport,
   detectDrawingBboxFromFile,
+  hasAppliedUserTopologyChoices,
+  importStepAfterTopology,
+  inferSourceTypeFromFileName,
   isRasterImportAwaitingValidation,
+  isTopologyPendingErrorCode,
   resolveImportStepAfterCropValidated,
   routeImportAfterAnalysis,
   shouldOfferDrawingCorrection,
 } from "@/features/import";
+import type { UserTopologyChoices } from "@/features/import/topology-decision";
 import { cleanupLog } from "@/features/workshop/workshop-cleanup-debug";
 import { resolveWorkshopImportUserMessage } from "@/features/workshop/workshop-import-errors";
 import {
@@ -117,10 +122,9 @@ function readStoredDraft(): WorkshopDraft | null {
         ? CLEANUP_INTERRUPTED_MESSAGE
         : (parsed.pipelineError ?? null),
       previewStale: hydratePreviewStale(parsed.pipelineStatus ?? "idle"),
-      importStep:
-        parsed.importStep === "verify"
-          ? "crop"
-          : (parsed.importStep ?? "atelier"),
+      importStep: parsed.importStep ?? "atelier",
+      topologyDecision: parsed.topologyDecision ?? null,
+      userTopologyChoices: parsed.userTopologyChoices ?? null,
       importDetection: parsed.importDetection
         ? {
             confidence: parsed.importDetection.confidence,
@@ -245,7 +249,10 @@ export function useWorkshopDraft() {
   const runContourPhase = useCallback(
     async (
       cleaning: WorkshopCleaningSettings,
-      options?: { intentRev?: number },
+      options?: {
+        intentRev?: number;
+        userTopologyChoices?: UserTopologyChoices | null;
+      },
     ): Promise<boolean> => {
       abortContourJob();
       clearContourDebounce();
@@ -305,6 +312,7 @@ export function useWorkshopDraft() {
             productType: ctx.productType,
             cleaning,
             revision: intentRev,
+            userTopologyChoices: options?.userTopologyChoices ?? null,
           },
           abortController.signal,
         );
@@ -333,17 +341,40 @@ export function useWorkshopDraft() {
             error: result.error,
             errorCode: result.errorCode,
           });
-          updateDraftState((prev) => ({
-            ...prev,
-            pipelineStatus: "ready",
-            pipelineError:
-              result.error ??
-              "Impossible de mettre à jour le contour avec ces réglages.",
-            preview: ctx.fallbackPreview ?? prev.preview,
-            lastValidPreview: ctx.fallbackPreview ?? prev.lastValidPreview,
-            cleaning: ctx.fallbackCleaning ?? cleaning,
-            previewStale: false,
-          }));
+          const topology =
+            result.topologyDecision ??
+            result.preview?.topologyDecision ??
+            draftRef.current.topologyDecision;
+          const userMessage =
+            result.error ??
+            "Impossible de mettre à jour le contour avec ces réglages.";
+          updateDraftState((prev) => {
+            const onVerify = prev.importStep === "verify";
+            const obsolete = result.errorCode === "topology_choices_obsolete";
+            const pendingAgain =
+              isTopologyPendingErrorCode(result.errorCode) &&
+              topology?.needsUserConfirmation;
+            const nextStep =
+              obsolete || pendingAgain
+                ? "verify"
+                : onVerify
+                  ? "verify"
+                  : prev.importStep;
+            return {
+              ...prev,
+              pipelineStatus: "ready",
+              pipelineError: onVerify ? null : userMessage,
+              importError: onVerify || obsolete || pendingAgain ? userMessage : prev.importError,
+              preview: ctx.fallbackPreview ?? prev.preview,
+              lastValidPreview: ctx.fallbackPreview ?? prev.lastValidPreview,
+              cleaning: ctx.fallbackCleaning ?? cleaning,
+              previewStale: false,
+              importStep: nextStep,
+              topologyDecision: topology ?? prev.topologyDecision,
+              userTopologyChoices:
+                obsolete || pendingAgain ? null : prev.userTopologyChoices,
+            };
+          });
           return false;
         }
 
@@ -359,16 +390,34 @@ export function useWorkshopDraft() {
             prev.lastValidPreview,
             prev.previewRevision,
           );
+          const topology =
+            result.topologyDecision ??
+            result.preview?.topologyDecision ??
+            prev.topologyDecision;
+          const appliedChoices =
+            options?.userTopologyChoices ?? prev.userTopologyChoices;
+          const nextStep =
+            prev.importStep === "crop"
+              ? prev.importStep
+              : importStepAfterTopology({
+                  currentStep: prev.importStep === "verify" ? "verify" : "atelier",
+                  topology,
+                  hasUserChoices: hasAppliedUserTopologyChoices(appliedChoices),
+                });
           cleanupLog(`draft updated rev=${intentRev} contourRevision=${nextContourRevision}`);
           return {
             ...prev,
-            pipelineStatus: "waitingForPreview",
+            pipelineStatus: nextStep === "verify" ? "ready" : "waitingForPreview",
             pipelineError: null,
+            importError: null,
             contourRevision: nextContourRevision,
             detectedContourUrl: result.preview?.detectedContour?.svgUrl ?? prev.detectedContourUrl,
             sourcePreviewUrl: result.sourcePreviewUrl ?? prev.sourcePreviewUrl,
             cleaning,
             previewStale: hadDisplayable,
+            topologyDecision: topology,
+            userTopologyChoices: appliedChoices,
+            importStep: nextStep,
           };
         });
         return true;
@@ -584,7 +633,13 @@ export function useWorkshopDraft() {
   );
 
   const runCleanupPipeline = useCallback(
-    async (cleaning: WorkshopCleaningSettings, options?: { skipContourDebounce?: boolean }) => {
+    async (
+      cleaning: WorkshopCleaningSettings,
+      options?: {
+        skipContourDebounce?: boolean;
+        userTopologyChoices?: UserTopologyChoices | null;
+      },
+    ): Promise<boolean> => {
       abortContourJob();
       abortGenerateJob();
       clearContourDebounce();
@@ -605,7 +660,7 @@ export function useWorkshopDraft() {
           isDisplayableWorkshopPreview(prev.lastValidPreview, prev.previewRevision),
       }));
 
-      const execute = async () => {
+      const execute = async (): Promise<boolean> => {
         if (
           !shouldRunDebouncedContour(
             intentRev,
@@ -613,10 +668,13 @@ export function useWorkshopDraft() {
           )
         ) {
           cleanupLog("contour debounce skipped (superseded)", intentRev);
-          return;
+          return false;
         }
         const latest = pendingCleaningRef.current ?? cleaning;
-        const ok = await runContourPhase(latest, { intentRev });
+        const ok = await runContourPhase(latest, {
+          intentRev,
+          userTopologyChoices: options?.userTopologyChoices ?? null,
+        });
         if (ok && intentRev === contourIntentRevisionRef.current) {
           cleanupLog("schedule generate", intentRev);
           if (options?.skipContourDebounce) {
@@ -625,18 +683,20 @@ export function useWorkshopDraft() {
             scheduleGeneratePhase(latest);
           }
         }
+        return ok;
       };
 
       if (options?.skipContourDebounce) {
-        await execute();
-        return;
+        return execute();
       }
 
       cleanupLog("contour debounce start", intentRev);
-      contourDebounceRef.current = setTimeout(() => {
-        contourDebounceRef.current = null;
-        void execute();
-      }, CLEANUP_DEBOUNCE_MS);
+      return new Promise<boolean>((resolve) => {
+        contourDebounceRef.current = setTimeout(() => {
+          contourDebounceRef.current = null;
+          void execute().then(resolve);
+        }, CLEANUP_DEBOUNCE_MS);
+      });
     },
     [
       abortContourJob,
@@ -948,6 +1008,34 @@ export function useWorkshopDraft() {
     [clearContourDebounce, clearGenerateDebounce, runCleanupPipeline, updateDraftState],
   );
 
+  const applyTopologyChoices = useCallback(
+    async (choices: UserTopologyChoices) => {
+      const fingerprint =
+        draftRef.current.topologyDecision?.sourceFingerprint ??
+        choices.sourceFingerprint;
+      const confirmed: UserTopologyChoices = {
+        ...choices,
+        sourceFingerprint: fingerprint,
+      };
+      updateDraftState((prev) => ({
+        ...prev,
+        userTopologyChoices: confirmed,
+        importError: null,
+        pipelineError: null,
+      }));
+      const ok = await runCleanupPipeline(draftRef.current.cleaning, {
+        skipContourDebounce: true,
+        userTopologyChoices: confirmed,
+      });
+      updateDraftState((prev) => ({
+        ...prev,
+        importStep: ok ? "atelier" : "verify",
+        userTopologyChoices: ok ? confirmed : prev.userTopologyChoices,
+      }));
+    },
+    [runCleanupPipeline, updateDraftState],
+  );
+
   const openCropAdjustFromCorrection = useCallback(() => {
     updateDraftState((prev) => {
       if (prev.sourceType !== "image") return prev;
@@ -993,6 +1081,8 @@ export function useWorkshopDraft() {
           correctionOpen: false,
           manualCropOpen: false,
           importStep: "atelier",
+          topologyDecision: null,
+          userTopologyChoices: null,
           importDetection: null,
           rasterCrop: null,
           cropAdjustOpen: false,
@@ -1005,6 +1095,48 @@ export function useWorkshopDraft() {
       });
 
       const result = await importWorkshopDrawing(file, { widthMm, productType });
+
+      if (
+        !result.ok &&
+        isTopologyPendingErrorCode(result.errorCode) &&
+        result.topologyDecision?.needsUserConfirmation
+      ) {
+        const topology = result.topologyDecision;
+        const sourceType = result.sourceType ?? inferSourceTypeFromFileName(file.name);
+        updateDraftState((prev) => ({
+          ...prev,
+          importStatus: "ready",
+          importError: null,
+          analysisReady: true,
+          importSessionId: result.sessionId ?? prev.importSessionId,
+          preview: null,
+          lastValidPreview: null,
+          detectedContourUrl: null,
+          sourcePreviewUrl: result.sourcePreviewUrl ?? null,
+          sourceType,
+          drawingLabel: file.name,
+          projectName: label,
+          hasDrawing: true,
+          cleaning: { ...DEFAULT_WORKSHOP_CLEANING },
+          lastAppliedCleaning: null,
+          importStep: "verify",
+          topologyDecision: topology,
+          userTopologyChoices: null,
+          importDetection: null,
+          rasterCrop: null,
+          cropAdjustOpen: false,
+          correctionOpen: false,
+          previewRevision: 0,
+          contourRevision: 0,
+          pipelineStatus: "ready",
+          pipelineError: null,
+          previewStale: false,
+        }));
+        if (result.sessionId) {
+          recoveredPipelineSessionRef.current = null;
+        }
+        return { ok: true as const };
+      }
 
       if (!result.ok) {
         const importError = resolveWorkshopImportUserMessage(result);
@@ -1060,7 +1192,14 @@ export function useWorkshopDraft() {
       }
 
       const route = routeImportAfterAnalysis(sourceType, detection);
-      const importStep = route.step;
+      const topology =
+        result.topologyDecision ?? result.preview?.topologyDecision ?? null;
+      const hasUserChoices = hasAppliedUserTopologyChoices(result.userDecisions ?? null);
+      const importStep = importStepAfterTopology({
+        currentStep: route.step,
+        topology,
+        hasUserChoices,
+      });
       const awaitingValidation = isRasterImportAwaitingValidation(importStep);
       const hasImportPreview = Boolean(result.preview?.modelUrl);
       const cleaning =
@@ -1109,6 +1248,8 @@ export function useWorkshopDraft() {
         cleaning,
         lastAppliedCleaning: sourceType === "image" ? null : { ...DEFAULT_WORKSHOP_CLEANING },
         importStep,
+        topologyDecision: topology,
+        userTopologyChoices: result.userDecisions ?? null,
         importDetection: detection
           ? {
               confidence: detection.confidence,
@@ -1134,7 +1275,7 @@ export function useWorkshopDraft() {
         previewStale: false,
       }));
 
-      if (route.startPipeline) {
+      if (route.startPipeline && importStep === "atelier") {
         const svgReady =
           sourceType === "svg" && !awaitingValidation && hasImportPreview;
         if (!svgReady) {
@@ -1218,6 +1359,7 @@ export function useWorkshopDraft() {
     retryCleaning,
     revertCleaning,
     applyManualCrop,
+    applyTopologyChoices,
     openCropAdjustFromCorrection,
     closeCropAdjust,
     acknowledgePreviewRefined,

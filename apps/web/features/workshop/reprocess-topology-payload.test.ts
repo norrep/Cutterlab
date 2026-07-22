@@ -3,8 +3,10 @@ import {
   parseWorkshopCleanBody,
 } from "@/lib/workshop-clean-payload";
 import {
-  choicesFromTopologyDecision,
+  buildUserTopologyChoicesForSubmit,
+  suggestedBridgePairIds,
   type TopologyDecision,
+  type UserTopologyChoices,
 } from "@/features/import/topology-decision";
 
 function assert(condition: boolean, message: string): void {
@@ -54,19 +56,36 @@ const PERSON_TOPOLOGY: TopologyDecision = {
   sourceFingerprint: "fp-person-bridge",
 };
 
-function testChoicesFromPersonTopologyUsesBridgePair(): void {
-  const choices = choicesFromTopologyDecision(PERSON_TOPOLOGY);
-  assert(choices.componentMode === "single_tool", "person silhouette bridges to single tool");
+function explicitPersonChoices(): UserTopologyChoices {
+  return buildUserTopologyChoicesForSubmit(PERSON_TOPOLOGY, {
+    componentMode: "single_tool",
+    keptComponentIds: null,
+    interiorIntents: {},
+    connectionGroup: [...(PERSON_TOPOLOGY.bridgePairIds ?? [])],
+    sourceFingerprint: PERSON_TOPOLOGY.sourceFingerprint,
+  });
+}
+
+function testSuggestedBridgePairIsDisplayOnly(): void {
   assert(
-    choices.connectionGroup?.join(",") === "c-outer,c-path-1",
-    "connectionGroup from bridgePairIds",
+    suggestedBridgePairIds(PERSON_TOPOLOGY)?.join(",") === "c-outer,c-path-1",
+    "bridgePairIds exposed as suggestion",
   );
-  assert(choices.keptComponentIds === null, "single_tool clears keptComponentIds");
-  assert(choices.sourceFingerprint === "fp-person-bridge", "fingerprint forwarded");
+  const submitWithoutConfirm = buildUserTopologyChoicesForSubmit(PERSON_TOPOLOGY, {
+    componentMode: "single_tool",
+    keptComponentIds: null,
+    interiorIntents: {},
+    connectionGroup: null,
+    sourceFingerprint: PERSON_TOPOLOGY.sourceFingerprint,
+  });
+  assert(
+    submitWithoutConfirm.connectionGroup === null,
+    "submit never fabricates connectionGroup from backend proposal",
+  );
 }
 
 function testParseWorkshopCleanBodyForwardsChoicesToCli(): void {
-  const choices = choicesFromTopologyDecision(PERSON_TOPOLOGY);
+  const choices = explicitPersonChoices();
   const parsed = parseWorkshopCleanBody({
     sessionId: "sess-topo",
     widthMm: 80,
@@ -79,11 +98,14 @@ function testParseWorkshopCleanBodyForwardsChoicesToCli(): void {
   const raw = parsed.cliArgs[choicesArgIndex + 1];
   const forwarded = JSON.parse(raw) as typeof choices;
   assert(forwarded.componentMode === "single_tool", "CLI JSON mode");
-  assert(forwarded.connectionGroup?.[0] === "c-outer", "CLI JSON bridge");
+  assert(
+    forwarded.connectionGroup?.join(",") === "c-outer,c-path-1",
+    "CLI JSON explicit bridge",
+  );
 }
 
 function testContourWorkerPayloadForwardsChoices(): void {
-  const choices = choicesFromTopologyDecision(PERSON_TOPOLOGY);
+  const choices = explicitPersonChoices();
   const parsed = parseWorkshopCleanBody({
     sessionId: "sess-topo",
     widthMm: 80,
@@ -105,7 +127,7 @@ function testParseWithoutChoicesOmitsCliFlag(): void {
 }
 
 void Promise.all([
-  Promise.resolve().then(testChoicesFromPersonTopologyUsesBridgePair),
+  Promise.resolve().then(testSuggestedBridgePairIsDisplayOnly),
   Promise.resolve().then(testParseWorkshopCleanBodyForwardsChoicesToCli),
   Promise.resolve().then(testContourWorkerPayloadForwardsChoices),
   Promise.resolve().then(testParseWithoutChoicesOmitsCliFlag),
