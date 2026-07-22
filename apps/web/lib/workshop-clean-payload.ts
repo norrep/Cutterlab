@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { ToolChoiceId } from "@/features/home/mock-data";
+import type { UserTopologyChoices } from "@/features/import/topology-decision";
 import {
   clampMaxDimensionMmForTool,
   workshopSizeBoundsForTool,
@@ -51,6 +52,8 @@ export interface WorkshopCleanBody {
   cleaning?: CleaningPayload;
   /** Corrélation latest-wins côté client. */
   revision?: number;
+  /** Choix topologiques — forwarding brut vers Python CLI. */
+  userTopologyChoices?: UserTopologyChoices | null;
 }
 
 function resolveContourFidelity(value: CleaningPayload["contourFidelity"]): WorkshopContourFidelity {
@@ -128,6 +131,9 @@ export function parseWorkshopCleanBody(body: WorkshopCleanBody): {
     manualCropJson,
     "--contour-fidelity",
     resolveContourFidelity(cleaning.contourFidelity),
+    ...(body.userTopologyChoices
+      ? ["--user-topology-choices", JSON.stringify(body.userTopologyChoices)]
+      : []),
   ];
 
   return {
@@ -148,6 +154,7 @@ export function buildContourWorkerPayload(
   },
   cleaning: CleaningPayload = {},
   revision?: number,
+  userTopologyChoices?: UserTopologyChoices | null,
 ): {
   sessionId: string;
   outputDir: string;
@@ -155,6 +162,7 @@ export function buildContourWorkerPayload(
   productType: string;
   cleaning: CleaningPayload;
   revision?: number;
+  userTopologyChoices?: UserTopologyChoices | null;
 } {
   return {
     sessionId: parsed.sessionId,
@@ -162,6 +170,7 @@ export function buildContourWorkerPayload(
     widthMm: parsed.widthMm,
     productType: parsed.productType,
     revision,
+    userTopologyChoices: userTopologyChoices ?? null,
     cleaning: {
       denoise: cleaning.denoise ?? 0,
       smooth: cleaning.smooth ?? WORKSHOP_DEFAULT_SMOOTH,

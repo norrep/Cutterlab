@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import type {
+  TopologyDecision,
+  UserTopologyChoices,
+} from "@/features/import/topology-decision";
 import {
   buildContourWorkerPayload,
   parseWorkshopCleanBody,
@@ -27,9 +31,49 @@ interface CliResponse {
   sourcePreviewUrl?: string;
   error?: string;
   errorCode?: string;
+  stage?: string;
+  debugMessage?: string;
   preview?: Record<string, unknown>;
   warnings?: string[];
+  topologyDecision?: TopologyDecision;
+  userDecisions?: UserTopologyChoices;
   _daemonMs?: number;
+}
+
+function topologyFieldsFromPayload(payload: CliResponse): {
+  topologyDecision?: TopologyDecision;
+  userDecisions?: UserTopologyChoices;
+} {
+  const preview = payload.preview;
+  const topologyDecision =
+    payload.topologyDecision ??
+    (preview?.topologyDecision as TopologyDecision | undefined);
+  const userDecisions =
+    payload.userDecisions ??
+    (preview?.userDecisions as UserTopologyChoices | undefined);
+  return {
+    ...(topologyDecision ? { topologyDecision } : {}),
+    ...(userDecisions ? { userDecisions } : {}),
+  };
+}
+
+function businessErrorStatus(errorCode: string | undefined): number {
+  if (errorCode === "superseded" || errorCode === "aborted") {
+    return 499;
+  }
+  if (
+    errorCode === "topology_pending_user_confirmation" ||
+    errorCode === "topology_choices_invalid" ||
+    errorCode === "topology_choices_obsolete" ||
+    errorCode === "topology_interior_owner_not_kept" ||
+    errorCode === "session_not_found" ||
+    errorCode === "contour_failed" ||
+    errorCode === "workshop_failed" ||
+    errorCode === "analyze_failed"
+  ) {
+    return 422;
+  }
+  return 500;
 }
 
 /** N1 contour — worker Python persistant (ADR-019 Phase 1 bis). */
@@ -70,7 +114,12 @@ export async function runWorkshopContourRoute(request: Request): Promise<NextRes
     try {
       if (useDrawingWorkerForContour()) {
         payload = await worker.runContour(
-          buildContourWorkerPayload(parsed, body.cleaning ?? {}, revision),
+          buildContourWorkerPayload(
+            parsed,
+            body.cleaning ?? {},
+            revision,
+            body.userTopologyChoices ?? null,
+          ),
           request.signal,
           revision,
         );
@@ -133,8 +182,7 @@ export async function runWorkshopContourRoute(request: Request): Promise<NextRes
     );
 
     if (!payload.ok) {
-      const status =
-        payload.errorCode === "superseded" || payload.errorCode === "aborted" ? 499 : 422;
+      const status = businessErrorStatus(payload.errorCode);
       const isDev = process.env.NODE_ENV === "development";
       return NextResponse.json(
         {
@@ -144,6 +192,7 @@ export async function runWorkshopContourRoute(request: Request): Promise<NextRes
           sessionId: parsed.sessionId,
           stage: "contour",
           requestId: routeId,
+          ...topologyFieldsFromPayload(payload),
           ...(isDev
             ? {
                 userMessage: payload.error ?? "Impossible de mettre à jour le contour.",
@@ -170,6 +219,7 @@ export async function runWorkshopContourRoute(request: Request): Promise<NextRes
       preview: payload.preview,
       warnings: payload.warnings ?? [],
       revision,
+      ...topologyFieldsFromPayload(payload),
     });
   } catch (error) {
     if (request.signal.aborted) {
@@ -241,14 +291,17 @@ export async function runWorkshopCliRoute(
       const message =
         payload?.error ?? (stderr.trim() || "Impossible de traiter la session.");
       apiLog(tag, "response sent (error)", performance.now() - spawnEnd, performance.now() - t0);
+      const errorCode = payload?.errorCode ?? "workshop_failed";
       return NextResponse.json(
         {
           ok: false,
           error: message,
-          errorCode: payload?.errorCode ?? "workshop_failed",
+          errorCode,
           sessionId: parsed.sessionId,
+          stage: payload?.stage,
+          ...(payload ? topologyFieldsFromPayload(payload) : {}),
         },
-        { status: code === 0 ? 422 : 500 },
+        { status: businessErrorStatus(errorCode) },
       );
     }
 
@@ -260,6 +313,7 @@ export async function runWorkshopCliRoute(
       sourcePreviewUrl: payload.sourcePreviewUrl,
       preview: payload.preview,
       warnings: payload.warnings ?? [],
+      ...topologyFieldsFromPayload(payload),
     });
   } catch (error) {
     if (request.signal.aborted) {

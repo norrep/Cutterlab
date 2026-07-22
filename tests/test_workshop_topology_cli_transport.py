@@ -53,10 +53,13 @@ def _run_cli(script: str, args: list[str], cwd: Path = ROOT) -> tuple[int, dict]
         cwd=str(cwd),
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
-    lines = [ln for ln in proc.stdout.splitlines() if ln.strip().startswith("{")]
-    assert lines, proc.stdout + proc.stderr
+    stdout = proc.stdout or ""
+    lines = [ln for ln in stdout.splitlines() if ln.strip().startswith("{")]
+    assert lines, stdout + (proc.stderr or "")
     return proc.returncode, json.loads(lines[-1])
 
 

@@ -1,5 +1,10 @@
 /** Contrat Preview Asset — aligne manifest Python et API future. */
 
+import type {
+  TopologyDecision,
+  UserTopologyChoices,
+} from "@/features/import/topology-decision";
+
 export interface ManualVisualValidation {
   status: "pending" | "approved" | "rejected";
   validatedBy: string | null;
@@ -130,4 +135,8 @@ export interface PreviewAssetView {
   manualVisualValidation?: ManualVisualValidation;
   /** Traçabilité pipeline preview. */
   previewGeometry?: PreviewGeometryDescriptor;
+  /** Décision topologique — confirmation composants / intérieurs. */
+  topologyDecision?: TopologyDecision;
+  /** Choix utilisateur appliqués après confirmation. */
+  userDecisions?: UserTopologyChoices;
 }

@@ -1,5 +1,9 @@
 import type { ToolChoiceId } from "@/features/home/mock-data";
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
+import type {
+  TopologyDecision,
+  UserTopologyChoices,
+} from "@/features/import/topology-decision";
 import type { ImportDetectionSnapshot, ImportUxStep } from "@/features/import/import-step-types";
 import type { RasterCropState } from "@/features/workshop/raster-crop-state";
 import type {
@@ -10,6 +14,7 @@ import type {
 import { DEFAULT_WORKSHOP_CLEANING } from "@/features/workshop/import-workshop-drawing";
 
 export type { WorkshopImportStatus, WorkshopPreviewPipelineStatus };
+export type { TopologyDecision, UserTopologyChoices } from "@/features/import/topology-decision";
 
 /** Material Intelligence — intent utilisateur Atelier. */
 export type MaterialIntentId = "clay" | "food_dough" | "creative_dough" | "polymer_clay";

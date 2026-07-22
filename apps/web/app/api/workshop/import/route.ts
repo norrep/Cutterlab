@@ -34,6 +34,8 @@ interface CliImportResponse {
   debugMessage?: string;
   preview?: Record<string, unknown>;
   warnings?: string[];
+  topologyDecision?: Record<string, unknown>;
+  userDecisions?: Record<string, unknown>;
 }
 
 function runWorkshopImportCli(args: string[]) {
@@ -133,21 +135,31 @@ export async function POST(request: Request) {
       const message =
         payload?.error ??
         (stderr.trim() || "Analyse impossible — vérifiez le fichier ou réessayez.");
+      const errorCode = payload?.errorCode ?? "analyze_failed";
       const isDev = process.env.NODE_ENV === "development";
       if (isDev) {
         console.error("[workshop-import] import failed", {
-          errorCode: payload?.errorCode,
+          errorCode,
           stage: payload?.stage,
           debugMessage: payload?.debugMessage ?? stderr.trim(),
           message,
         });
       }
+      const topologyDecision =
+        payload?.topologyDecision ??
+        (payload?.preview?.topologyDecision as Record<string, unknown> | undefined);
+      const userDecisions =
+        payload?.userDecisions ??
+        (payload?.preview?.userDecisions as Record<string, unknown> | undefined);
+      const isPending = errorCode === "topology_pending_user_confirmation";
       return NextResponse.json(
         {
           ok: false,
           error: message,
-          errorCode: payload?.errorCode ?? "analyze_failed",
+          errorCode,
           stage: payload?.stage,
+          ...(topologyDecision ? { topologyDecision } : {}),
+          ...(userDecisions ? { userDecisions } : {}),
           ...(isDev
             ? {
                 debugMessage: (payload?.debugMessage ?? stderr.trim()) || undefined,
@@ -156,7 +168,7 @@ export async function POST(request: Request) {
             : {}),
           sessionId,
         },
-        { status: code === 0 ? 422 : 500 },
+        { status: isPending || code === 0 ? 422 : 500 },
       );
     }
 
