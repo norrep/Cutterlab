@@ -1,9 +1,5 @@
 import type { ToolChoiceId } from "@/features/home/mock-data";
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
-import type {
-  TopologyDecision,
-  UserTopologyChoices,
-} from "@/features/import/topology-decision";
 import type { ImportDetectionSnapshot, ImportUxStep } from "@/features/import/import-step-types";
 import type { RasterCropState } from "@/features/workshop/raster-crop-state";
 import type {

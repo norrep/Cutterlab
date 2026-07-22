@@ -11,6 +11,22 @@ function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
 }
 
+type ParsedWorkshopCleanBody = {
+  sessionId: string;
+  widthMm: number;
+  productType: string;
+  outputDir: string;
+  cliArgs: string[];
+};
+
+function assertParsedWorkshopCleanBody(
+  parsed: ReturnType<typeof parseWorkshopCleanBody>,
+): asserts parsed is ParsedWorkshopCleanBody {
+  if ("error" in parsed) {
+    throw new Error(parsed.error);
+  }
+}
+
 const PERSON_TOPOLOGY: TopologyDecision = {
   decision: "confirm_components",
   confidence: 0.4,
@@ -57,7 +73,7 @@ function testParseWorkshopCleanBodyForwardsChoicesToCli(): void {
     productType: "cutter",
     userTopologyChoices: choices,
   });
-  assert(!("error" in parsed), "body parses");
+  assertParsedWorkshopCleanBody(parsed);
   const choicesArgIndex = parsed.cliArgs.indexOf("--user-topology-choices");
   assert(choicesArgIndex >= 0, "CLI receives --user-topology-choices");
   const raw = parsed.cliArgs[choicesArgIndex + 1];
@@ -73,7 +89,7 @@ function testContourWorkerPayloadForwardsChoices(): void {
     widthMm: 80,
     userTopologyChoices: choices,
   });
-  assert(!("error" in parsed), "body parses");
+  assertParsedWorkshopCleanBody(parsed);
   const payload = buildContourWorkerPayload(parsed, {}, 3, choices);
   assert(payload.revision === 3, "revision preserved");
   assert(payload.userTopologyChoices?.sourceFingerprint === "fp-person-bridge", "worker payload");
@@ -84,7 +100,7 @@ function testParseWithoutChoicesOmitsCliFlag(): void {
     sessionId: "sess-plain",
     widthMm: 80,
   });
-  assert(!("error" in parsed), "body parses");
+  assertParsedWorkshopCleanBody(parsed);
   assert(!parsed.cliArgs.includes("--user-topology-choices"), "no flag without choices");
 }
 
