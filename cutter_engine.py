@@ -1011,25 +1011,88 @@ def evaluate_rib_anchor_reports(outer, params: CutterParams, islands=None) -> li
     return reports
 
 
-def make_watertight(mesh):
+def _validate_fabrication_mesh(mesh, context: str = "fabrication") -> None:
+    """
+    Invariants mesh fabrication — appelée avant tout retour ``require_watertight``.
+
+    Vérifie : non vide, faces/vertices, watertight, volume, bornes finies,
+    aucune dimension nulle, pas de faces dégénérées critiques.
+    """
+    from core.mesh_union_cleanup import zero_area_face_count
+
+    if mesh is None:
+        raise ValueError(f"Mesh absent ({context}).")
+
+    vertices = getattr(mesh, "vertices", None)
+    faces = getattr(mesh, "faces", None)
+    if vertices is None or len(vertices) == 0:
+        raise ValueError(f"Mesh sans vertices ({context}).")
+    if faces is None or len(faces) == 0:
+        raise ValueError(f"Mesh sans faces ({context}).")
+    if getattr(mesh, "is_empty", False):
+        raise ValueError(f"Mesh vide ({context}).")
+
+    bounds = getattr(mesh, "bounds", None)
+    if bounds is None:
+        raise ValueError(f"Mesh sans bornes ({context}).")
+    bounds_arr = np.asarray(bounds, dtype=float)
+    if bounds_arr.shape != (2, 3) or not np.isfinite(bounds_arr).all():
+        raise ValueError(f"Bornes mesh non finies ({context}).")
+    extents = bounds_arr[1] - bounds_arr[0]
+    if float(np.min(extents)) <= 1e-12:
+        raise ValueError(f"Dimension mesh nulle ({context}).")
+
+    if not bool(getattr(mesh, "is_watertight", False)):
+        raise ValueError(f"Mesh non étanche ({context}).")
+    if not bool(getattr(mesh, "is_volume", False)):
+        raise ValueError(f"Mesh non volumique ({context}).")
+
+    if zero_area_face_count(mesh) > 0:
+        raise ValueError(
+            f"Faces dégénérées critiques restantes après réparation ({context})."
+        )
+
+def make_watertight(mesh, *, require_watertight: bool = True, context: str = "fabrication"):
+    """
+    Réparation mesh post-union.
+
+    ``require_watertight=True`` (fabrication) : tout retour passe par
+    ``_validate_fabrication_mesh`` — y compris si déjà watertight.
+    ``require_watertight=False`` (preview) : best-effort, non garanti.
+    """
     from core.mesh_union_cleanup import clean_boolean_union_mesh, zero_area_face_count
 
     mesh.fix_normals()
     if zero_area_face_count(mesh) > 0:
         mesh = clean_boolean_union_mesh(mesh)
-    if mesh.is_watertight:
+
+    # Trimesh peut déclarer watertight malgré des faces d'aire nulle : ne pas
+    # court-circuiter la validation / réparation tant qu'il en reste.
+    if mesh.is_watertight and zero_area_face_count(mesh) == 0:
+        if require_watertight:
+            _validate_fabrication_mesh(mesh, context)
         return mesh
+
     mesh.merge_vertices()
     mesh.update_faces(mesh.nondegenerate_faces())
     mesh.remove_unreferenced_vertices()
     mesh.fix_normals()
     try:
         trimesh.repair.fill_holes(mesh)
-        mesh.fix_normals()
-    except Exception:
-        pass
-    return mesh
+    except (RuntimeError, ValueError) as exc:
+        if require_watertight:
+            raise ValueError(
+                f"Réparation mesh échouée ({context}) : {type(exc).__name__}: {exc}"
+            ) from exc
+        # Preview : best-effort, contrat explicitement non garanti.
+        return mesh
 
+    # Hors try/except fill_holes : erreurs de programmation (ex. ValueError) se propagent.
+    mesh.fix_normals()
+
+    if require_watertight:
+        _validate_fabrication_mesh(mesh, context)
+    return mesh
 
 def flip_for_printing(mesh, params: CutterParams):
     height = total_height(params)
