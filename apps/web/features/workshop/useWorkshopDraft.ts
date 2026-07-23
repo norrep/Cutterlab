@@ -35,6 +35,7 @@ import {
   routeImportAfterAnalysis,
   shouldOfferDrawingCorrection,
 } from "@/features/import";
+import { buildSoftMetierImportPendingDraft } from "@/features/import/workshop-import-metier";
 import type { UserTopologyChoices } from "@/features/import/topology-decision";
 import { cleanupLog } from "@/features/workshop/workshop-cleanup-debug";
 import { resolveWorkshopImportUserMessage } from "@/features/workshop/workshop-import-errors";
@@ -1173,46 +1174,32 @@ export function useWorkshopDraft() {
 
       const result = await importWorkshopDrawing(file, { widthMm, productType });
 
-      if (
-        !result.ok &&
-        isTopologyPendingErrorCode(result.errorCode) &&
-        result.topologyDecision?.needsUserConfirmation
-      ) {
-        const topology = result.topologyDecision;
-        const sourceType = result.sourceType ?? inferSourceTypeFromFileName(file.name);
-        updateDraftState((prev) => ({
-          ...prev,
-          importStatus: "ready",
-          importError: null,
-          analysisReady: true,
-          importSessionId: result.sessionId ?? prev.importSessionId,
-          preview: null,
-          lastValidPreview: null,
-          detectedContourUrl: null,
-          sourcePreviewUrl: result.sourcePreviewUrl ?? null,
+      if (!result.ok) {
+        const sourceType =
+          result.sourceType ?? inferSourceTypeFromFileName(file.name);
+        const softPending = buildSoftMetierImportPendingDraft({
+          errorCode: result.errorCode,
+          topologyDecision: result.topologyDecision,
+          userDecisions: result.userDecisions ?? null,
+          sessionId: result.sessionId,
+          prevImportSessionId: draftRef.current.importSessionId,
           sourceType,
+          sourcePreviewUrl: result.sourcePreviewUrl ?? null,
           drawingLabel: file.name,
           projectName: label,
-          hasDrawing: true,
-          cleaning: { ...DEFAULT_WORKSHOP_CLEANING },
-          lastAppliedCleaning: null,
-          importStep: "verify",
-          topologyDecision: topology,
-          userTopologyChoices: null,
-          importDetection: null,
-          rasterCrop: null,
-          cropAdjustOpen: false,
-          correctionOpen: false,
-          previewRevision: 0,
-          contourRevision: 0,
-          pipelineStatus: "ready",
-          pipelineError: null,
-          previewStale: false,
-        }));
-        if (result.sessionId) {
-          recoveredPipelineSessionRef.current = null;
+          baseCleaning: DEFAULT_WORKSHOP_CLEANING,
+        });
+        if (softPending) {
+          updateDraftState((prev) => ({
+            ...prev,
+            ...softPending,
+            importSessionId: result.sessionId ?? prev.importSessionId,
+          }));
+          if (result.sessionId) {
+            recoveredPipelineSessionRef.current = null;
+          }
+          return { ok: true as const };
         }
-        return { ok: true as const };
       }
 
       if (!result.ok) {

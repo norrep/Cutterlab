@@ -3,6 +3,10 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import {
+  pickWorkshopImportCliFailureFields,
+  resolveWorkshopImportCliFailureHttpStatus,
+} from "@/features/import/workshop-import-metier";
+import {
   isRasterImportExtension,
   persistRasterImportSession,
 } from "@/lib/workshop-import-session";
@@ -145,21 +149,14 @@ export async function POST(request: Request) {
           message,
         });
       }
-      const topologyDecision =
-        payload?.topologyDecision ??
-        (payload?.preview?.topologyDecision as Record<string, unknown> | undefined);
-      const userDecisions =
-        payload?.userDecisions ??
-        (payload?.preview?.userDecisions as Record<string, unknown> | undefined);
-      const isPending = errorCode === "topology_pending_user_confirmation";
+      const metierFields = pickWorkshopImportCliFailureFields(payload ?? {});
       return NextResponse.json(
         {
           ok: false,
           error: message,
           errorCode,
           stage: payload?.stage,
-          ...(topologyDecision ? { topologyDecision } : {}),
-          ...(userDecisions ? { userDecisions } : {}),
+          ...metierFields,
           ...(isDev
             ? {
                 debugMessage: (payload?.debugMessage ?? stderr.trim()) || undefined,
@@ -168,7 +165,7 @@ export async function POST(request: Request) {
             : {}),
           sessionId,
         },
-        { status: isPending || code === 0 ? 422 : 500 },
+        { status: resolveWorkshopImportCliFailureHttpStatus(errorCode, code) },
       );
     }
 

@@ -80,6 +80,20 @@ export {
   type VerifyDrawingStepId,
 } from "./topology-decision";
 
+export {
+  buildSoftMetierImportPendingDraft,
+  classifyWorkshopImportSoftMetier,
+  isWorkshopImportMetierRecoverableErrorCode,
+  pickWorkshopImportCliFailureFields,
+  resolveWorkshopImportCliFailureHttpStatus,
+  softMetierVerifyDraftFlags,
+  type SoftMetierCleaningSeed,
+  type SoftMetierDraftPatch,
+  type SoftMetierImportPendingDraft,
+  type WorkshopImportCliFailureFields,
+  type WorkshopImportSoftMetierKind,
+} from "./workshop-import-metier";
+
 export { ImportCropStep } from "./ImportCropStep";
 export { ImportVerifyDrawingStep } from "./ImportVerifyDrawingStep";
 export type { ImportVerifyDrawingResult } from "./ImportVerifyDrawingStep";
