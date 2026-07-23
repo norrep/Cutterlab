@@ -1,12 +1,12 @@
-"""DÃ©cision topologique â€” rÃ´le gÃ©omÃ©trique vs intention produit.
+"""Décision topologique — rôle géométrique vs intention produit.
 
-SÃ©pare :
-- rÃ´le gÃ©omÃ©trique (auto) ;
+Sépare :
+- rôle géométrique (auto) ;
 - intention produit (auto si confiance forte, sinon confirmation) ;
 - active (ce qui entre dans motif.svg).
 
-Ne tente pas de tout rÃ©soudre : le score dÃ©cide surtout si l'utilisateur
-doit Ãªtre interrogÃ©. Vocabulaire technique rÃ©servÃ© au code / diagnostics.
+Ne tente pas de tout résoudre : le score décide surtout si l'utilisateur
+doit être interrogé. Vocabulaire technique réservé au code / diagnostics.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ TopologyDecisionKind = Literal[
 ComponentMode = Literal["single_tool", "multiple_shapes"]
 ProposedConnection = Literal["none", "bridge_suggested", "keep_separate"]
 
-# Seuils de confiance (0â€“1)
+# Seuils de confiance (0–1)
 AUTO_CONFIDENCE_MIN = 0.82
 CONFIRM_CONFIDENCE_MAX = 0.82
 
@@ -50,11 +50,11 @@ class ContourProposal:
     proposed_active: bool
     confidence: float
     reasons: list[str] = field(default_factory=list)
-    # Composant Polygon propriÃ©taire d'un interior (outer ou separate_component).
+    # Composant Polygon propriétaire d'un interior (outer ou separate_component).
     # Les raisons ``topology_interior_owner_missing`` /
     # ``topology_interior_owner_ambiguous`` classent le trou en ``ignore``
     # pendant l'observation (assess). Un choix utilisateur ``cut`` incompatible
-    # est rejetÃ© par ``TopologyChoicesError`` â€” pas un soft-ignore.
+    # est rejeté par ``TopologyChoicesError`` — pas un soft-ignore.
     owner_component_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -71,7 +71,7 @@ class ContourProposal:
 
 @dataclass
 class TopologyDecision:
-    """RÃ©sultat d'analyse â€” pilote le parcours Â« VÃ©rifiez le dessin dÃ©tectÃ© Â»."""
+    """Résultat d'analyse — pilote le parcours « Vérifiez le dessin détecté »."""
 
     decision: TopologyDecisionKind
     confidence: float
@@ -117,7 +117,7 @@ class TopologyDecision:
 
 
 class TopologyChoicesError(ValueError):
-    """Payload de choix topologiques invalide ou obsolÃ¨te."""
+    """Payload de choix topologiques invalide ou obsolète."""
 
     def __init__(self, message: str, *, code: str = "topology_choices_invalid") -> None:
         super().__init__(message)
@@ -125,12 +125,12 @@ class TopologyChoicesError(ValueError):
 
 
 class TopologyChoicesObsoleteError(TopologyChoicesError):
-    def __init__(self, message: str = "Les choix topologiques sont obsolÃ¨tes.") -> None:
+    def __init__(self, message: str = "Les choix topologiques sont obsolètes.") -> None:
         super().__init__(message, code="topology_choices_obsolete")
 
 
 class TopologyAssessmentError(ValueError):
-    """Analyse topologique impossible â€” intÃ©gritÃ© du drawing, pas les choix utilisateur."""
+    """Analyse topologique impossible — intégrité du drawing, pas les choix utilisateur."""
 
     def __init__(
         self,
@@ -150,8 +150,8 @@ def compute_topology_source_fingerprint(
     invert: bool = False,
 ) -> str:
     """
-    Empreinte dÃ©terministe de la gÃ©omÃ©trie ayant servi Ã  la dÃ©cision.
-    IndÃ©pendante de width_mm (changement de taille seul â†’ mÃªme fingerprint).
+    Empreinte déterministe de la géométrie ayant servi à la décision.
+    Indépendante de width_mm (changement de taille seul → même fingerprint).
     """
     import hashlib
     import json
@@ -185,7 +185,7 @@ def compute_topology_source_fingerprint(
 
 @dataclass
 class UserTopologyChoices:
-    """Choix persistÃ©s â€” invalidÃ©s par nouvel import / nouveau crop."""
+    """Choix persistés — invalidés par nouvel import / nouveau crop."""
 
     component_mode: ComponentMode | None = None
     kept_component_ids: list[str] | None = None
@@ -211,14 +211,14 @@ class UserTopologyChoices:
         expected_fingerprint: str | None = None,
     ) -> UserTopologyChoices | None:
         """
-        FrontiÃ¨re sÃ»re de production : exige ``topology``, fingerprint et
-        validation relationnelle. Pour le schÃ©ma seul, utiliser
+        Frontière sûre de production : exige ``topology``, fingerprint et
+        validation relationnelle. Pour le schéma seul, utiliser
         ``parse_topology_choices_payload``.
         """
         if topology is None:
             raise TopologyChoicesError(
                 "from_dict exige une topology ; utiliser "
-                "parse_topology_choices_payload pour le schÃ©ma seul.",
+                "parse_topology_choices_payload pour le schéma seul.",
                 code="topology_choices_context_required",
             )
         choices = parse_topology_choices_payload(payload)
@@ -236,14 +236,14 @@ def parse_topology_choices_payload(
     payload: dict[str, Any] | None,
 ) -> UserTopologyChoices | None:
     """
-    Validation de forme / types uniquement â€” **sans** validation relationnelle
-    ni fingerprint. Utilisable par les tests de schÃ©ma.
+    Validation de forme / types uniquement — **sans** validation relationnelle
+    ni fingerprint. Utilisable par les tests de schéma.
     """
     if payload is None:
         return None
     if not isinstance(payload, dict):
         raise TopologyChoicesError(
-            "userTopologyChoices doit Ãªtre un objet.",
+            "userTopologyChoices doit être un objet.",
             code="topology_choices_invalid",
         )
     allowed_keys = {
@@ -263,7 +263,7 @@ def parse_topology_choices_payload(
     mode_raw = payload.get("componentMode")
     if mode_raw is not None and mode_raw not in ("single_tool", "multiple_shapes"):
         raise TopologyChoicesError(
-            "componentMode doit Ãªtre single_tool, multiple_shapes ou null.",
+            "componentMode doit être single_tool, multiple_shapes ou null.",
             code="topology_choices_invalid",
         )
 
@@ -271,7 +271,7 @@ def parse_topology_choices_payload(
     if kept_raw is not None:
         if not isinstance(kept_raw, list) or any(not isinstance(x, str) for x in kept_raw):
             raise TopologyChoicesError(
-                "keptComponentIds doit Ãªtre une liste de chaÃ®nes ou null.",
+                "keptComponentIds doit être une liste de chaînes ou null.",
                 code="topology_choices_invalid",
             )
         if len(kept_raw) != len(set(kept_raw)):
@@ -286,19 +286,19 @@ def parse_topology_choices_payload(
     else:
         if not isinstance(intents_raw, dict):
             raise TopologyChoicesError(
-                "interiorIntents doit Ãªtre un objet.",
+                "interiorIntents doit être un objet.",
                 code="topology_choices_invalid",
             )
         intents = {}
         for key, value in intents_raw.items():
             if not isinstance(key, str):
                 raise TopologyChoicesError(
-                    "Les clÃ©s interiorIntents doivent Ãªtre des chaÃ®nes.",
+                    "Les clés interiorIntents doivent être des chaînes.",
                     code="topology_choices_invalid",
                 )
             if value == "mark":
                 raise TopologyChoicesError(
-                    "L'intention mark n'est pas disponible pour l'emporte-piÃ¨ce.",
+                    "L'intention mark n'est pas disponible pour l'emporte-pièce.",
                     code="topology_choices_invalid",
                 )
             if value not in ("cut", "ignore"):
@@ -312,7 +312,7 @@ def parse_topology_choices_payload(
     if conn_raw is not None:
         if not isinstance(conn_raw, list) or any(not isinstance(x, str) for x in conn_raw):
             raise TopologyChoicesError(
-                "connectionGroup doit Ãªtre une liste de chaÃ®nes ou null.",
+                "connectionGroup doit être une liste de chaînes ou null.",
                 code="topology_choices_invalid",
             )
         if len(conn_raw) != len(set(conn_raw)):
@@ -325,7 +325,7 @@ def parse_topology_choices_payload(
     if fp_raw is not None:
         if not isinstance(fp_raw, str) or not fp_raw.strip():
             raise TopologyChoicesError(
-                "sourceFingerprint doit Ãªtre une chaÃ®ne non vide ou null.",
+                "sourceFingerprint doit être une chaîne non vide ou null.",
                 code="topology_choices_invalid",
             )
         fp_raw = fp_raw.strip()
@@ -345,7 +345,7 @@ def _enforce_choices_against_topology(
     *,
     expected_fingerprint: str | None = None,
 ) -> None:
-    """Fingerprint + validation relationnelle â€” partagÃ© par from_dict et resolve."""
+    """Fingerprint + validation relationnelle — partagé par from_dict et resolve."""
     expected = expected_fingerprint
     if expected is None:
         expected = topology.source_fingerprint
@@ -353,7 +353,7 @@ def _enforce_choices_against_topology(
         raise TopologyChoicesObsoleteError()
     if expected and choices.source_fingerprint is None:
         raise TopologyChoicesObsoleteError(
-            "Fingerprint manquant pour rÃ©appliquer les choix topologiques."
+            "Fingerprint manquant pour réappliquer les choix topologiques."
         )
     _validate_choices_against_topology(choices, topology)
 
@@ -377,7 +377,7 @@ def _validate_choices_against_topology(
         missing = [i for i in ids if i not in known]
         if missing:
             raise TopologyChoicesError(
-                f"{label} rÃ©fÃ©rence des contours inconnus : {missing}",
+                f"{label} référence des contours inconnus : {missing}",
                 code="topology_choices_invalid",
             )
 
@@ -396,7 +396,7 @@ def _validate_choices_against_topology(
             role = by_id[cid].geometric_role
             if role not in ("outer", "separate_component"):
                 raise TopologyChoicesError(
-                    f"keptComponentIds ne peut pas inclure {cid} (rÃ´le {role}).",
+                    f"keptComponentIds ne peut pas inclure {cid} (rôle {role}).",
                     code="topology_choices_invalid",
                 )
         if outer_ids and not any(cid in outer_ids for cid in kept):
@@ -408,22 +408,22 @@ def _validate_choices_against_topology(
     for cid, intent in choices.interior_intents.items():
         if cid not in known:
             raise TopologyChoicesError(
-                f"interiorIntents rÃ©fÃ©rence un contour inconnu : {cid}",
+                f"interiorIntents référence un contour inconnu : {cid}",
                 code="topology_choices_invalid",
             )
         prop = by_id[cid]
         if prop.geometric_role != "interior":
             raise TopologyChoicesError(
-                f"interiorIntents appliquÃ© Ã  un non-intÃ©rieur : {cid}",
+                f"interiorIntents appliqué à un non-intérieur : {cid}",
                 code="topology_choices_invalid",
             )
-        # IntÃ©rieur non citÃ© ailleurs â†’ ignore (choix partiel). Ici seul cut
-        # exige un propriÃ©taire exploitable.
+        # Intérieur non cité ailleurs → ignore (choix partiel). Ici seul cut
+        # exige un propriétaire exploitable.
         if intent != "cut":
             continue
         if "topology_interior_owner_ambiguous" in prop.reasons:
             raise TopologyChoicesError(
-                f"interiorIntents cut refuse le trou {cid} : propriÃ©taire ambigu.",
+                f"interiorIntents cut refuse le trou {cid} : propriétaire ambigu.",
                 code="topology_interior_owner_ambiguous",
             )
         if (
@@ -431,7 +431,7 @@ def _validate_choices_against_topology(
             or "topology_interior_owner_missing" in prop.reasons
         ):
             raise TopologyChoicesError(
-                f"interiorIntents cut refuse le trou {cid} : propriÃ©taire manquant.",
+                f"interiorIntents cut refuse le trou {cid} : propriétaire manquant.",
                 code="topology_interior_owner_missing",
             )
         owner = by_id.get(prop.owner_component_id)
@@ -440,13 +440,13 @@ def _validate_choices_against_topology(
             "separate_component",
         ):
             raise TopologyChoicesError(
-                f"interiorIntents cut : propriÃ©taire {prop.owner_component_id!r} "
+                f"interiorIntents cut : propriétaire {prop.owner_component_id!r} "
                 f"inconnu ou non composant pour le trou {cid}.",
                 code="topology_interior_owner_unknown",
             )
         if kept is not None and prop.owner_component_id not in kept:
             raise TopologyChoicesError(
-                f"interiorIntents cut : propriÃ©taire {prop.owner_component_id!r} "
+                f"interiorIntents cut : propriétaire {prop.owner_component_id!r} "
                 f"du trou {cid} absent de keptComponentIds.",
                 code="topology_interior_owner_not_kept",
             )
@@ -459,7 +459,7 @@ def _validate_choices_against_topology(
             role = by_id[cid].geometric_role
             if role not in ("outer", "separate_component"):
                 raise TopologyChoicesError(
-                    f"connectionGroup ne peut pas inclure {cid} (rÃ´le {role}).",
+                    f"connectionGroup ne peut pas inclure {cid} (rôle {role}).",
                     code="topology_choices_invalid",
                 )
 
@@ -483,7 +483,7 @@ def _validate_choices_against_topology(
             if not conn:
                 raise TopologyChoicesError(
                     "single_tool exige un connectionGroup non vide "
-                    "lorsqu'un composant sÃ©parÃ© est conservÃ©.",
+                    "lorsqu'un composant séparé est conservé.",
                     code="topology_choices_invalid",
                 )
             if not any(cid in outer_ids for cid in conn):
@@ -499,8 +499,8 @@ def _validate_choices_against_topology(
             missing_from_group = [cid for cid in kept_separates if cid not in conn]
             if missing_from_group:
                 raise TopologyChoicesError(
-                    "single_tool : composants conservÃ©s absents du connectionGroup "
-                    f"(plusieurs groupes non supportÃ©s) : {missing_from_group}",
+                    "single_tool : composants conservés absents du connectionGroup "
+                    f"(plusieurs groupes non supportés) : {missing_from_group}",
                     code="topology_choices_invalid",
                 )
             if kept is not None:
@@ -509,14 +509,14 @@ def _validate_choices_against_topology(
                 ]
                 if extra_sep:
                     raise TopologyChoicesError(
-                        "connectionGroup rÃ©fÃ©rence des composants non conservÃ©s : "
+                        "connectionGroup référence des composants non conservés : "
                         f"{extra_sep}",
                         code="topology_choices_invalid",
                     )
         elif conn:
             if any(cid in separate_ids for cid in conn):
                 raise TopologyChoicesError(
-                    "connectionGroup contient des separate_component non conservÃ©s.",
+                    "connectionGroup contient des separate_component non conservés.",
                     code="topology_choices_invalid",
                 )
         return
@@ -543,12 +543,12 @@ def _role_from_record(record: Any) -> GeometricRole:
 
 def _assign_interior_owners(drawing: Any, proposals: list[ContourProposal]) -> None:
     """
-    Pour chaque interior : propriÃ©taire = plus petit composant (outer /
-    separate_component) qui contient gÃ©omÃ©triquement le trou.
+    Pour chaque interior : propriétaire = plus petit composant (outer /
+    separate_component) qui contient géométriquement le trou.
 
-    Raisons ``topology_interior_owner_*`` â†’ proposition ``ignore`` (observation).
-    Un ``cut`` utilisateur sur un tel trou est rejetÃ© plus tard par
-    ``TopologyChoicesError`` (validation relationnelle), pas soft-appliquÃ©.
+    Raisons ``topology_interior_owner_*`` → proposition ``ignore`` (observation).
+    Un ``cut`` utilisateur sur un tel trou est rejeté plus tard par
+    ``TopologyChoicesError`` (validation relationnelle), pas soft-appliqué.
     """
     by_id = {rec.id: rec for rec in drawing.contours}
     components: list[tuple[str, Polygon]] = []
@@ -603,7 +603,7 @@ def _assign_interior_owners(drawing: Any, proposals: list[ContourProposal]) -> N
             continue
 
         containing.sort(key=lambda item: item[1])
-        # Ã‰galitÃ© d'aire entre deux candidats â†’ ambigu
+        # Égalité d'aire entre deux candidats → ambigu
         if len(containing) >= 2 and abs(containing[0][1] - containing[1][1]) < 1e-9:
             prop.owner_component_id = None
             prop.reasons.append("topology_interior_owner_ambiguous")
@@ -617,10 +617,10 @@ def _assign_interior_owners(drawing: Any, proposals: list[ContourProposal]) -> N
 
 def assess_topology_decision(drawing: Any) -> TopologyDecision:
     """
-    Analyse un DrawingContours classifiÃ© (avant ou aprÃ¨s select produit).
+    Analyse un DrawingContours classifié (avant ou après select produit).
 
     Ne relie pas automatiquement : propose bridge_suggested seulement si
-    l'heuristique tÃªte/corps est compatible, et exige confirmation.
+    l'heuristique tête/corps est compatible, et exige confirmation.
     """
     reasons: list[str] = []
     diagnostics: list[str] = []
@@ -662,10 +662,10 @@ def assess_topology_decision(drawing: Any) -> TopologyDecision:
         if kind == "interior" or (
             record.role == "secondary" and kind == "interior"
         ):
-            # Un trou structurellement embarquÃ© sur un composant peer dÃ©jÃ 
-            # jugÃ© insignifiant (bruit de rasterisation) est lui-mÃªme du
-            # bruit : ne pas lui chercher un propriÃ©taire gÃ©omÃ©trique de
-            # repli (ce qui le rattacherait par erreur Ã  l'outer, cf. Lot A
+            # Un trou structurellement embarqué sur un composant peer déjà
+            # jugé insignifiant (bruit de rasterisation) est lui-même du
+            # bruit : ne pas lui chercher un propriétaire géométrique de
+            # repli (ce qui le rattacherait par erreur à l'outer, cf. Lot A
             # test_terrain_abc_*).
             record_parent_id = getattr(record, "parent_id", None)
             if record_parent_id is not None and record_parent_id in noise_ids:
@@ -807,7 +807,7 @@ def assess_topology_decision(drawing: Any) -> TopologyDecision:
                 "possible_head_body_link" if can_bridge else "two_parts_linkable"
             )
             diagnostics.append(
-                "Liaison suggÃ©rÃ©e entre deux parties (confirmation requise)."
+                "Liaison suggérée entre deux parties (confirmation requise)."
             )
         else:
             proposed_mode = "multiple_shapes"
@@ -822,7 +822,7 @@ def assess_topology_decision(drawing: Any) -> TopologyDecision:
         confidence = min(confidence, 0.55)
         reasons.append("multiple_separate_components")
         diagnostics.append(
-            f"{n_sep} parties distinctes â€” proposer plusieurs formes."
+            f"{n_sep} parties distinctes — proposer plusieurs formes."
         )
 
     confirm_interiors = False
@@ -872,15 +872,15 @@ def resolve_fabrication_state(
     product_type: str = "cutter",
 ) -> list[str]:
     """
-    Orchestration unique : rÃ´les + intents + active pour la fabrication.
+    Orchestration unique : rôles + intents + active pour la fabrication.
 
     - auto : applique les propositions.
-    - confirm sans choix : pending / ignore selon le rÃ´le (pas de pont silencieux).
+    - confirm sans choix : pending / ignore selon le rôle (pas de pont silencieux).
     - choix partiel : n'applique que les champs explicitement fournis
       (pas les autres propositions).
 
-    Toute instance ``UserTopologyChoices`` est re-validÃ©e (fingerprint +
-    relations) â€” impossible de contourner ``from_dict``.
+    Toute instance ``UserTopologyChoices`` est re-validée (fingerprint +
+    relations) — impossible de contourner ``from_dict``.
     """
     diag: list[str] = []
     proposal_by_id = {p.contour_id: p for p in topology.proposals}
@@ -912,7 +912,7 @@ def resolve_fabrication_state(
     if choices and choices.kept_component_ids is not None:
         kept = set(choices.kept_component_ids)
 
-    # Pas de soft-fill depuis bridge_pair_ids : connectionGroup doit Ãªtre explicite.
+    # Pas de soft-fill depuis bridge_pair_ids : connectionGroup doit être explicite.
     connection = None
     if choices and choices.connection_group is not None:
         connection = set(choices.connection_group)
@@ -921,9 +921,9 @@ def resolve_fabrication_state(
         prop = proposal_by_id.get(record.id)
         role = prop.geometric_role if prop else _role_from_record(record)
         record.metadata["geometricRole"] = role
-        # Write-or-clear : un ownerComponentId pÃ©rimÃ© (ex. rÃ´le rÃ©Ã©valuÃ©
+        # Write-or-clear : un ownerComponentId périmé (ex. rôle réévalué
         # ambigu/manquant sur ce passage) ne doit jamais persister depuis un
-        # Ã©tat antÃ©rieur â€” pas d'Ã©criture partielle.
+        # état antérieur — pas d'écriture partielle.
         if prop and prop.owner_component_id is not None:
             record.metadata["ownerComponentId"] = prop.owner_component_id
         else:
@@ -1001,7 +1001,7 @@ def resolve_fabrication_state(
             )
 
     if choices:
-        # Remplir user_decisions uniquement aprÃ¨s validation complÃ¨te (ci-dessus).
+        # Remplir user_decisions uniquement après validation complète (ci-dessus).
         drawing.user_decisions = choices.to_dict()
         drawing.diagnostics.append("user_topology_choices_applied")
         diag.append("user_topology_choices_applied")
@@ -1017,7 +1017,7 @@ def apply_user_choices_to_drawing(
     topology: TopologyDecision,
     choices: UserTopologyChoices | None,
 ) -> list[str]:
-    """Compat â€” prÃ©fÃ©rer ``resolve_fabrication_state``."""
+    """Compat — préférer ``resolve_fabrication_state``."""
     return resolve_fabrication_state(
         drawing, topology, choices, product_type=drawing.product_type or "cutter"
     )
