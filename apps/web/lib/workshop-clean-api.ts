@@ -63,6 +63,7 @@ function businessErrorStatus(errorCode: string | undefined): number {
   }
   if (
     errorCode === "topology_pending_user_confirmation" ||
+    errorCode === "crop_confirmation_required" ||
     errorCode === "topology_choices_invalid" ||
     errorCode === "topology_choices_obsolete" ||
     errorCode === "topology_interior_owner_not_kept" ||

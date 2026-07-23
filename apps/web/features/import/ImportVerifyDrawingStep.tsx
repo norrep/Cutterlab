@@ -3,11 +3,17 @@
 import { useMemo, useState } from "react";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { cn } from "@/lib/cn";
+import { ManualCropEditor } from "@/features/workshop/ManualCropEditor";
+import { DEFAULT_MANUAL_CROP } from "@/features/workshop/import-workshop-drawing";
+import type { WorkshopManualCropBox } from "@/features/workshop/import-workshop-drawing";
 import {
   buildUserTopologyChoicesForSubmit,
   confirmBlockReason,
   initialUserTopologyChoices,
+  isManualCropConfirmed,
+  resolveProposedCropRect,
   resolveVerifyDrawingSteps,
+  type ManualCropRect,
   type TopologyComponentMode,
   type TopologyDecision,
   type UserTopologyChoices,
@@ -16,11 +22,14 @@ import {
 
 export interface ImportVerifyDrawingResult {
   choices: UserTopologyChoices;
+  manualCrop?: ManualCropRect;
 }
 
 interface ImportVerifyDrawingStepProps {
   topology: TopologyDecision;
   previewUrl?: string | null;
+  sourceImageUrl?: string | null;
+  initialCrop?: WorkshopManualCropBox | null;
   applying?: boolean;
   errorMessage?: string | null;
   onConfirm: (result: ImportVerifyDrawingResult) => void;
@@ -28,6 +37,7 @@ interface ImportVerifyDrawingStepProps {
 }
 
 const STEP_LABELS: Record<VerifyDrawingStepId, string> = {
+  crop: "Recadrage",
   components: "Parties du dessin",
   interiors: "Zones intérieures",
   fabrication: "Mode de fabrication",
@@ -71,12 +81,22 @@ function ownerLabel(
 export function ImportVerifyDrawingStep({
   topology,
   previewUrl,
+  sourceImageUrl,
+  initialCrop,
   applying = false,
   errorMessage = null,
   onConfirm,
   onCancel,
 }: ImportVerifyDrawingStepProps) {
-  const steps = useMemo(() => resolveVerifyDrawingSteps(topology), [topology]);
+  const cropPending = Boolean(topology.needsCrop);
+  const steps = useMemo(
+    () =>
+      resolveVerifyDrawingSteps(topology, {
+        cropPending: cropPending && !isManualCropConfirmed({ useManualCrop: false }),
+      }),
+    [topology, cropPending],
+  );
+  const proposedCrop = resolveProposedCropRect(topology, initialCrop ?? DEFAULT_MANUAL_CROP);
   const components = useMemo(() => componentProposals(topology), [topology]);
   const interiors = useMemo(() => interiorProposals(topology), [topology]);
   const showFabrication =
@@ -88,13 +108,16 @@ export function ImportVerifyDrawingStep({
     initialUserTopologyChoices(topology),
   );
   const [bridgeLinkConfirmed, setBridgeLinkConfirmed] = useState(false);
+  const [confirmedCrop, setConfirmedCrop] = useState<ManualCropRect | null>(null);
 
   const step = steps[stepIndex] ?? "validate";
   const isLast = stepIndex >= steps.length - 1;
   const keptSet = new Set(choices.keptComponentIds ?? components.map((part) => part.contourId));
 
-  const blockReason = confirmBlockReason(topology, choices);
-  const confirmDisabled = applying || Boolean(blockReason);
+  const blockReason = step === "crop" ? null : confirmBlockReason(topology, choices);
+  const confirmDisabled =
+    applying ||
+    (step === "crop" ? !sourceImageUrl || !proposedCrop : Boolean(blockReason && isLast));
 
   function setComponentMode(mode: TopologyComponentMode) {
     setBridgeLinkConfirmed(false);
@@ -141,10 +164,31 @@ export function ImportVerifyDrawingStep({
   }
 
   function goNext() {
-    if (isLast) {
-      onConfirm({ choices: buildUserTopologyChoicesForSubmit(topology, choices) });
+    if (step === "crop") {
+      if (!confirmedCrop) return;
+      setStepIndex((index) => Math.min(index + 1, steps.length - 1));
       return;
     }
+    if (isLast) {
+      onConfirm({
+        choices: topology.needsUserConfirmation
+          ? buildUserTopologyChoicesForSubmit(topology, choices)
+          : {
+              componentMode: null,
+              keptComponentIds: null,
+              interiorIntents: {},
+              connectionGroup: null,
+              sourceFingerprint: topology.sourceFingerprint,
+            },
+        ...(confirmedCrop ? { manualCrop: confirmedCrop } : {}),
+      });
+      return;
+    }
+    setStepIndex((index) => Math.min(index + 1, steps.length - 1));
+  }
+
+  function handleCropApply(crop: WorkshopManualCropBox) {
+    setConfirmedCrop(crop);
     setStepIndex((index) => Math.min(index + 1, steps.length - 1));
   }
 
@@ -183,6 +227,21 @@ export function ImportVerifyDrawingStep({
           <p className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
             {errorMessage}
           </p>
+        ) : null}
+
+        {step === "crop" && sourceImageUrl && proposedCrop ? (
+          <section className="space-y-3" data-step="crop" aria-labelledby="verify-crop-heading">
+            <p id="verify-crop-heading" className="text-sm text-foreground">
+              Ajustez le cadre autour de votre dessin, puis continuez.
+            </p>
+            <ManualCropEditor
+              variant="inline"
+              imageUrl={sourceImageUrl}
+              initialCrop={confirmedCrop ?? proposedCrop}
+              applying={applying}
+              onApply={handleCropApply}
+            />
+          </section>
         ) : null}
 
         {step === "components" ? (
@@ -392,6 +451,7 @@ export function ImportVerifyDrawingStep({
                 Retour
               </button>
             ) : null}
+            {step !== "crop" ? (
             <button
               type="button"
               className="rounded-xl bg-foreground px-4 py-2 text-sm text-background disabled:cursor-not-allowed disabled:opacity-60"
@@ -401,6 +461,7 @@ export function ImportVerifyDrawingStep({
             >
               {isLast ? (applying ? "Préparation…" : "Confirmer") : "Continuer"}
             </button>
+            ) : null}
           </div>
         </footer>
       </SurfaceCard>

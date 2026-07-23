@@ -4,12 +4,20 @@ import {
   confirmBlockReason,
   hasAppliedUserTopologyChoices,
   initialUserTopologyChoices,
+  isManualCropConfirmed,
   resolveVerifyDrawingSteps,
+  shouldOpenVerifyDrawing,
   suggestedBridgePairIds,
   validateUserTopologyChoices,
   type TopologyDecision,
 } from "./topology-decision";
-import { importStepAfterTopology, shouldShowImportVerifyStep } from "./resolve-import-pipeline";
+import {
+  importStepAfterTopology,
+  shouldShowImportCropStep,
+  shouldShowImportVerifyStep,
+} from "./resolve-import-pipeline";
+import { createDefaultWorkshopDraft } from "@/features/workshop/workshop-types";
+import { DEFAULT_WORKSHOP_CLEANING } from "@/features/workshop/import-workshop-drawing";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
@@ -95,12 +103,123 @@ const explicitBridge = (topology: TopologyDecision) => ({
   keptComponentIds: null,
 });
 
+function testNeedsCropFalseNoCropStep(): void {
+  assert(
+    importStepAfterTopology({
+      currentStep: "atelier",
+      topology: baseTopo({ needsCrop: false }),
+      hasUserChoices: false,
+      cleaning: defaultCleaning,
+    }) === "atelier",
+    "needsCrop=false keeps atelier",
+  );
+  assert(
+    !shouldShowImportCropStep({
+      ...createDefaultWorkshopDraft(),
+      sourceType: "image",
+      importStep: "atelier",
+      importStatus: "ready",
+      analysisReady: true,
+      topologyDecision: baseTopo({ needsCrop: false }),
+      cleaning: defaultCleaning,
+    }),
+    "needsCrop=false hides crop overlay on atelier",
+  );
+}
+
+function testNeedsCropTrueShowsCrop(): void {
+  const cropTopo = baseTopo({
+    needsCrop: true,
+    proposedCropRect: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 },
+    sourceFingerprint: "fp-crop",
+  });
+  assert(
+    importStepAfterTopology({
+      currentStep: "atelier",
+      topology: cropTopo,
+      hasUserChoices: false,
+      cleaning: defaultCleaning,
+    }) === "crop",
+    "needsCrop=true routes to crop",
+  );
+  assert(
+    shouldShowImportCropStep({
+      ...createDefaultWorkshopDraft(),
+      sourceType: "image",
+      importStep: "crop",
+      importStatus: "ready",
+      analysisReady: true,
+      topologyDecision: cropTopo,
+      cleaning: defaultCleaning,
+    }),
+    "needsCrop=true shows crop step",
+  );
+  assert(
+    resolveVerifyDrawingSteps(cropTopo).join(",") === "crop,validate",
+    "verify wizard starts with crop sub-step",
+  );
+  assert(shouldOpenVerifyDrawing(cropTopo), "needsCrop opens verify/crop flow");
+}
+
+function testManualCropConfirmedClearsNeedsCropRouting(): void {
+  const cropTopo = baseTopo({ needsCrop: true, sourceFingerprint: "fp-crop" });
+  const cleaning = {
+    ...DEFAULT_WORKSHOP_CLEANING,
+    useManualCrop: true,
+    manualCrop: { x: 0.2, y: 0.2, width: 0.5, height: 0.5 },
+  };
+  assert(isManualCropConfirmed(cleaning), "manual crop confirmed helper");
+  assert(
+    importStepAfterTopology({
+      currentStep: "atelier",
+      topology: cropTopo,
+      hasUserChoices: false,
+      cleaning,
+    }) === "atelier",
+    "confirmed manual crop skips crop step",
+  );
+}
+
+function testNeedsCropThenTopologyVerify(): void {
+  const both = baseTopo({
+    ...person,
+    needsCrop: true,
+    proposedCropRect: { x: 0.15, y: 0.1, width: 0.7, height: 0.8 },
+  });
+  assert(
+    importStepAfterTopology({
+      currentStep: "atelier",
+      topology: both,
+      hasUserChoices: false,
+      cleaning: defaultCleaning,
+    }) === "verify",
+    "needsCrop + topology pending opens verify with embedded crop",
+  );
+  assert(
+    shouldShowImportVerifyStep({
+      importStep: "verify",
+      importStatus: "ready",
+      analysisReady: true,
+      topologyDecision: both,
+      cleaning: defaultCleaning,
+    }),
+    "verify visible for crop+topology",
+  );
+}
+
+const defaultCleaning = {
+  ...DEFAULT_WORKSHOP_CLEANING,
+  useManualCrop: false,
+  manualCrop: null,
+};
+
 function testPendingRoutesToVerify(): void {
   assert(
     importStepAfterTopology({
       currentStep: "atelier",
       topology: person,
       hasUserChoices: false,
+      cleaning: defaultCleaning,
     }) === "verify",
     "pending topology opens verify",
   );
@@ -112,6 +231,7 @@ function testNoTopologyUsesHistoricalFlow(): void {
       currentStep: "atelier",
       topology: null,
       hasUserChoices: false,
+      cleaning: defaultCleaning,
     }) === "atelier",
     "no topology keeps historical atelier flow",
   );
@@ -205,6 +325,7 @@ function testSuccessAtelierAfterChoices(): void {
       currentStep: "verify",
       topology: person,
       hasUserChoices: true,
+      cleaning: defaultCleaning,
     }) === "atelier",
     "confirmed choices go to atelier",
   );
@@ -227,6 +348,7 @@ function testBusinessErrorStayVerify(): void {
       importStatus: "ready",
       analysisReady: true,
       topologyDecision: person,
+      cleaning: defaultCleaning,
     }),
     "verify visible while on verify step",
   );
@@ -239,6 +361,10 @@ function testTopologyObjectNotMutated(): void {
 }
 
 void Promise.all([
+  Promise.resolve().then(testNeedsCropFalseNoCropStep),
+  Promise.resolve().then(testNeedsCropTrueShowsCrop),
+  Promise.resolve().then(testManualCropConfirmedClearsNeedsCropRouting),
+  Promise.resolve().then(testNeedsCropThenTopologyVerify),
   Promise.resolve().then(testPendingRoutesToVerify),
   Promise.resolve().then(testNoTopologyUsesHistoricalFlow),
   Promise.resolve().then(testInitFromProposals),

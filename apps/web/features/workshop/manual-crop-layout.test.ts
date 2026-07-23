@@ -2,6 +2,7 @@ import {
   applyCropResize,
   computeCropFitView,
   computeObjectContainLayout,
+  isCropUsable,
   type ImageTransform,
 } from "./manual-crop-layout";
 import {
@@ -46,5 +47,8 @@ const initialStep = resolveInitialCropEditorTransform(layout, crop, "step");
 assert(initialStep.scale >= 1, "step variant may open with initial fit");
 const initialInline = resolveInitialCropEditorTransform(layout, crop, "inline");
 assert(initialInline.scale === 1 && initialInline.translateX === 0, "inline stays neutral");
+
+assert(isCropUsable({ x: 0.2, y: 0.2, width: 0.4, height: 0.4 }).ok, "valid crop usable");
+assert(!isCropUsable({ x: 0.2, y: 0.2, width: 0.02, height: 0.4 }).ok, "tiny crop blocked");
 
 console.info("manual-crop-layout.test.ts OK");

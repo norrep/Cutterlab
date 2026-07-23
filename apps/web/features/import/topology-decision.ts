@@ -1,5 +1,15 @@
 /** Contrat topologie Atelier — aligné sur ``core/topology_decision.py`` (transport FE1). */
 
+/** Fractions 0–1 of source image (naturalWidth × naturalHeight).
+ * Origin: top-left. Backend applies on image resized max 2400px (aspect preserved).
+ * Submit only after user confirmation; never invent silent crop. */
+export interface ManualCropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export type TopologyComponentMode = "single_tool" | "multiple_shapes";
 export type TopologyProductIntent = "cut" | "ignore" | "mark";
 export type TopologyGeometricRole =
@@ -26,6 +36,7 @@ export interface TopologyDecision {
   proposedComponentMode: TopologyComponentMode | null;
   proposedConnection: "none" | "bridge_suggested" | "keep_separate";
   needsCrop?: boolean;
+  proposedCropRect?: ManualCropRect | null;
   bridgePairIds?: string[] | null;
   diagnostics?: string[];
   needsUserConfirmation: boolean;
@@ -42,7 +53,7 @@ export interface UserTopologyChoices {
   sourceFingerprint: string;
 }
 
-export type VerifyDrawingStepId = "components" | "interiors" | "fabrication" | "validate";
+export type VerifyDrawingStepId = "crop" | "components" | "interiors" | "fabrication" | "validate";
 
 export interface TopologyChoicesValidation {
   ok: boolean;
@@ -53,6 +64,28 @@ export function isTopologyPendingErrorCode(
   errorCode: string | undefined,
 ): errorCode is "topology_pending_user_confirmation" {
   return errorCode === "topology_pending_user_confirmation";
+}
+
+export function isCropConfirmationRequiredErrorCode(
+  errorCode: string | undefined,
+): errorCode is "crop_confirmation_required" {
+  return errorCode === "crop_confirmation_required";
+}
+
+/** Recadrage manuel confirmé — ne plus redemander needsCrop. */
+export function isManualCropConfirmed(
+  cleaning: { useManualCrop?: boolean; manualCrop?: ManualCropRect | null },
+): boolean {
+  return Boolean(cleaning.useManualCrop && cleaning.manualCrop);
+}
+
+export function resolveProposedCropRect(
+  topology: Pick<TopologyDecision, "proposedCropRect"> | null | undefined,
+  fallback?: ManualCropRect | null,
+): ManualCropRect | null {
+  if (topology?.proposedCropRect) return { ...topology.proposedCropRect };
+  if (fallback) return { ...fallback };
+  return null;
 }
 
 function componentProposalIds(topology: TopologyDecision): string[] {
@@ -78,11 +111,14 @@ export function suggestedBridgePairIds(topology: TopologyDecision): string[] | n
 export function resolveVerifyDrawingSteps(
   topology: Pick<
     TopologyDecision,
-    "needsComponentsStep" | "needsInteriorsStep" | "needsUserConfirmation"
+    "needsCrop" | "needsComponentsStep" | "needsInteriorsStep" | "needsUserConfirmation"
   >,
+  options?: { cropPending?: boolean },
 ): VerifyDrawingStepId[] {
-  if (!topology.needsUserConfirmation) return [];
+  const cropPending = options?.cropPending ?? Boolean(topology.needsCrop);
+  if (!cropPending && !topology.needsUserConfirmation) return [];
   const steps: VerifyDrawingStepId[] = [];
+  if (cropPending) steps.push("crop");
   if (topology.needsComponentsStep) steps.push("components");
   if (topology.needsInteriorsStep) steps.push("interiors");
   if (topology.needsComponentsStep) steps.push("fabrication");
@@ -91,8 +127,11 @@ export function resolveVerifyDrawingSteps(
 }
 
 export function shouldOpenVerifyDrawing(
-  topology: Pick<TopologyDecision, "needsUserConfirmation"> | null | undefined,
+  topology: Pick<TopologyDecision, "needsCrop" | "needsUserConfirmation"> | null | undefined,
+  options?: { cropPending?: boolean },
 ): boolean {
+  const cropPending = options?.cropPending ?? Boolean(topology?.needsCrop);
+  if (cropPending) return true;
   return Boolean(topology?.needsUserConfirmation);
 }
 

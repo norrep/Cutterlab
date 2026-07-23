@@ -26,9 +26,12 @@ import {
   hasAppliedUserTopologyChoices,
   importStepAfterTopology,
   inferSourceTypeFromFileName,
+  isCropConfirmationRequiredErrorCode,
+  isManualCropConfirmed,
   isRasterImportAwaitingValidation,
   isTopologyPendingErrorCode,
   resolveImportStepAfterCropValidated,
+  resolveProposedCropRect,
   routeImportAfterAnalysis,
   shouldOfferDrawingCorrection,
 } from "@/features/import";
@@ -345,6 +348,9 @@ export function useWorkshopDraft() {
             result.topologyDecision ??
             result.preview?.topologyDecision ??
             draftRef.current.topologyDecision;
+          const cropRequired =
+            isCropConfirmationRequiredErrorCode(result.errorCode) ||
+            Boolean(topology?.needsCrop && !isManualCropConfirmed(cleaning));
           const userMessage =
             result.error ??
             "Impossible de mettre à jour le contour avec ces réglages.";
@@ -354,25 +360,47 @@ export function useWorkshopDraft() {
             const pendingAgain =
               isTopologyPendingErrorCode(result.errorCode) &&
               topology?.needsUserConfirmation;
-            const nextStep =
+            const proposedCrop = resolveProposedCropRect(
+              topology,
+              prev.cleaning.manualCrop,
+            );
+            const nextCleaning =
+              cropRequired && proposedCrop
+                ? {
+                    ...cleaning,
+                    manualCrop: proposedCrop,
+                    useManualCrop: false,
+                    autoCrop: false,
+                  }
+                : cleaning;
+            let nextStep: WorkshopDraft["importStep"] =
               obsolete || pendingAgain
                 ? "verify"
                 : onVerify
                   ? "verify"
                   : prev.importStep;
+            if (cropRequired) {
+              nextStep =
+                topology?.needsUserConfirmation && !hasAppliedUserTopologyChoices(prev.userTopologyChoices)
+                  ? "verify"
+                  : "crop";
+            }
             return {
               ...prev,
               pipelineStatus: "ready",
-              pipelineError: onVerify ? null : userMessage,
-              importError: onVerify || obsolete || pendingAgain ? userMessage : prev.importError,
+              pipelineError: onVerify || cropRequired ? null : userMessage,
+              importError:
+                onVerify || obsolete || pendingAgain || cropRequired
+                  ? null
+                  : prev.importError,
               preview: ctx.fallbackPreview ?? prev.preview,
               lastValidPreview: ctx.fallbackPreview ?? prev.lastValidPreview,
-              cleaning: ctx.fallbackCleaning ?? cleaning,
+              cleaning: cropRequired ? nextCleaning : (ctx.fallbackCleaning ?? cleaning),
               previewStale: false,
               importStep: nextStep,
               topologyDecision: topology ?? prev.topologyDecision,
               userTopologyChoices:
-                obsolete || pendingAgain ? null : prev.userTopologyChoices,
+                obsolete || pendingAgain || cropRequired ? null : prev.userTopologyChoices,
             };
           });
           return false;
@@ -397,12 +425,13 @@ export function useWorkshopDraft() {
           const appliedChoices =
             options?.userTopologyChoices ?? prev.userTopologyChoices;
           const nextStep =
-            prev.importStep === "crop"
-              ? prev.importStep
+            prev.importStep === "crop" && !topology?.needsCrop
+              ? resolveImportStepAfterCropValidated()
               : importStepAfterTopology({
                   currentStep: prev.importStep === "verify" ? "verify" : "atelier",
                   topology,
                   hasUserChoices: hasAppliedUserTopologyChoices(appliedChoices),
+                  cleaning,
                 });
           cleanupLog(`draft updated rev=${intentRev} contourRevision=${nextContourRevision}`);
           return {
@@ -990,6 +1019,14 @@ export function useWorkshopDraft() {
         importStep: resolveImportStepAfterCropValidated(),
         importDetection: prev.importDetection,
         cropAdjustOpen: false,
+        userTopologyChoices: null,
+        topologyDecision: prev.topologyDecision?.needsCrop
+          ? {
+              ...prev.topologyDecision,
+              needsCrop: false,
+              proposedCropRect: null,
+            }
+          : prev.topologyDecision,
         rasterCrop: prev.rasterCrop
           ? confirmRasterCrop(prev.rasterCrop, manualCrop)
           : prev.rasterCrop,
@@ -1009,7 +1046,31 @@ export function useWorkshopDraft() {
   );
 
   const applyTopologyChoices = useCallback(
-    async (choices: UserTopologyChoices) => {
+    async (result: { choices: UserTopologyChoices; manualCrop?: NonNullable<WorkshopCleaningSettings["manualCrop"]> }) => {
+      const { choices, manualCrop } = result;
+      let cleaning = draftRef.current.cleaning;
+      if (manualCrop) {
+        cleaning = {
+          ...cleaning,
+          useManualCrop: true,
+          manualCrop,
+          autoCrop: false,
+        };
+        updateDraftState((prev) => ({
+          ...prev,
+          cleaning,
+          userTopologyChoices: null,
+          importError: null,
+          pipelineError: null,
+        }));
+      } else {
+        updateDraftState((prev) => ({
+          ...prev,
+          userTopologyChoices: null,
+          importError: null,
+          pipelineError: null,
+        }));
+      }
       const fingerprint =
         draftRef.current.topologyDecision?.sourceFingerprint ??
         choices.sourceFingerprint;
@@ -1017,21 +1078,37 @@ export function useWorkshopDraft() {
         ...choices,
         sourceFingerprint: fingerprint,
       };
-      updateDraftState((prev) => ({
-        ...prev,
-        userTopologyChoices: confirmed,
-        importError: null,
-        pipelineError: null,
-      }));
-      const ok = await runCleanupPipeline(draftRef.current.cleaning, {
+      if (hasAppliedUserTopologyChoices(confirmed)) {
+        updateDraftState((prev) => ({
+          ...prev,
+          userTopologyChoices: confirmed,
+        }));
+      }
+      const ok = await runCleanupPipeline(cleaning, {
         skipContourDebounce: true,
-        userTopologyChoices: confirmed,
+        userTopologyChoices: hasAppliedUserTopologyChoices(confirmed)
+          ? confirmed
+          : null,
       });
-      updateDraftState((prev) => ({
-        ...prev,
-        importStep: ok ? "atelier" : "verify",
-        userTopologyChoices: ok ? confirmed : prev.userTopologyChoices,
-      }));
+      updateDraftState((prev) => {
+        const topology = prev.topologyDecision;
+        const nextStep = ok
+          ? importStepAfterTopology({
+              currentStep: "verify",
+              topology,
+              hasUserChoices: hasAppliedUserTopologyChoices(confirmed),
+              cleaning,
+            })
+          : "verify";
+        return {
+          ...prev,
+          importStep: nextStep,
+          userTopologyChoices: ok && hasAppliedUserTopologyChoices(confirmed)
+            ? confirmed
+            : prev.userTopologyChoices,
+          cleaning,
+        };
+      });
     },
     [runCleanupPipeline, updateDraftState],
   );
@@ -1195,17 +1272,18 @@ export function useWorkshopDraft() {
       const topology =
         result.topologyDecision ?? result.preview?.topologyDecision ?? null;
       const hasUserChoices = hasAppliedUserTopologyChoices(result.userDecisions ?? null);
-      const importStep = importStepAfterTopology({
-        currentStep: route.step,
-        topology,
-        hasUserChoices,
-      });
-      const awaitingValidation = isRasterImportAwaitingValidation(importStep);
-      const hasImportPreview = Boolean(result.preview?.modelUrl);
       const cleaning =
         sourceType === "image"
           ? cleaningSettingsForRasterImport(detection)
           : { ...DEFAULT_WORKSHOP_CLEANING };
+      const importStep = importStepAfterTopology({
+        currentStep: route.step,
+        topology,
+        hasUserChoices,
+        cleaning,
+      });
+      const awaitingValidation = isRasterImportAwaitingValidation(importStep);
+      const hasImportPreview = Boolean(result.preview?.modelUrl);
 
       logSmartImportFlow(awaitingValidation ? "crop_required" : "auto_approved", {
         sourceFileType: sourceType,

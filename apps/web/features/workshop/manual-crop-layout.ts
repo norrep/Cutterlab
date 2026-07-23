@@ -50,6 +50,22 @@ export function clampImageCrop(box: WorkshopManualCropBox): WorkshopManualCropBo
   return { x, y, width, height };
 }
 
+export interface CropUsability {
+  ok: boolean;
+  reason?: string;
+}
+
+/** True si le recadrage est dans l'image et assez grand pour être confirmé. */
+export function isCropUsable(box: WorkshopManualCropBox): CropUsability {
+  if (box.width < 0.08 || box.height < 0.08) {
+    return { ok: false, reason: "Le cadre est trop petit — agrandissez-le." };
+  }
+  if (box.x < 0 || box.y < 0 || box.x + box.width > 1.001 || box.y + box.height > 1.001) {
+    return { ok: false, reason: "Le cadre dépasse l'image — repositionnez-le." };
+  }
+  return { ok: true };
+}
+
 export function imageCropToOverlayPixels(
   crop: WorkshopManualCropBox,
   layout: ObjectContainLayout,

@@ -8,6 +8,8 @@ import {
   shouldStartRasterPipelineImmediately,
 } from "./raster-pipeline";
 import { svgImportStepAfterAnalysis, SVG_PIPELINE } from "./svg-pipeline";
+import type { TopologyDecision } from "./topology-decision";
+import { isManualCropConfirmed } from "./topology-decision";
 import type { ImportFlowPhase, ImportPipelineKind, ImportUxStep } from "./import-step-types";
 
 export type WorkshopSourceType = WorkshopDraft["sourceType"];
@@ -65,28 +67,46 @@ export function resolveImportStepAfterCropValidated(): ImportUxStep {
 
 export function shouldShowImportCropStep(draft: Pick<
   WorkshopDraft,
-  "sourceType" | "importStep" | "importStatus" | "analysisReady"
+  "sourceType" | "importStep" | "importStatus" | "analysisReady" | "topologyDecision" | "cleaning"
 >): boolean {
   if (draft.sourceType !== "image") return false;
+  if (!draft.analysisReady || draft.importStatus !== "ready") return false;
   if (draft.importStep !== "crop") return false;
-  return draft.analysisReady && draft.importStatus === "ready";
+  return !isManualCropConfirmed(draft.cleaning);
 }
 
 export function shouldShowImportVerifyStep(draft: Pick<
   WorkshopDraft,
-  "importStep" | "importStatus" | "analysisReady" | "topologyDecision"
+  "importStep" | "importStatus" | "analysisReady" | "topologyDecision" | "cleaning"
 >): boolean {
   if (draft.importStep !== "verify") return false;
   if (!draft.analysisReady || draft.importStatus !== "ready") return false;
-  return Boolean(draft.topologyDecision?.needsUserConfirmation);
+  const topology = draft.topologyDecision;
+  if (!topology) return false;
+  const cropPending = Boolean(topology.needsCrop) && !isManualCropConfirmed(draft.cleaning);
+  if (cropPending) return true;
+  return Boolean(topology.needsUserConfirmation);
 }
 
 export function importStepAfterTopology(input: {
   currentStep: ImportUxStep;
-  topology: { needsUserConfirmation?: boolean } | null | undefined;
+  topology: Pick<
+    TopologyDecision,
+    "needsCrop" | "needsUserConfirmation"
+  > | null | undefined;
   hasUserChoices: boolean;
+  cleaning?: Pick<WorkshopDraft["cleaning"], "useManualCrop" | "manualCrop">;
 }): ImportUxStep {
-  if (input.currentStep === "crop") return "crop";
+  const cropPending =
+    Boolean(input.topology?.needsCrop) &&
+    !isManualCropConfirmed(input.cleaning ?? {});
+  if (input.currentStep === "crop" && cropPending) return "crop";
+  if (cropPending) {
+    if (input.topology?.needsUserConfirmation && !input.hasUserChoices) {
+      return "verify";
+    }
+    return "crop";
+  }
   if (input.topology?.needsUserConfirmation && !input.hasUserChoices) {
     return "verify";
   }

@@ -85,10 +85,12 @@ export function WorkshopPage() {
       <ImportVerifyDrawingStep
         topology={draft.topologyDecision}
         previewUrl={resolvedSourcePreviewUrl}
+        sourceImageUrl={resolvedSourcePreviewUrl}
+        initialCrop={draft.cleaning.manualCrop}
         applying={isContourBusy}
         errorMessage={draft.importError}
         onConfirm={(result) => {
-          void applyTopologyChoices(result.choices);
+          void applyTopologyChoices(result);
         }}
       />
     ) : null}
