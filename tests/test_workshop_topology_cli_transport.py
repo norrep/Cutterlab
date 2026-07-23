@@ -14,9 +14,11 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.workshop_clean_cli import parse_user_topology_choices_arg  # noqa: E402
 
-PY = Path(r"C:\Users\clema\Documents\Cutterlab\venv\Scripts\python.exe")
+PY = Path(sys.executable)
 if not PY.is_file():
-    PY = Path(sys.executable)
+    raise RuntimeError(
+        f"sys.executable is unusable for CLI transport tests: {sys.executable!r}"
+    )
 
 FIXTURES = ROOT / "fixtures"
 
