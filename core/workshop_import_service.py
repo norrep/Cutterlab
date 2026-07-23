@@ -777,6 +777,26 @@ def analyze_raster_to_svg(
         return AnalyzeContourResult(b"", [], b"", _empty_drawing_contours(), str(error))
 
     image_bgr = _resize_bgr_if_needed(image_bgr, VECTORIZE_MAX_SIDE)
+
+    from core.raster_crop_assessment import (
+        assess_raster_crop_confirmation,
+        build_crop_topology_decision,
+    )
+
+    crop_assessment = assess_raster_crop_confirmation(image_bgr, clean)
+    if crop_assessment.needs_crop:
+        drawing = _empty_drawing_contours()
+        topology = build_crop_topology_decision(crop_assessment)
+        drawing.topology_decision = topology.to_dict()
+        return AnalyzeContourResult(
+            b"",
+            [],
+            b"",
+            drawing,
+            "Confirmez le recadrage du dessin avant de continuer.",
+            error_code="crop_confirmation_required",
+        )
+
     cropped = _resolve_raster_crop(image_bgr, clean)
 
     crop_h, crop_w = cropped.shape[:2]

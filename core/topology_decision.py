@@ -80,6 +80,7 @@ class TopologyDecision:
     proposed_component_mode: ComponentMode | None
     proposed_connection: ProposedConnection
     needs_crop: bool = False
+    proposed_crop_rect: dict[str, float] | None = None
     bridge_pair_ids: tuple[str, str] | None = None
     diagnostics: list[str] = field(default_factory=list)
     source_fingerprint: str | None = None
@@ -105,6 +106,7 @@ class TopologyDecision:
             "proposedComponentMode": self.proposed_component_mode,
             "proposedConnection": self.proposed_connection,
             "needsCrop": self.needs_crop,
+            "proposedCropRect": self.proposed_crop_rect,
             "bridgePairIds": list(self.bridge_pair_ids) if self.bridge_pair_ids else None,
             "diagnostics": list(self.diagnostics),
             "needsUserConfirmation": self.needs_user_confirmation,
