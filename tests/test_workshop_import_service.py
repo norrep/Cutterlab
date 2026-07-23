@@ -490,7 +490,13 @@ def _cutting_edge_xy_span(glb_path: Path) -> float:
 
 
 def test_contour_fidelity_n3_glb_cutting_edge_differs(star_svg, tmp_path: Path) -> None:
-    """N3 — inside vs outside déplace cutting_edge dans le GLB (pas seulement le contour 2D)."""
+    """N3 — fidelity modes move cutting_edge in the GLB (not only the 2D contour).
+
+    Mode names which blade edge should match the detected contour: preserving the
+    interior edge requires buffering the blade geometry outward, so spans obey
+    inside > center > outside (source polygon = outside, half-blade = center,
+    full-blade = inside).
+    """
     from core.workshop_import_service import (
         WorkshopCleanRequest,
         WorkshopCleaningSettings,
@@ -521,6 +527,17 @@ def test_contour_fidelity_n3_glb_cutting_edge_differs(star_svg, tmp_path: Path) 
     assert inside_result.ok, inside_result.error
     inside_span = _cutting_edge_xy_span(tmp_path / "model.glb")
 
+    center_result = generate_workshop_preview(
+        WorkshopCleanRequest(
+            session_id="fidelity-glb",
+            output_dir=tmp_path,
+            width_mm=80.0,
+            cleaning=WorkshopCleaningSettings(contour_fidelity="center"),
+        )
+    )
+    assert center_result.ok, center_result.error
+    center_span = _cutting_edge_xy_span(tmp_path / "model.glb")
+
     outside_result = generate_workshop_preview(
         WorkshopCleanRequest(
             session_id="fidelity-glb",
@@ -533,7 +550,7 @@ def test_contour_fidelity_n3_glb_cutting_edge_differs(star_svg, tmp_path: Path) 
     outside_span = _cutting_edge_xy_span(tmp_path / "model.glb")
 
     assert inside_span != outside_span
-    assert outside_span > inside_span
+    assert inside_span > center_span > outside_span
 
 
 def test_import_rejects_empty_file(tmp_path: Path) -> None:
