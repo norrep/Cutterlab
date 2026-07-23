@@ -17,6 +17,7 @@ import {
   applyCropResize,
   clampImageCrop,
   computeObjectContainLayout,
+  isCropUsable,
   imageCropToOverlayPixels,
   type CropResizeMode,
   type ImageTransform,
@@ -155,6 +156,8 @@ export function ManualCropEditor({
     clampImageCrop(initialCrop ?? DEFAULT_MANUAL_CROP),
 
   );
+
+  const cropUsability = isCropUsable(crop);
 
   const [layout, setLayout] = useState<ObjectContainLayout | null>(null);
 
@@ -797,6 +800,11 @@ export function ManualCropEditor({
               </button>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3">
+              {!cropUsability.ok ? (
+                <p className="text-xs text-muted-foreground" role="status">
+                  {cropUsability.reason}
+                </p>
+              ) : null}
               {onCancel ? (
                 <button
                   type="button"
@@ -809,11 +817,11 @@ export function ManualCropEditor({
               ) : null}
               <button
                 type="button"
-                disabled={applying || !layout}
+                disabled={applying || !layout || !cropUsability.ok}
                 className={cn(
                   "min-w-[8rem] rounded-button border border-foreground bg-foreground px-5 py-2.5 text-sm font-medium text-surface",
                   ds.transition,
-                  (applying || !layout) && "cursor-not-allowed opacity-60",
+                  (applying || !layout || !cropUsability.ok) && "cursor-not-allowed opacity-60",
                 )}
                 onClick={() => onApply(clampImageCrop(crop))}
               >

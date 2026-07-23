@@ -1,5 +1,9 @@
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
 import type {
+  TopologyDecision,
+  UserTopologyChoices,
+} from "@/features/import/topology-decision";
+import type {
   WorkshopCleaningSettings,
   WorkshopImportResponse,
 } from "@/features/workshop/import-workshop-drawing";
@@ -19,6 +23,8 @@ export interface WorkshopCleanResponse {
   error?: string;
   errorCode?: string;
   revision?: number;
+  topologyDecision?: TopologyDecision;
+  userDecisions?: UserTopologyChoices;
 }
 
 async function fetchJsonWithTimeout<T>(
@@ -75,12 +81,16 @@ function workshopCleanBody(options: {
   widthMm: number;
   productType?: string;
   cleaning: WorkshopCleaningSettings;
+  userTopologyChoices?: UserTopologyChoices | null;
 }) {
   return {
     sessionId: options.sessionId,
     widthMm: options.widthMm,
     productType: options.productType ?? "cutter",
     cleaning: options.cleaning,
+    ...(options.userTopologyChoices
+      ? { userTopologyChoices: options.userTopologyChoices }
+      : {}),
   };
 }
 
@@ -93,6 +103,7 @@ async function postWorkshopEndpoint(
     materialIntent?: string;
     cleaning: WorkshopCleaningSettings;
     revision?: number;
+    userTopologyChoices?: UserTopologyChoices | null;
   },
   signal: AbortSignal | undefined,
   timeoutMs: number,
@@ -110,6 +121,7 @@ async function postWorkshopEndpoint(
           materialIntent: options.materialIntent,
           cleaning: options.cleaning,
           revision: options.revision,
+          userTopologyChoices: options.userTopologyChoices ?? undefined,
         }),
       },
       timeoutMs,
@@ -157,6 +169,7 @@ export async function reprocessWorkshopContour(
     productType?: string;
     cleaning: WorkshopCleaningSettings;
     revision?: number;
+    userTopologyChoices?: UserTopologyChoices | null;
   },
   signal?: AbortSignal,
   timeoutMs: number = CONTOUR_JOB_TIMEOUT_MS,
@@ -171,6 +184,7 @@ export async function generateWorkshopPreview(
     productType?: string;
     materialIntent?: string;
     cleaning: WorkshopCleaningSettings;
+    userTopologyChoices?: UserTopologyChoices | null;
   },
   signal?: AbortSignal,
   timeoutMs: number = GENERATE_JOB_TIMEOUT_MS,
@@ -185,6 +199,7 @@ export async function reprocessWorkshopDrawing(
     widthMm: number;
     productType?: string;
     cleaning: WorkshopCleaningSettings;
+    userTopologyChoices?: UserTopologyChoices | null;
   },
   signal?: AbortSignal,
   timeoutMs: number = GENERATE_JOB_TIMEOUT_MS,

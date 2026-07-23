@@ -3,6 +3,10 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import {
+  pickWorkshopImportCliFailureFields,
+  resolveWorkshopImportCliFailureHttpStatus,
+} from "@/features/import/workshop-import-metier";
+import {
   isRasterImportExtension,
   persistRasterImportSession,
 } from "@/lib/workshop-import-session";
@@ -34,6 +38,8 @@ interface CliImportResponse {
   debugMessage?: string;
   preview?: Record<string, unknown>;
   warnings?: string[];
+  topologyDecision?: Record<string, unknown>;
+  userDecisions?: Record<string, unknown>;
 }
 
 function runWorkshopImportCli(args: string[]) {
@@ -133,21 +139,24 @@ export async function POST(request: Request) {
       const message =
         payload?.error ??
         (stderr.trim() || "Analyse impossible — vérifiez le fichier ou réessayez.");
+      const errorCode = payload?.errorCode ?? "analyze_failed";
       const isDev = process.env.NODE_ENV === "development";
       if (isDev) {
         console.error("[workshop-import] import failed", {
-          errorCode: payload?.errorCode,
+          errorCode,
           stage: payload?.stage,
           debugMessage: payload?.debugMessage ?? stderr.trim(),
           message,
         });
       }
+      const metierFields = pickWorkshopImportCliFailureFields(payload ?? {});
       return NextResponse.json(
         {
           ok: false,
           error: message,
-          errorCode: payload?.errorCode ?? "analyze_failed",
+          errorCode,
           stage: payload?.stage,
+          ...metierFields,
           ...(isDev
             ? {
                 debugMessage: (payload?.debugMessage ?? stderr.trim()) || undefined,
@@ -156,7 +165,7 @@ export async function POST(request: Request) {
             : {}),
           sessionId,
         },
-        { status: code === 0 ? 422 : 500 },
+        { status: resolveWorkshopImportCliFailureHttpStatus(errorCode, code) },
       );
     }
 

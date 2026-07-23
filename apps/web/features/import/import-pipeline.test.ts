@@ -18,6 +18,7 @@ import { isSvgSuppressedStep, isSvgSuppressedUxFeature } from "./svg-pipeline";
 import { rasterPipelineSteps } from "./raster-pipeline";
 import { svgPipelineSteps } from "./svg-pipeline";
 import { createDefaultWorkshopDraft } from "@/features/workshop/workshop-types";
+import { DEFAULT_WORKSHOP_CLEANING } from "@/features/workshop/import-workshop-drawing";
 import { applyCropResize } from "@/features/workshop/manual-crop-layout";
 
 function assert(condition: boolean, message: string): void {
@@ -163,6 +164,8 @@ assert(
     importStep: "crop",
     importStatus: "ready",
     analysisReady: true,
+    topologyDecision: null,
+    cleaning: { ...DEFAULT_WORKSHOP_CLEANING, useManualCrop: false, manualCrop: null },
   }),
   "crop overlay shown",
 );

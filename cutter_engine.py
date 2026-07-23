@@ -53,6 +53,17 @@ SAMPLES_DEFAULT = 150
 # Poignée : chevauche la paroi en Z pour une jonction solide (union volumique).
 HANDLE_Z_OVERLAP_MM = 0.3
 
+# Nervure / bande de coupe : marge technique positive (mm) entre rib_z_bottom et
+# cutting_top. Évite une comparaison flottante « plans confondus » et laisse un
+# jeu fabrication entre bande fonctionnelle et ancrage nervure. Pas un clamp :
+# dépassement → ValueError explicite dans rib_height_bounds.
+RIB_CUTTING_ZONE_CLEARANCE_MM = 0.05
+
+# B3 — pénétration minimale dans chaque paroi de lame (hypothèse V1, voir Field Notes).
+# Construction : rib_penetration + RIB_ANCHOR_OVERLAP_MM le long de la portée.
+# Validation : chaque extrémité ≥ RIB_ANCHOR_OVERLAP_MM dans la lame (tolérance 0,15 mm).
+
+
 # B3 — pénétration minimale dans chaque paroi de lame (hypothèse V1, voir Field Notes).
 # Construction : rib_penetration + RIB_ANCHOR_OVERLAP_MM le long de la portée.
 # Validation : chaque extrémité ≥ RIB_ANCHOR_OVERLAP_MM dans la lame (tolérance 0,15 mm).
@@ -248,14 +259,34 @@ def path_to_polygon(path, params: CutterParams) -> Polygon:
     return poly
 
 
-def load_polygons(svg_path: str, params: CutterParams):
-    """Lit tous les contours fermés du SVG (paths simples et composés)."""
-    min_load_area = max(params.min_island_area * 0.01, 0.01)
-    polygons = load_all_closed_polygons(svg_path, params.samples, min_load_area)
-    main = polygons[0]
-    islands = polygons[1:]
-    return main, islands
+def load_polygons(
+    svg_path: str,
+    params: CutterParams,
+    *,
+    geometry_semantics: str = "legacy_svg",
+):
+    """Adaptateur SVG → ``(main, functional_islands)``.
 
+    ``geometry_semantics`` :
+    - ``legacy_svg`` (défaut) : convention historique 1er path = main, suite = islands ;
+    - ``resolved_motif`` : motif.svg Atelier — paths top-level = silhouettes multipart.
+
+    Aucune décision produit/utilisateur ici : la sémantique doit être fournie
+    explicitement par l'appelant (le défaut legacy protège les appels directs).
+    """
+    from core.contour_fabrication import resolve_cutter_geometry_from_svg
+
+    if geometry_semantics not in ("resolved_motif", "legacy_svg"):
+        raise ValueError(f"geometry_semantics inconnu : {geometry_semantics!r}")
+
+    min_load_area = max(params.min_island_area * 0.01, 0.01)
+    resolved = resolve_cutter_geometry_from_svg(
+        svg_path,
+        samples=params.samples,
+        min_area=min_load_area,
+        geometry_semantics=geometry_semantics,  # type: ignore[arg-type]
+    )
+    return resolved.main, list(resolved.functional_islands)
 
 def inner_cavity(outer, params: CutterParams):
     return outer.buffer(-params.blade_thickness)
@@ -310,14 +341,338 @@ def apply_contour_fidelity_to_shapes(main, islands, params: CutterParams, mode: 
     return main_out, islands_out
 
 
-def make_ring(outer, wall_thickness):
-    inner = outer.buffer(-wall_thickness)
+def _topology_snapshot(geom) -> dict:
+    """Mesures topologiques pour valider un heal / une réparation."""
+    if geom is None or geom.is_empty:
+        return {
+            "components": 0,
+            "holes": 0,
+            "area": 0.0,
+            "valid": False,
+            "empty": True,
+        }
+    if geom.geom_type == "Polygon":
+        return {
+            "components": 1,
+            "holes": len(geom.interiors),
+            "area": float(geom.area),
+            "valid": bool(geom.is_valid),
+            "empty": False,
+        }
+    if geom.geom_type == "MultiPolygon":
+        return {
+            "components": len(geom.geoms),
+            "holes": sum(len(g.interiors) for g in geom.geoms),
+            "area": float(geom.area),
+            "valid": bool(geom.is_valid),
+            "empty": False,
+        }
+    return {
+        "components": 0,
+        "holes": 0,
+        "area": float(getattr(geom, "area", 0.0) or 0.0),
+        "valid": bool(getattr(geom, "is_valid", False)),
+        "empty": bool(getattr(geom, "is_empty", True)),
+    }
+
+class SilhouetteHealError(ValueError):
+    """Heal de silhouette structurellement invalide."""
+
+    def __init__(self, message: str, *, code: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass
+
+class HealTopologyDecision:
+    """Décision pure avant/après heal — testable sans dépendre de GEOS."""
+
+    geometry: object
+    code: str
+    kept_original: bool
+
+def _validate_healed_topology(original, candidate) -> HealTopologyDecision:
+    """
+    Compare topologie originale vs candidat de heal.
+
+    Les trous sont validés par matching géométrique un-à-un (même contrat que
+    le bridge) — le seul nombre de trous ne suffit pas (un parasite ne
+    compense pas un trou perdu).
+    """
+    from core.hole_matching import interiors_as_polygons, match_holes_one_to_one
+
+    before = _topology_snapshot(original)
+    if before["empty"]:
+        raise SilhouetteHealError(
+            "Silhouette vide avant heal.",
+            code="heal_empty_input",
+        )
+    after = _topology_snapshot(candidate)
+
+    if after["empty"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="empty_after_close",
+            kept_original=True,
+        )
+    if not after["valid"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="invalid_after_close",
+            kept_original=True,
+        )
+    if after["components"] < before["components"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="component_merge_rejected",
+            kept_original=True,
+        )
+    if after["components"] > before["components"]:
+        return HealTopologyDecision(
+            geometry=original,
+            code="component_split_rejected",
+            kept_original=True,
+        )
+    if before["area"] > 0 and after["area"] < before["area"] * 0.5:
+        return HealTopologyDecision(
+            geometry=original,
+            code="area_collapse_rejected",
+            kept_original=True,
+        )
+
+    original_holes = interiors_as_polygons(original)
+    candidate_holes = interiors_as_polygons(candidate)
+    if len(candidate_holes) < len(original_holes):
+        return HealTopologyDecision(
+            geometry=original,
+            code="hole_loss_rejected",
+            kept_original=True,
+        )
+    if len(candidate_holes) > len(original_holes):
+        return HealTopologyDecision(
+            geometry=original,
+            code="extra_hole_rejected",
+            kept_original=True,
+        )
+    if original_holes:
+        if not match_holes_one_to_one(original_holes, candidate_holes):
+            return HealTopologyDecision(
+                geometry=original,
+                code="hole_loss_rejected",
+                kept_original=True,
+            )
+
+    return HealTopologyDecision(
+        geometry=candidate,
+        code="ok",
+        kept_original=False,
+    )
+
+def _silhouette_heal_mm(blade_thickness: float, geom) -> float:
+    """Fermeture morphologique scale-aware (lame + taille caractéristique)."""
+    minx, miny, maxx, maxy = geom.bounds
+    characteristic_size = max(float(maxx - minx), float(maxy - miny))
+    return max(0.15, 0.25 * float(blade_thickness), 0.02 * characteristic_size)
+
+def _heal_silhouette(outer, blade_thickness: float):
+    """
+    Ferme les pinces minces avant buffer(-blade) / profil poignée.
+
+    Retourne ``(geom, diagnostics)``. Conserve l'original si le heal dégrade
+    trous / composants et que l'original reste fabricable ; sinon erreur.
+
+    Seules les opérations Shapely de fermeture morphologique sont récupérées
+    via ``GEOM_ERRORS`` ; la validation topologique et les diagnostics
+    propagent leurs erreurs de contrat sans fallback.
+    """
+    from shapely.validation import make_valid
+
+    from core.hole_matching import GEOM_ERRORS
+
+    diagnostics: list[str] = []
+    original = outer if outer.is_valid else make_valid(outer)
+    before = _topology_snapshot(original)
+    if before["empty"]:
+        raise SilhouetteHealError(
+            "Silhouette vide avant heal.",
+            code="heal_empty_input",
+        )
+
+    heal = _silhouette_heal_mm(blade_thickness, original)
+    try:
+        closed = original.buffer(heal).buffer(-heal)
+        if not closed.is_empty and not closed.is_valid:
+            closed = make_valid(closed)
+    except GEOM_ERRORS as exc:
+        if before["valid"]:
+            diagnostics.append(
+                f"silhouette_heal:code=exception_kept_original "
+                f"err={type(exc).__name__}"
+            )
+            return original, diagnostics
+        raise SilhouetteHealError(
+            f"Heal impossible sur silhouette invalide : {exc}",
+            code="heal_failed",
+        ) from exc
+
+    decision = _validate_healed_topology(original, closed)
+    if decision.kept_original:
+        diagnostics.append(
+            f"silhouette_heal:code={decision.code} kept_original"
+            + (
+                f" holes={before['holes']}→{_topology_snapshot(closed)['holes']}"
+                if decision.code == "hole_loss_rejected"
+                else ""
+            )
+        )
+    else:
+        after = _topology_snapshot(decision.geometry)
+        diagnostics.append(
+            "silhouette_heal:code=ok "
+            f"holes={after['holes']} components={after['components']} "
+            f"area={after['area']:.3f}"
+        )
+    return decision.geometry, diagnostics
+
+
+# Seuils locaux reunify — aire hors [SHRINK_MIN, GROWTH_MAX] × original = dérive.
+_RING_REUNIFY_AREA_SHRINK_MIN = 0.5
+_RING_REUNIFY_AREA_GROWTH_MAX = 1.5
+
+# Seuils locaux reunify — aire hors [SHRINK_MIN, GROWTH_MAX] × original = dérive.
+_RING_REUNIFY_AREA_SHRINK_MIN = 0.5
+
+_RING_REUNIFY_AREA_GROWTH_MAX = 1.5
+
+def _validate_reunified_ring_topology(original_ring, joined):
+    """
+    Valide un anneau après reunify morphologique.
+
+    La réduction du nombre de composants est l'objectif de la reunification
+    et n'est donc pas rejetée. Les trous doivent être conservés un-à-un ;
+    un trou supplémentaire ou une dérive d'aire (effondrement / croissance)
+    est fatal.
+
+    Contrat ``make_valid`` (dans ``_try_reunify_ring_fragments``) :
+    candidat brut invalide → ``make_valid`` autorisé → accepté uniquement si
+    tous les invariants ci-dessous passent sur le candidat réparé.
+    """
+    from core.hole_matching import interiors_as_polygons, match_holes_one_to_one
+
+    after = _topology_snapshot(joined)
+    if after["empty"] or not after["valid"]:
+        raise SilhouetteHealError(
+            "Réunification d'anneau : résultat vide ou invalide.",
+            code="ring_reunify_topology_rejected",
+        )
+
+    before = _topology_snapshot(original_ring)
+    if before["area"] > 0:
+        ratio = after["area"] / before["area"]
+        if ratio < _RING_REUNIFY_AREA_SHRINK_MIN:
+            raise SilhouetteHealError(
+                "Réunification d'anneau : effondrement d'aire "
+                f"(before={before['area']:.6f}, after={after['area']:.6f}, "
+                f"ratio={ratio:.6f}, min={_RING_REUNIFY_AREA_SHRINK_MIN}).",
+                code="ring_reunify_topology_rejected",
+            )
+        if ratio > _RING_REUNIFY_AREA_GROWTH_MAX:
+            raise SilhouetteHealError(
+                "Réunification d'anneau : croissance d'aire excessive "
+                f"(before={before['area']:.6f}, after={after['area']:.6f}, "
+                f"ratio={ratio:.6f}, max={_RING_REUNIFY_AREA_GROWTH_MAX}).",
+                code="ring_reunify_topology_rejected",
+            )
+
+    original_holes = interiors_as_polygons(original_ring)
+    candidate_holes = interiors_as_polygons(joined)
+    if len(candidate_holes) < len(original_holes):
+        raise SilhouetteHealError(
+            "Réunification d'anneau : trou perdu.",
+            code="ring_reunify_topology_rejected",
+        )
+    if len(candidate_holes) > len(original_holes):
+        raise SilhouetteHealError(
+            "Réunification d'anneau : trou supplémentaire.",
+            code="ring_reunify_topology_rejected",
+        )
+    if original_holes and not match_holes_one_to_one(original_holes, candidate_holes):
+        raise SilhouetteHealError(
+            "Réunification d'anneau : trous non correspondants.",
+            code="ring_reunify_topology_rejected",
+        )
+    return joined
+
+def _try_reunify_ring_fragments(ring, heal_mm: float):
+    """
+    Réunification d'un anneau MultiPolygon fragmenté.
+
+    Sur ``GEOM_ERRORS`` : ``SilhouetteHealError(code="ring_reunify_failed")``.
+    Sur dérive topologique (trous / aire / validité) :
+    ``SilhouetteHealError(code="ring_reunify_topology_rejected")``.
+    Les erreurs de programmation remontent sans transformation.
+
+    Candidat brut invalide : ``make_valid`` est autorisé ; le résultat réparé
+    n'est accepté que si ``_validate_reunified_ring_topology`` valide tous les
+    invariants (trous, aire, validité).
+    """
+    from shapely.validation import make_valid
+
+    from core.hole_matching import GEOM_ERRORS
+
+    try:
+        joined = ring.buffer(heal_mm * 0.5).buffer(-heal_mm * 0.5)
+        if not joined.is_empty and not joined.is_valid:
+            joined = make_valid(joined)
+    except GEOM_ERRORS as exc:
+        raise SilhouetteHealError(
+            f"Réunification d'anneau impossible : {exc}",
+            code="ring_reunify_failed",
+        ) from exc
+
+    return _validate_reunified_ring_topology(ring, joined)
+
+def make_ring(outer, wall_thickness, *, _healed=None):
+    """
+    Anneau paroi = outer − buffer(-wall_thickness).
+
+    ``_healed`` : géométrie déjà passée par ``_heal_silhouette`` (interne).
+    Si fournie, aucun second heal n'est exécuté.
+    """
+    from shapely.validation import make_valid
+
+    if _healed is not None:
+        geom = _healed
+    else:
+        geom = outer if outer.is_valid else make_valid(outer)
+        if geom.is_empty:
+            raise ValueError(
+                f"Forme trop petite pour une paroi de {wall_thickness} mm."
+            )
+        geom, _heal_diags = _heal_silhouette(geom, wall_thickness)
+
+    if geom.is_empty:
+        raise ValueError(
+            f"Forme trop petite pour une paroi de {wall_thickness} mm."
+        )
+    heal = _silhouette_heal_mm(wall_thickness, geom)
+
+    inner = geom.buffer(-wall_thickness)
     if inner.is_empty:
         raise ValueError(
             f"Forme trop petite pour une paroi de {wall_thickness} mm."
         )
-    return outer.difference(inner)
-
+    ring = geom.difference(inner)
+    if ring.is_empty:
+        raise ValueError(
+            f"Forme trop petite pour une paroi de {wall_thickness} mm."
+        )
+    if not ring.is_valid:
+        ring = make_valid(ring)
+    if ring.geom_type == "MultiPolygon" and len(ring.geoms) > 1:
+        ring = _try_reunify_ring_fragments(ring, heal)
+    return ring
 
 def extrude_shape(geometry, height, z_offset=0.0):
     meshes = []
@@ -415,13 +770,301 @@ def _wall_total_height(params: CutterParams) -> float:
     return max(rim_z_start(params) - overlap_z, params.base_height)
 
 
-def build_wall(outer, params: CutterParams, blade_thickness: float | None = None):
+def build_wall(
+    outer,
+    params: CutterParams,
+    blade_thickness: float | None = None,
+    *,
+    _healed=None,
+):
     """Paroi fine creuse : pied + zone de coupe (s'arrête sous la poignée)."""
     total_h = _wall_total_height(params)
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
-    ring = make_ring(outer, blade)
-    return extrude_shape(ring, total_h, z_offset=0.0)
+    ring = make_ring(outer, blade, _healed=_healed)
+    wall = extrude_shape(ring, total_h, z_offset=0.0)
+    if wall.is_empty or len(getattr(wall, "faces", [])) == 0:
+        raise ValueError("Extrusion de paroi vide.")
+    if not wall.is_volume:
+        wall.merge_vertices()
+        wall.update_faces(wall.nondegenerate_faces())
+        wall.remove_unreferenced_vertices()
+        trimesh.repair.fix_normals(wall)
+        try:
+            trimesh.repair.fill_holes(wall)
+        except (RuntimeError, ValueError) as exc:
+            raise ValueError(
+                f"Réparation de paroi échouée ({type(exc).__name__}) : {exc}"
+            ) from exc
+    if not wall.is_volume:
+        raise ValueError(
+            "Paroi non volumique après extrusion (anneau fragmenté ou pincé). "
+            "Simplifiez le dessin ou élargissez les traits."
+        )
+    return wall
 
+
+# Pénétration minimale de la plaque commune dans les lames (union volumique).
+MULTIPART_BASE_WALL_PENETRATE_MM = 1.0
+# Marge minimale : z_bottom(base) >= cutting_top + cette valeur (mm).
+MULTIPART_BASE_CUTTING_CLEARANCE_MM = RIB_CUTTING_ZONE_CLEARANCE_MM
+# Quantification des bornes pour la clé canonique multipart (mm).
+_MULTIPART_BOUNDS_QUANTIZE_DECIMALS = 6
+_MULTIPART_METRIC_QUANTIZE_DECIMALS = 9
+
+# Pénétration minimale de la plaque commune dans les lames (union volumique).
+MULTIPART_BASE_WALL_PENETRATE_MM = 1.0
+# Marge minimale : z_bottom(base) >= cutting_top + cette valeur (mm).
+
+# Marge minimale : z_bottom(base) >= cutting_top + cette valeur (mm).
+MULTIPART_BASE_CUTTING_CLEARANCE_MM = RIB_CUTTING_ZONE_CLEARANCE_MM
+# Quantification des bornes pour la clé canonique multipart (mm).
+
+# Quantification des bornes pour la clé canonique multipart (mm).
+_MULTIPART_BOUNDS_QUANTIZE_DECIMALS = 6
+
+_MULTIPART_METRIC_QUANTIZE_DECIMALS = 9
+
+def _clean_polygon_parts(parts) -> list:
+    """
+    Normalise une liste de composants multipart — fail-closed.
+
+    Chaque entrée représente exactement une lame attendue :
+    - refuse ``None``, géométrie vide, réparation vide ;
+    - ``make_valid`` uniquement si nécessaire ;
+    - refuse tout type final autre que ``Polygon`` (y compris une entrée
+      unique réparée en ``MultiPolygon`` — pas d'éclatement silencieux) ;
+    - préserve exactement l'ordre et la cardinalité ;
+    - erreur contextualisée avec l'index du composant.
+    """
+    from shapely.validation import make_valid
+
+    cleaned: list = []
+    for index, part in enumerate(parts):
+        if part is None:
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : None."
+            )
+        if getattr(part, "is_empty", True):
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : géométrie vide."
+            )
+        geom = part if part.is_valid else make_valid(part)
+        if geom.is_empty:
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : réparation vide "
+                f"(type d'entrée={getattr(part, 'geom_type', type(part).__name__)})."
+            )
+        if geom.geom_type != "Polygon":
+            raise ValueError(
+                f"Composant multipart[{index}] refusé : type final "
+                f"{geom.geom_type!r} (attendu Polygon unique, pas d'éclatement)."
+            )
+        cleaned.append(geom)
+
+    if len(cleaned) != len(parts):
+        raise ValueError(
+            "Cardinalité multipart altérée pendant le nettoyage "
+            f"({len(parts)} → {len(cleaned)})."
+        )
+    return cleaned
+
+def _require_multipart_clean_parts(parts) -> list:
+    """Nettoyage fail-closed + exigence ≥ 2 composants (appel direct des helpers)."""
+    cleaned = _clean_polygon_parts(parts)
+    if len(cleaned) < 2:
+        raise ValueError(
+            "Base / assembly multipart exige au moins 2 composants "
+            f"(reçu {len(cleaned)})."
+        )
+    return cleaned
+
+def _multipart_peer_sort_key(geom) -> tuple:
+    """
+    Clé canonique déterministe inter-processus (pas ``hash()``).
+
+    Ordre de départage : bornes quantifiées → aire → centroïde → WKB.
+    """
+    bounds = tuple(
+        round(float(v), _MULTIPART_BOUNDS_QUANTIZE_DECIMALS) for v in geom.bounds
+    )
+    area = round(float(geom.area), _MULTIPART_METRIC_QUANTIZE_DECIMALS)
+    c = geom.centroid
+    centroid = (
+        round(float(c.x), _MULTIPART_METRIC_QUANTIZE_DECIMALS),
+        round(float(c.y), _MULTIPART_METRIC_QUANTIZE_DECIMALS),
+    )
+    return (bounds, area, centroid, bytes(geom.wkb))
+
+def _canonicalize_multipart_peers(clean_parts) -> list[tuple[int, object]]:
+    """
+    Réordonne des Polygons déjà nettoyés pour l'assembly.
+
+    Retourne ``[(source_index, geom), ...]`` en ordre canonique.
+    ``_clean_polygon_parts`` reste préservateur d'ordre d'entrée ; cette étape
+    est distincte et réservée à la construction mesh.
+    """
+    indexed = list(enumerate(clean_parts))
+    indexed.sort(key=lambda item: _multipart_peer_sort_key(item[1]))
+    return indexed
+
+def _multipart_shared_base_profile_from_clean(clean_parts: list, params: CutterParams):
+    """
+    Profil 2D depuis composants déjà validés (Polygon non vides).
+
+    Ne re-nettoie pas — à appeler uniquement après ``_clean_polygon_parts`` /
+    ``_require_multipart_clean_parts``.
+    """
+    exteriors = [Polygon(p.exterior.coords) for p in clean_parts]
+    hull = unary_union(exteriors)
+    if hull.geom_type == "MultiPolygon":
+        # Politique produit : plaque pleine reliant les lames (pas neutre).
+        hull = hull.convex_hull
+    if hull.geom_type != "Polygon" or hull.is_empty:
+        hull = unary_union(exteriors).convex_hull
+    if hull.geom_type != "Polygon" or hull.is_empty:
+        raise ValueError("Profil de base multipart vide ou non polygonal.")
+    return hull.buffer(params.rim_thickness)
+
+def multipart_shared_base_profile(parts: list, params: CutterParams):
+    """
+    Profil 2D de la plaque supérieure pleine commune reliant toutes les lames.
+
+    Entrée publique : toujours passée par ``_clean_polygon_parts`` (fail-closed,
+    ≥ 2 composants). Aucun composant vide/None n'est ignoré silencieusement.
+
+    Politique (non neutre) : si l'union des exteriors reste multi-parties,
+    ``convex_hull`` comble volontairement les zones entre silhouettes pour
+    former une plaque pleine unique.
+    """
+    clean_parts = _require_multipart_clean_parts(parts)
+    return _multipart_shared_base_profile_from_clean(clean_parts, params)
+
+def multipart_shared_base_z_bounds(params: CutterParams) -> tuple[float, float, float]:
+    """Retourne ``(z_bottom, z_top, cutting_top)`` de la plaque commune."""
+    penetrate = max(HANDLE_Z_OVERLAP_MM, MULTIPART_BASE_WALL_PENETRATE_MM)
+    z_bottom = float(rim_z_start(params)) - penetrate
+    z_top = z_bottom + float(params.rim_height) + penetrate
+    cutting_top = float(params.base_height) + float(cutting_zone_height(params))
+    return z_bottom, z_top, cutting_top
+
+def _build_multipart_shared_base_from_clean(clean_parts: list, params: CutterParams):
+    """Extrusion de la plaque commune depuis composants déjà nettoyés."""
+    profile = _multipart_shared_base_profile_from_clean(clean_parts, params)
+    penetrate = max(HANDLE_Z_OVERLAP_MM, MULTIPART_BASE_WALL_PENETRATE_MM)
+    z_bottom, _z_top, cutting_top = multipart_shared_base_z_bounds(params)
+    min_bottom = cutting_top + MULTIPART_BASE_CUTTING_CLEARANCE_MM
+    if z_bottom < min_bottom:
+        raise ValueError(
+            "Base multipart trop basse pour la zone de coupe : "
+            f"z_bottom={z_bottom}, cutting_top={cutting_top}, "
+            f"marge minimale={MULTIPART_BASE_CUTTING_CLEARANCE_MM}."
+        )
+    return extrude_shape(
+        profile,
+        params.rim_height + penetrate,
+        z_offset=z_bottom,
+    )
+
+def build_multipart_shared_base(parts: list, params: CutterParams):
+    """
+    Extrusion de la plaque commune — pénètre la paroi pour union volumique.
+
+    Entrée publique fail-closed (même contrat que ``multipart_shared_base_profile``).
+    """
+    clean_parts = _require_multipart_clean_parts(parts)
+    return _build_multipart_shared_base_from_clean(clean_parts, params)
+
+def _assemble_multipart_base_and_blades(parts: list, params: CutterParams):
+    """
+    Assemble base commune + une lame par composant — sans nervures.
+
+    - nettoyage fail-closed ;
+    - ordre canonique déterministe pour base + unions des lames ;
+    - chaque union shell∪lame est stricte (pas de concat fallback) ;
+    - retourne ``(shell, peers)`` où ``peers`` = ``[(source_index, geom), ...]``
+      en ordre canonique.
+    """
+    clean_parts = _require_multipart_clean_parts(parts)
+    peers = _canonicalize_multipart_peers(clean_parts)
+    canonical_geoms = [geom for _src, geom in peers]
+
+    base = _build_multipart_shared_base_from_clean(canonical_geoms, params)
+    shell = base
+    for canonical_index, (source_index, part) in enumerate(peers):
+        try:
+            wall = build_wall(part, params)
+        except ValueError as exc:
+            raise ValueError(
+                "Lame multipart non fabricable "
+                f"(source_index={source_index} canonical_index={canonical_index}) : "
+                f"{exc}"
+            ) from exc
+        shell = union_two_meshes_strict(
+            shell,
+            wall,
+            operation=(
+                f"multipart_base_plus_blade_src{source_index}_can{canonical_index}"
+            ),
+            left_label="shared_base_or_shell",
+            right_label=f"blade_src{source_index}_can{canonical_index}",
+        )
+    return shell, peers
+
+def assemble_multipart_peer_cutter(parts: list, params: CutterParams):
+    """
+    Cutter multi-silhouettes (lettres ABC séparées) :
+    - une lame par composant (trous attachés au composant) ;
+    - aucune îlot / pont silhouette entre lettres ;
+    - base pleine commune qui solidarise ;
+    - renforts par composant ; skip local uniquement si la lame est déjà liée à la base.
+
+    L'ordre d'entrée est canonicalisé avant base, lames et ribs.
+    Le compteur de nervures retourné compte uniquement les unions ribs réussies.
+    """
+    from core.mesh_boolean_union import MeshBooleanUnionError
+
+    shell, peers = _assemble_multipart_base_and_blades(parts, params)
+    messages = [
+        f"multipart_peers: {len(peers)} lame(s) + base commune "
+        "(pas d'îlots entre lettres)"
+    ]
+    ribs_integrated = 0
+    ribs_generated = 0
+
+    for canonical_index, (source_index, part) in enumerate(peers):
+        ribs, _main_count, _bridge_count, rib_msgs = build_ribs(part, params, [])
+        messages.extend(rib_msgs)
+        ribs_generated += len(ribs)
+        for rib_i, rib in enumerate(ribs):
+            try:
+                shell = union_two_meshes_strict(
+                    shell,
+                    rib,
+                    operation=(
+                        f"multipart_blade_src{source_index}_can{canonical_index}"
+                        f"_rib_{rib_i}"
+                    ),
+                    left_label="shell",
+                    right_label=f"rib_src{source_index}_can{canonical_index}_{rib_i}",
+                )
+            except MeshBooleanUnionError as exc:
+                messages.append(
+                    "optional_rib_skipped:code=cohesion_via_shared_base "
+                    f"source_index={source_index} canonical_index={canonical_index} "
+                    f"rib={rib_i} cause={type(exc).__name__} detail={exc}"
+                )
+                continue
+            ribs_integrated += 1
+
+    if ribs_generated:
+        messages.append(
+            f"multipart_ribs:generated={ribs_generated} "
+            f"integrated={ribs_integrated}"
+        )
+
+    shell = make_watertight(shell)
+    shell = flip_for_printing(shell, params)
+    return shell, ribs_integrated, 0, messages
 
 def cutting_zone_height(params: CutterParams) -> float:
     return min(CUTTING_ZONE_HEIGHT_MM, _wall_total_height(params) * 0.5)
@@ -549,19 +1192,20 @@ def build_handle(
 
 def _build_wall_and_handle(outer, params: CutterParams, blade_thickness: float | None = None):
     blade = blade_thickness if blade_thickness is not None else params.blade_thickness
-    wall = build_wall(outer, params, blade)
-    handle = build_handle(outer, params, blade)
+    # Un seul heal partagé : wall et handle reçoivent la même géométrie 2D.
+    healed, _heal_diags = _heal_silhouette(outer, blade)
+    wall = build_wall(healed, params, blade, _healed=healed)
+    handle = build_handle(healed, params, blade)
     handle_z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
     handle_z_top = rim_z_start(params) + params.rim_height
     handle = attach_cutter_handle_badge(
         handle,
-        outer,
+        healed,
         rim_thickness=params.rim_thickness,
         handle_z_bottom=handle_z_bottom,
         handle_z_top=handle_z_top,
     )
     return wall, handle
-
 
 def build_cutter_parts(outer, params: CutterParams, blade_thickness: float | None = None):
     wall, handle = _build_wall_and_handle(outer, params, blade_thickness)
@@ -814,11 +1458,49 @@ def build_connected_rib(
 
 
 def rib_height_bounds(params: CutterParams):
-    """Hauteur utile = rim_height ; z_bottom chevauche la paroi de HANDLE_Z_OVERLAP_MM."""
-    z_bottom = rim_z_start(params) - HANDLE_Z_OVERLAP_MM
-    z_top = rim_z_start(params) + params.rim_height
-    return z_bottom, z_top
+    """Nervure : pénètre la paroi de ``rib_extend_below`` (volume d'union > 0).
 
+    ``HANDLE_Z_OVERLAP_MM`` seul place z_bottom au sommet de la paroi → contact
+    coplanaire, overlap volumique nul → échec ``wall_plus_rib_*``.
+
+    Contrat ``rib_extend_below``
+    ----------------------------
+    - Pénétration appliquée : ``max(rib_extend_below, HANDLE_Z_OVERLAP_MM)``.
+    - ``NaN`` / ``±inf`` : refusés (ValueError).
+    - Négatif : refusé explicitement (pas de remap silencieux vers le plancher).
+    - Trop grand : ValueError si ``rib_z_bottom < cutting_top + RIB_CUTTING_ZONE_CLEARANCE_MM``
+      (pas de clamp silencieux). Message : valeur demandée, pénétration max
+      compatible, ``rib_z_bottom``, ``cutting_top``.
+    """
+    raw = float(params.rib_extend_below)
+    if not np.isfinite(raw):
+        raise ValueError(
+            f"rib_extend_below non fini refusé ({raw!r}). "
+            "Attendu : nombre fini ≥ 0."
+        )
+    if raw < 0.0:
+        raise ValueError(
+            f"rib_extend_below négatif refusé ({raw}). "
+            "Les valeurs négatives ne sont pas converties en pénétration valide ; "
+            f"le plancher nominal est HANDLE_Z_OVERLAP_MM={HANDLE_Z_OVERLAP_MM}."
+        )
+
+    penetrate = max(raw, HANDLE_Z_OVERLAP_MM)
+    rim0 = float(rim_z_start(params))
+    cut_top = float(params.base_height) + float(cutting_zone_height(params))
+    z_bottom = rim0 - penetrate
+    z_top = rim0 + float(params.rim_height)
+
+    min_bottom = cut_top + RIB_CUTTING_ZONE_CLEARANCE_MM
+    max_penetrate = rim0 - min_bottom
+    if z_bottom < min_bottom:
+        raise ValueError(
+            f"rib_extend_below={raw} trop grand pour la zone de coupe : "
+            f"pénétration maximale compatible={max_penetrate} mm, "
+            f"rib_z_bottom={z_bottom}, cutting_top={cut_top}."
+        )
+
+    return z_bottom, z_top
 
 def build_bridge_rib(main, island, z_bottom, z_top, params, *, rib_index: int = 0):
     main_cavity = inner_cavity(main, params)
@@ -1011,25 +1693,120 @@ def evaluate_rib_anchor_reports(outer, params: CutterParams, islands=None) -> li
     return reports
 
 
-def make_watertight(mesh):
-    from core.mesh_union_cleanup import clean_boolean_union_mesh, zero_area_face_count
+def _validate_fabrication_mesh(mesh, context: str = "fabrication") -> None:
+    """
+    Invariants mesh fabrication — appelée avant tout retour ``require_watertight``.
+
+    Vérifie : non vide, faces/vertices, watertight, volume, bornes finies,
+    aucune dimension nulle, pas de faces dégénérées critiques.
+    """
+    from core.mesh_union_cleanup import zero_area_face_count
+
+    if mesh is None:
+        raise ValueError(f"Mesh absent ({context}).")
+
+    vertices = getattr(mesh, "vertices", None)
+    faces = getattr(mesh, "faces", None)
+    if vertices is None or len(vertices) == 0:
+        raise ValueError(f"Mesh sans vertices ({context}).")
+    if faces is None or len(faces) == 0:
+        raise ValueError(f"Mesh sans faces ({context}).")
+    if getattr(mesh, "is_empty", False):
+        raise ValueError(f"Mesh vide ({context}).")
+
+    bounds = getattr(mesh, "bounds", None)
+    if bounds is None:
+        raise ValueError(f"Mesh sans bornes ({context}).")
+    bounds_arr = np.asarray(bounds, dtype=float)
+    if bounds_arr.shape != (2, 3) or not np.isfinite(bounds_arr).all():
+        raise ValueError(f"Bornes mesh non finies ({context}).")
+    extents = bounds_arr[1] - bounds_arr[0]
+    if float(np.min(extents)) <= 1e-12:
+        raise ValueError(f"Dimension mesh nulle ({context}).")
+
+    if not bool(getattr(mesh, "is_watertight", False)):
+        raise ValueError(f"Mesh non étanche ({context}).")
+    if not bool(getattr(mesh, "is_volume", False)):
+        raise ValueError(f"Mesh non volumique ({context}).")
+
+    if zero_area_face_count(mesh) > 0:
+        raise ValueError(
+            f"Faces dégénérées critiques restantes après réparation ({context})."
+        )
+
+# Bound (mm) for escalated sliver collapse on an *already* watertight volume.
+# Default clean uses 0.05 mm; residual collinear seam / micro-fusion chains on
+# calibrated fixtures need up to ~1.38 mm cumulative (see CALIBRATION.md).
+# Chosen: ceil(1.3772 to 0.1 mm) = 1.4, then ~25-30% margin -> 1.8 mm (was 2.0).
+_FAB_ZERO_AREA_ESCALATION_MM = 1.8
+
+
+def make_watertight(mesh, *, require_watertight: bool = True, context: str = "fabrication"):
+    """
+    Réparation mesh post-union.
+
+    ``require_watertight=True`` (fabrication) : tout retour passe par
+    ``_validate_fabrication_mesh`` — y compris si déjà watertight.
+    ``require_watertight=False`` (preview) : best-effort, non garanti.
+    """
+    from core.mesh_union_cleanup import (
+        clean_boolean_union_mesh,
+        collapse_zero_area_face_edges,
+        zero_area_face_count,
+    )
 
     mesh.fix_normals()
     if zero_area_face_count(mesh) > 0:
         mesh = clean_boolean_union_mesh(mesh)
-    if mesh.is_watertight:
+
+    # Residual zero-area faces on an otherwise solid mesh: escalate bounded
+    # sliver collapse (calibrated _FAB_ZERO_AREA_ESCALATION_MM). Do NOT fall
+    # through to merge_vertices first — that path strips sealing collinear
+    # faces and opens boundary edges.
+    if (
+        zero_area_face_count(mesh) > 0
+        and bool(mesh.is_watertight)
+        and bool(getattr(mesh, "is_volume", False))
+    ):
+        escalated = collapse_zero_area_face_edges(
+            mesh,
+            max_edge_mm=_FAB_ZERO_AREA_ESCALATION_MM,
+            max_component_mm=_FAB_ZERO_AREA_ESCALATION_MM,
+        )
+        if (
+            bool(escalated.is_watertight)
+            and bool(getattr(escalated, "is_volume", False))
+            and zero_area_face_count(escalated) == 0
+        ):
+            mesh = escalated
+
+    # Trimesh peut déclarer watertight malgré des faces d'aire nulle : ne pas
+    # court-circuiter la validation / réparation tant qu'il en reste.
+    if mesh.is_watertight and zero_area_face_count(mesh) == 0:
+        if require_watertight:
+            _validate_fabrication_mesh(mesh, context)
         return mesh
+
     mesh.merge_vertices()
     mesh.update_faces(mesh.nondegenerate_faces())
     mesh.remove_unreferenced_vertices()
     mesh.fix_normals()
     try:
         trimesh.repair.fill_holes(mesh)
-        mesh.fix_normals()
-    except Exception:
-        pass
-    return mesh
+    except (RuntimeError, ValueError) as exc:
+        if require_watertight:
+            raise ValueError(
+                f"Réparation mesh échouée ({context}) : {type(exc).__name__}: {exc}"
+            ) from exc
+        # Preview : best-effort, contrat explicitement non garanti.
+        return mesh
 
+    # Hors try/except fill_holes : erreurs de programmation (ex. ValueError) se propagent.
+    mesh.fix_normals()
+
+    if require_watertight:
+        _validate_fabrication_mesh(mesh, context)
+    return mesh
 
 def flip_for_printing(mesh, params: CutterParams):
     height = total_height(params)
@@ -1045,6 +1822,9 @@ def flip_for_printing(mesh, params: CutterParams):
 
 
 def assemble_cutter(main, islands, params: CutterParams):
+    if main.geom_type == "MultiPolygon":
+        return assemble_multipart_peer_cutter(list(main.geoms), params)
+
     wall, handle = _build_wall_and_handle(main, params)
 
     used_islands = []
@@ -1083,6 +1863,8 @@ def generate_cutter(
     depth_label: str = "Standard",
     solidity_label: str = "Standard",
     contour_fidelity: str = "outside",
+    *,
+    geometry_semantics: str = "legacy_svg",
 ):
     """
     Point d'entree principal : SVG -> maillage 3D pret pour Bambu Studio.
@@ -1090,8 +1872,11 @@ def generate_cutter(
     target_max_dimension_mm : si renseigne, met a l'echelle le SVG pour que
     la plus grande dimension de decoupe atteigne cette valeur (mm).
     target_cutting_width_mm : legacy — largeur seule (tests / API historique).
+    geometry_semantics : ``legacy_svg`` (défaut) ou ``resolved_motif`` (Atelier).
     """
-    main, islands = load_polygons(svg_path, params)
+    main, islands = load_polygons(
+        svg_path, params, geometry_semantics=geometry_semantics
+    )
 
     scale_factor = 1.0
     if target_max_dimension_mm is not None:

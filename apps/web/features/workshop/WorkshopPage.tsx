@@ -2,9 +2,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { ImportCropStep } from "@/features/import/ImportCropStep";
+import { ImportVerifyDrawingStep } from "@/features/import/ImportVerifyDrawingStep";
 import {
   isImportAnalyzing,
   shouldShowImportCropStep,
+  shouldShowImportVerifyStep,
 } from "@/features/import/resolve-import-pipeline";
 import { DialogueSpace } from "@/features/workshop/DialogueSpace";
 import { DrawingPanel } from "@/features/workshop/DrawingPanel";
@@ -32,17 +34,18 @@ export function WorkshopPage() {
     revertCleaning,
     isContourBusy,
     applyManualCrop,
+    applyTopologyChoices,
     openCropAdjustFromCorrection,
     closeCropAdjust,
     acknowledgePreviewRefined,
   } = workshop;
 
-  const correctionActive = draft.correctionOpen && draft.analysisReady;
   const importCropActive = shouldShowImportCropStep(draft);
+  const importVerifyActive = shouldShowImportVerifyStep(draft);
   const cropAdjustActive = draft.cropAdjustOpen && draft.sourceType === "image";
   const cropStepActive = importCropActive || cropAdjustActive;
   const analyzing = isImportAnalyzing(draft.importStatus);
-  const awaitingImportValidation = importCropActive;
+  const awaitingImportValidation = importCropActive || importVerifyActive;
   const processingWithoutPreview =
     draft.hasDrawing &&
     !displayPreview &&
@@ -50,6 +53,8 @@ export function WorkshopPage() {
       draft.pipelineStatus === "waitingForPreview" ||
       draft.pipelineStatus === "generatingPreview");
   const [heroReplayKey, setHeroReplayKey] = useState(0);
+
+  const correctionActive = draft.correctionOpen && draft.analysisReady;
 
   const contourRefining = useMemo(
     () =>
@@ -74,6 +79,19 @@ export function WorkshopPage() {
         applying={isContourBusy}
         onValidate={applyManualCrop}
         onCancel={cropAdjustActive ? closeCropAdjust : undefined}
+      />
+    ) : null}
+    {importVerifyActive && draft.topologyDecision ? (
+      <ImportVerifyDrawingStep
+        topology={draft.topologyDecision}
+        previewUrl={resolvedSourcePreviewUrl}
+        sourceImageUrl={resolvedSourcePreviewUrl}
+        initialCrop={draft.cleaning.manualCrop}
+        applying={isContourBusy}
+        errorMessage={draft.importError}
+        onConfirm={(result) => {
+          void applyTopologyChoices(result);
+        }}
       />
     ) : null}
     <WorkshopLayout
@@ -112,11 +130,17 @@ export function WorkshopPage() {
               aria-hidden
             />
             <p className="text-sm font-medium text-foreground/75">
-              {analyzing ? "Analyse du dessin…" : "Vérifiez le dessin détecté"}
+              {analyzing
+                ? "Analyse du dessin…"
+                : importVerifyActive
+                  ? "Vérifiez votre dessin"
+                  : "Vérifiez le dessin détecté"}
             </p>
             {!analyzing ? (
               <p className="max-w-sm text-xs text-foreground/50">
-                Ajustez le cadrage si besoin, puis continuez — la preview 3D apparaîtra ensuite.
+                {importVerifyActive
+                  ? "Confirmez les parties à conserver — la preview 3D apparaîtra ensuite."
+                  : "Ajustez le cadrage si besoin, puis continuez — la preview 3D apparaîtra ensuite."}
               </p>
             ) : null}
           </div>

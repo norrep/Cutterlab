@@ -2,8 +2,8 @@
 
 export type ImportPipelineKind = "svg" | "raster";
 
-/** crop = recadrage manuel ; atelier = parcours normal. */
-export type ImportUxStep = "crop" | "atelier";
+/** crop = recadrage ; verify = topologie ; atelier = parcours normal. */
+export type ImportUxStep = "crop" | "verify" | "atelier";
 
 export interface ImportPipelineDefinition {
   kind: ImportPipelineKind;

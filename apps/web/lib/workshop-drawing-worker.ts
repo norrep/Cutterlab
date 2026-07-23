@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
+import type { UserTopologyChoices } from "@/features/import/topology-decision";
 import { pythonExecutable, repoRoot } from "@/lib/workshop-python";
 import type { CleaningPayload } from "@/lib/workshop-clean-payload";
 
@@ -14,6 +15,7 @@ export interface ContourWorkerPayload {
   productType: string;
   cleaning: CleaningPayload;
   revision?: number;
+  userTopologyChoices?: UserTopologyChoices | null;
 }
 
 export interface ContourWorkerResponse {

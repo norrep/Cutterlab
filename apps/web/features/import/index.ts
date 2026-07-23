@@ -40,6 +40,7 @@ export {
 
 export {
   inferSourceTypeFromFileName,
+  importStepAfterTopology,
   isImportAnalyzing,
   isRasterImportAwaitingValidation,
   resolveImportFlowPhase,
@@ -50,8 +51,49 @@ export {
   routeImportAfterAnalysis,
   shouldOfferDrawingCorrection,
   shouldShowImportCropStep,
+  shouldShowImportVerifyStep,
   type ImportRouteResult,
   type WorkshopSourceType,
 } from "./resolve-import-pipeline";
 
+export {
+  buildUserTopologyChoicesForSubmit,
+  choicesFromTopologyDecision,
+  confirmBlockReason,
+  hasAppliedUserTopologyChoices,
+  initialUserTopologyChoices,
+  isCropConfirmationRequiredErrorCode,
+  isManualCropConfirmed,
+  isTopologyPendingErrorCode,
+  resolveProposedCropRect,
+  resolveVerifyDrawingSteps,
+  shouldOpenVerifyDrawing,
+  validateUserTopologyChoices,
+  type ManualCropRect,
+  type TopologyChoicesValidation,
+  type TopologyComponentMode,
+  type TopologyContourProposal,
+  type TopologyDecision,
+  type TopologyGeometricRole,
+  type TopologyProductIntent,
+  type UserTopologyChoices,
+  type VerifyDrawingStepId,
+} from "./topology-decision";
+
+export {
+  buildSoftMetierImportPendingDraft,
+  classifyWorkshopImportSoftMetier,
+  isWorkshopImportMetierRecoverableErrorCode,
+  pickWorkshopImportCliFailureFields,
+  resolveWorkshopImportCliFailureHttpStatus,
+  softMetierVerifyDraftFlags,
+  type SoftMetierCleaningSeed,
+  type SoftMetierDraftPatch,
+  type SoftMetierImportPendingDraft,
+  type WorkshopImportCliFailureFields,
+  type WorkshopImportSoftMetierKind,
+} from "./workshop-import-metier";
+
 export { ImportCropStep } from "./ImportCropStep";
+export { ImportVerifyDrawingStep } from "./ImportVerifyDrawingStep";
+export type { ImportVerifyDrawingResult } from "./ImportVerifyDrawingStep";

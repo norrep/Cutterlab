@@ -23,6 +23,23 @@ def _parse_bool(value: str) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def parse_user_topology_choices_arg(raw: str) -> dict | None:
+    """Parse ``--user-topology-choices`` : objet JSON ou vide → None.
+
+    Pas de valeur inventée. Refuse tout type non-objet.
+    """
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"userTopologyChoices JSON invalide : {exc.msg}") from exc
+    if not isinstance(value, dict):
+        raise ValueError("userTopologyChoices doit être un objet JSON.")
+    return value
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Nettoyage Atelier — reprocess session.")
     parser.add_argument("--session-id", required=True)
@@ -40,11 +57,31 @@ def main() -> int:
         default="inside",
         choices=["inside", "center", "outside"],
     )
+    parser.add_argument(
+        "--user-topology-choices",
+        default="",
+        help="JSON objet UserTopologyChoices (forwarding brut).",
+    )
     args = parser.parse_args()
 
     manual_crop = None
     if args.manual_crop.strip():
         manual_crop = json.loads(args.manual_crop)
+
+    try:
+        choices = parse_user_topology_choices_arg(args.user_topology_choices)
+    except ValueError as exc:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "error": str(exc),
+                    "errorCode": "topology_choices_invalid",
+                },
+                ensure_ascii=False,
+            )
+        )
+        return 1
 
     cleaning = WorkshopCleaningSettings(
         denoise=args.denoise,
@@ -63,6 +100,7 @@ def main() -> int:
             width_mm=args.width_mm,
             product_type=args.product_type,
             cleaning=cleaning,
+            user_topology_choices=choices,
         )
     )
 

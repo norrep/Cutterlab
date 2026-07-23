@@ -73,6 +73,13 @@ def _handle_contour(payload: dict[str, Any], req_id: str | None) -> dict[str, An
     cleaning = _cleaning_from_payload(payload.get("cleaning") or {})
     width_mm = float(payload.get("widthMm") or 80.0)
     product_type = str(payload.get("productType") or "cutter")
+    choices = payload.get("userTopologyChoices")
+    if choices is not None and not isinstance(choices, dict):
+        return {
+            "ok": False,
+            "error": "userTopologyChoices doit être un objet JSON.",
+            "errorCode": "topology_choices_invalid",
+        }
 
     rev_label = f" rev={revision}" if revision is not None else ""
     _log(f"contour start id={req_id}{rev_label} session={session_id[:8]}")
@@ -84,6 +91,7 @@ def _handle_contour(payload: dict[str, Any], req_id: str | None) -> dict[str, An
             width_mm=width_mm,
             product_type=product_type,
             cleaning=cleaning,
+            user_topology_choices=choices if isinstance(choices, dict) else None,
         )
     )
     elapsed_ms = (time.perf_counter() - t0) * 1000

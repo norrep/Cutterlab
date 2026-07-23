@@ -1,4 +1,8 @@
 import type { PreviewAssetView } from "@/features/product-viewer/types/preview-asset";
+import type {
+  TopologyDecision,
+  UserTopologyChoices,
+} from "@/features/import/topology-decision";
 
 export type WorkshopImportStatus =
   | "idle"
@@ -66,6 +70,8 @@ export interface WorkshopImportResponse {
   stage?: string;
   debugMessage?: string;
   warnings?: string[];
+  topologyDecision?: TopologyDecision;
+  userDecisions?: UserTopologyChoices;
 }
 
 export {
